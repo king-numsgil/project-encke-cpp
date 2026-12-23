@@ -4,7 +4,8 @@
 
 namespace encke::input
 {
-    // Every action the engine reads, by the name the bindings give it. An
+    // Every action the engine reads itself, by the name the bindings give it;
+    // the mods read the rest, such as the ship's, by name (App::send_input). An
     // action added to a map shifts the ids after it, so these are looked up
     // again whenever the map changes.
     struct EngineActions
@@ -16,7 +17,7 @@ namespace encke::input
         ActionId toggle_jetpack, look;
         ActionId walk_move, sprint, jump;
         ActionId fly_move, fly_roll, fly_speed, fly_fast, fly_slow;
-        ActionId attitude, thrust, strafe, toggle_flight_assist, boost, zoom;
+        ActionId zoom;
 
         // The left, the centre and the right display.
         array<ActionId, 3> next_page;

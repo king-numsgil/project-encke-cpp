@@ -25,22 +25,7 @@ namespace encke::config
 
         struct Flight
         {
-            f64 drive_g;
-            f64 boost_g;
-            f64 rcs_station_newtons;
-            f64 wet_mass;
-            f64 half_turn_seconds;
             f64 max_speed;
-
-            // Accelerations, m/s^2 and rad/s^2, and the turn's peak rate, rad/s.
-            f64 drive_acceleration() const { return drive_g * 9.80665; }
-            f64 boost_acceleration() const { return boost_g * 9.80665; }
-            f64 rcs_acceleration() const { return 2.0 * rcs_station_newtons / wet_mass; }
-            f64 turn_acceleration() const
-            {
-                return 4.0 * 3.14159265358979323846 / (half_turn_seconds * half_turn_seconds);
-            }
-            f64 turn_rate() const { return turn_acceleration() * (0.5 * half_turn_seconds); }
         };
 
         f64       step_hz;

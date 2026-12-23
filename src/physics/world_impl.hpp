@@ -5,6 +5,7 @@
 #include "physics/components.hpp"
 #include "physics/jolt.hpp"
 #include "physics/physics_world.hpp"
+#include "physics/ship_flight.hpp"
 #include "physics/space.hpp"
 
 #include <Jolt/Core/JobSystemThreadPool.h>
@@ -61,6 +62,11 @@ namespace encke::physics
         // They never sleep, but do not keep the world from being idle.
         u32 still_ships = 0;
 
+        // Scratch for fly_ships(): the ships being decided on, and each one's
+        // entity.
+        vector<ShipStep>     flying;
+        vector<entt::entity> flown;
+
         // Steps the last update took, which the ships' poses moved across.
         u32 last_steps = 0;
 
@@ -101,7 +107,7 @@ namespace encke::physics
         // it is kinematic, moved every step, and Jolt keeps it active.
         u32 awake_bodies() const;
 
-        void step(entt::registry& registry);
+        void step(entt::registry& registry, Flight const& decide);
 
         // -- ship_spaces.cpp --
 
@@ -145,10 +151,10 @@ namespace encke::physics
         // velocity since the last step, which the gravity aboard subtracts.
         void follow_ships(entt::registry const& registry, f64 dt);
 
-        // Every flown ship's engines for this step, from its controls: thrust
+        // Every flown ship's engines for this step, as `decide` says: thrust
         // as a force through its centre of mass, and its spin set outright,
-        // which the controller has already kept to what the RCS can turn.
-        void fly_ships(entt::registry& registry, f64 dt);
+        // which it has already kept to what the RCS can turn.
+        void fly_ships(entt::registry& registry, Flight const& decide, f64 dt);
 
         // Everything that has crossed a ship's volume moves to the space it
         // is now in. Before each step, so every body steps in its own.

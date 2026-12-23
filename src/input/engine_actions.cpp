@@ -44,11 +44,6 @@ namespace encke::input
         need(actions.fly_speed, "fly_speed", ActionType::Axis1D);
         need(actions.fly_fast, "fly_fast", ActionType::Bool);
         need(actions.fly_slow, "fly_slow", ActionType::Bool);
-        need(actions.attitude, "attitude", ActionType::Axis3D);
-        need(actions.thrust, "thrust", ActionType::Axis1D);
-        need(actions.strafe, "strafe", ActionType::Axis2D);
-        need(actions.toggle_flight_assist, "toggle_flight_assist", ActionType::Bool);
-        need(actions.boost, "boost", ActionType::Bool);
         need(actions.zoom, "zoom", ActionType::Bool);
         need(actions.next_page[0], "next_page_left", ActionType::Bool);
         need(actions.next_page[1], "next_page_centre", ActionType::Bool);

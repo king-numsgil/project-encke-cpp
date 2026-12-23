@@ -38,17 +38,27 @@ namespace encke::mods
         // The tests pass an `engine` of their own to see what mods call.
         bool start(ModPaths const& paths, wire::EngineApi const& engine = engine_api());
 
-        // Starts the mods' client half, which draws `displays`' pages. Once,
-        // before draw_client(). False if a mod threw; fault() has it.
-        bool start_client(span<wire::DisplayInfo const> displays);
+        // Every action of the bindings, in the order of ClientInput's values.
+        // Before start_client(), and again whenever they change.
+        void set_actions(span<wire::ActionName const> names) const;
+
+        // Begins a game: new simulation halves of the mods, then, on all but
+        // a server, new client halves, which draw `displays`' pages. Both may
+        // be called again, for another game. False if a mod threw; fault()
+        // has it.
+        bool start_sim() const;
+        bool start_client(span<wire::DisplayInfo const> displays) const;
+
+        // The player's input, each frame before its steps, and a step of the
+        // simulation, into the ships of which goes what it decided. False as
+        // for draw_client().
+        bool send_input(wire::ClientInput const& input) const;
+        bool step_sim(wire::SimStep const& step) const;
 
         // Has the pages drawn, into the frame's displays, where they stay
         // until the next call. False if one threw: the game is to stop, and
         // fault() says why.
         bool draw_client(wire::ClientFrame const& frame) const;
-
-        // Every display back to the page it started with.
-        void reset_client() const;
 
         // All that .NET could tell of the exception that made one of the
         // above fail, for a crash report. Empty if none did: mistakes in a

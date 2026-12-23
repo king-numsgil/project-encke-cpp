@@ -59,14 +59,4 @@ namespace encke::config
         CHECK_FALSE(parse_terrain(R"({"finest_lod": 1, "split_factor": 0.0, "cull_factor": 2.0,
                                       "surface_map_lod": 16, "impostor_hysteresis": 1.25})", "test").has_value());
     }
-
-    TEST_CASE("the ship's limits follow from its config", "[config]")
-    {
-        Physics::Flight const flight{.drive_g = 3.0, .boost_g = 6.0, .rcs_station_newtons = 32'000.0,
-                                     .wet_mass = 270'000.0, .half_turn_seconds = 20.0, .max_speed = 1.0e5};
-        CHECK(flight.drive_acceleration() == 3.0 * 9.80665);
-        CHECK(flight.rcs_acceleration() == 64'000.0 / 270'000.0);
-        // Half a turn: up to the peak rate over ten seconds and back down.
-        CHECK(std::abs(flight.turn_rate() * 10.0 - 3.14159265358979323846) < 1e-12);
-    }
 }

@@ -12,6 +12,7 @@
     <Folder Name="/examples/">
         <Project Path="../docs/modding/examples/gauge/Gauge.csproj" />
         <Project Path="../docs/modding/examples/hello/Hello.csproj" />
+        <Project Path="../docs/modding/examples/horn/Horn.csproj" />
         <Project Path="../docs/modding/examples/polite/Polite.csproj" />
     </Folder>
 </Solution>

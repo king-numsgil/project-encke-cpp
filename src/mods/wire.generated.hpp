@@ -7,11 +7,16 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x59e237c5a6fe9c1d;
+    inline constexpr u64 kVersion = 0x615630c88d1dd411;
 
     struct BootstrapArguments;
     struct DisplayInfo;
     struct ShipData;
+    struct ShipStep;
+    struct SimStep;
+    struct ActionName;
+    struct ActionValue;
+    struct ClientInput;
     struct DrawCommand;
     struct DisplayFrame;
     struct ClientFrame;
@@ -131,6 +136,124 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipData, boost) == 64);
     static_assert(offsetof(ShipData, assist) == 65);
 
+    // A flown ship for one step of the simulation: how it is, and, filled in by .NET, what its
+    // engines do.
+    struct ShipStep
+    {
+        // Its id, from 1.
+        u32 ship;
+        // As throttle.
+        bool boost;
+        // As throttle.
+        bool assist;
+        // Of its centre of mass, m/s in the world's frame.
+        f64 velocity_x;
+        // See velocity_x.
+        f64 velocity_y;
+        // See velocity_x.
+        f64 velocity_z;
+        // rad/s in the ship's frame. In, as the step begins; out, as it is to end.
+        f64 spin_x;
+        // See spin_x.
+        f64 spin_y;
+        // See spin_x.
+        f64 spin_z;
+        // Out: from its engines, m/s^2 in the ship's frame.
+        f64 acceleration_x;
+        // See acceleration_x.
+        f64 acceleration_y;
+        // See acceleration_x.
+        f64 acceleration_z;
+        // In and out: how its lever stands, for its instruments, as in ShipData.
+        f64 throttle;
+    };
+    static_assert(sizeof(ShipStep) == 88);
+    static_assert(offsetof(ShipStep, ship) == 0);
+    static_assert(offsetof(ShipStep, boost) == 4);
+    static_assert(offsetof(ShipStep, assist) == 5);
+    static_assert(offsetof(ShipStep, velocity_x) == 8);
+    static_assert(offsetof(ShipStep, velocity_y) == 16);
+    static_assert(offsetof(ShipStep, velocity_z) == 24);
+    static_assert(offsetof(ShipStep, spin_x) == 32);
+    static_assert(offsetof(ShipStep, spin_y) == 40);
+    static_assert(offsetof(ShipStep, spin_z) == 48);
+    static_assert(offsetof(ShipStep, acceleration_x) == 56);
+    static_assert(offsetof(ShipStep, acceleration_y) == 64);
+    static_assert(offsetof(ShipStep, acceleration_z) == 72);
+    static_assert(offsetof(ShipStep, throttle) == 80);
+
+    // One step of the simulation.
+    struct SimStep
+    {
+        // Steps before it, since the physics began.
+        u64 number;
+        // How long it is.
+        f64 seconds;
+        // Every flown ship with a body, in the order they step in.
+        ShipStep* ships;
+        // How many.
+        i32 ship_count;
+    };
+    static_assert(sizeof(SimStep) == 32);
+    static_assert(offsetof(SimStep, number) == 0);
+    static_assert(offsetof(SimStep, seconds) == 8);
+    static_assert(offsetof(SimStep, ships) == 16);
+    static_assert(offsetof(SimStep, ship_count) == 24);
+
+    // An action of the bindings.
+    struct ActionName
+    {
+        // Such as thrust. Not terminated; read during the call.
+        char const* name;
+        // In bytes.
+        i32 name_length;
+    };
+    static_assert(sizeof(ActionName) == 16);
+    static_assert(offsetof(ActionName, name) == 0);
+    static_assert(offsetof(ActionName, name_length) == 8);
+
+    // An action this frame, as input::ActionState.
+    struct ActionValue
+    {
+        // Its value, or the first part of it.
+        f32 x;
+        // The second part, or 0.
+        f32 y;
+        // The third part, or 0.
+        f32 z;
+        // How often it was pressed since the last frame.
+        u32 fired;
+        // Held, or not 0.
+        bool active;
+    };
+    static_assert(sizeof(ActionValue) == 20);
+    static_assert(offsetof(ActionValue, x) == 0);
+    static_assert(offsetof(ActionValue, y) == 4);
+    static_assert(offsetof(ActionValue, z) == 8);
+    static_assert(offsetof(ActionValue, fired) == 12);
+    static_assert(offsetof(ActionValue, active) == 16);
+
+    // What the player does this frame.
+    struct ClientInput
+    {
+        // One for each ActionName, in their order.
+        ActionValue const* actions;
+        // How many.
+        i32 action_count;
+        // The player at this computer, from 1.
+        u32 player;
+        // The flown ship they are aboard, or 0.
+        u32 ship;
+        // Whether they are in its pilot's seat.
+        bool in_seat;
+    };
+    static_assert(sizeof(ClientInput) == 24);
+    static_assert(offsetof(ClientInput, actions) == 0);
+    static_assert(offsetof(ClientInput, action_count) == 8);
+    static_assert(offsetof(ClientInput, player) == 12);
+    static_assert(offsetof(ClientInput, ship) == 16);
+    static_assert(offsetof(ClientInput, in_seat) == 20);
+
     // One shape or line of text on a display. Lengths and positions are in the display's units, x
     // to the right and y down from its top left.
     struct DrawCommand
@@ -232,24 +355,37 @@ namespace encke::mods::wire
     // What the engine may call in .NET, from the main thread.
     struct ManagedApi
     {
-        // Starts the mods' client half, once the engine can draw. Never on a server. Returns 0, or
-        // -1 if a mod threw, having called fault.
+        // Begins a game: new simulation halves of the mods, in place of any there were.
+        // client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called
+        // fault.
+        i32 (*sim_start)() noexcept;
+        // One step of the simulation, before the physics' own. Returns 0, or -1 if a mod threw,
+        // having called fault: the game stops then, and the ships are as they were.
+        i32 (*sim_step)(SimStep const* step) noexcept;
+        // Every action there is. Before client_start, and again whenever the bindings change.
+        void (*client_actions)(ActionName const* names, i32 count) noexcept;
+        // The player's input, each frame before its steps. Returns 0, or -1 if a mod threw, having
+        // called fault.
+        i32 (*client_input)(ClientInput const* input) noexcept;
+        // Starts new client halves of the mods, once the engine can draw and after sim_start. Never
+        // on a server. Returns 0, or -1 if a mod threw, having called fault.
         i32 (*client_start)(DisplayInfo const* displays, i32 count) noexcept;
         // Draws every display's page. Returns 0, or -1 if one threw, having called fault: the game
         // stops then.
         i32 (*client_frame)(ClientFrame const* frame) noexcept;
-        // Every display back to the page it started with, between two scenarios.
-        void (*client_reset)() noexcept;
         // Tells every mod the game is ending, dependents first. The engine is still up. Returns 0,
         // or -1 if a mod threw, which is logged.
         i32 (*shutdown)() noexcept;
         // Ends the process through .NET's own shutdown. Does not return.
         void (*exit)(i32 code) noexcept;
     };
-    static_assert(sizeof(ManagedApi) == 40);
-    static_assert(offsetof(ManagedApi, client_start) == 0);
-    static_assert(offsetof(ManagedApi, client_frame) == 8);
-    static_assert(offsetof(ManagedApi, client_reset) == 16);
-    static_assert(offsetof(ManagedApi, shutdown) == 24);
-    static_assert(offsetof(ManagedApi, exit) == 32);
+    static_assert(sizeof(ManagedApi) == 64);
+    static_assert(offsetof(ManagedApi, sim_start) == 0);
+    static_assert(offsetof(ManagedApi, sim_step) == 8);
+    static_assert(offsetof(ManagedApi, client_actions) == 16);
+    static_assert(offsetof(ManagedApi, client_input) == 24);
+    static_assert(offsetof(ManagedApi, client_start) == 32);
+    static_assert(offsetof(ManagedApi, client_frame) == 40);
+    static_assert(offsetof(ManagedApi, shutdown) == 48);
+    static_assert(offsetof(ManagedApi, exit) == 56);
 }

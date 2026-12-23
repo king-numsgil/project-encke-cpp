@@ -81,7 +81,7 @@ namespace encke
         add_sun(sun);
 
         add_torchship(assets, origin_, rotation_);
-        registry.emplace<physics::ShipFlight>(ship);
+        registry.emplace<physics::ShipFlight>(ship).id = 1;
 
         camera = registry.create();
         registry.emplace<Transform>(camera, pilot_eye);

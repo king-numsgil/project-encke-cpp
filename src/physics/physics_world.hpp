@@ -1,5 +1,7 @@
 #pragma once
 
+#include "physics/ship_flight.hpp"
+
 #include <memory>
 
 namespace encke
@@ -66,6 +68,10 @@ namespace encke::physics
         // calling thread alone. Bodies collide with the terrain at
         // `collision_lod`.
         void init(u32 threads, u32 collision_lod);
+
+        // Who decides what the flown ships' engines do, before each step from
+        // now on. Without one they coast. Kept by rebuild().
+        void set_flight(Flight flight) { flight_ = std::move(flight); }
 
         // A dynamic box on `entity`, which must be a root with a Transform:
         // its size is the Transform's scale, its pose the Transform's. Held
@@ -167,5 +173,6 @@ namespace encke::physics
     private:
         struct Impl;
         std::unique_ptr<Impl> impl_;
+        Flight                flight_;
     };
 }

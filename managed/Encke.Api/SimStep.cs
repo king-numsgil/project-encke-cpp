@@ -1,0 +1,126 @@
+namespace Encke;
+
+/// <summary>One step of the simulation, in <see cref="ISimMod.OnStep"/>.</summary>
+public readonly ref struct SimStep
+{
+    internal SimStep(ulong number, double seconds, ReadOnlySpan<SimShip> ships)
+    {
+        Number = number;
+        Seconds = seconds;
+        Ships = ships;
+    }
+
+    /// <summary>How many steps came before this one.</summary>
+    public ulong Number { get; }
+
+    /// <summary>How much time the step covers, always the same: a sixtieth of a second.</summary>
+    public double Seconds { get; }
+
+    /// <summary>
+    /// Every ship that can be flown, in the same order on every run. There may
+    /// be none: a ship appears once its hull has loaded, some steps into the
+    /// game.
+    /// </summary>
+    public ReadOnlySpan<SimShip> Ships { get; }
+}
+
+/// <summary>
+/// A ship, during a step of the simulation. The objects are used again for the
+/// next step, perhaps for another ship: keep the <see cref="Id"/>, not this.
+/// </summary>
+/// <remarks>
+/// The ship's own frame has +Y ahead, toward the bow, +X to the pilot's left
+/// and -Z toward the top of the pilot's head.
+/// </remarks>
+public sealed class SimShip
+{
+    private bool _flown;
+
+    internal SimShip()
+    {
+    }
+
+    /// <summary>Which ship it is.</summary>
+    public ShipId Id { get; private set; }
+
+    /// <summary>How its centre of mass moves, in metres a second and the world's frame.</summary>
+    public Vec3 Velocity { get; private set; }
+
+    /// <summary>How it turns, in radians a second about its own axes, by the right hand.</summary>
+    public Vec3 Spin { get; private set; }
+
+    internal Vec3 Acceleration { get; private set; }
+    internal Vec3 NextSpin { get; private set; }
+    internal double Throttle { get; private set; }
+    internal bool Boost { get; private set; }
+    internal bool Assist { get; private set; }
+
+    /// <summary>
+    /// Runs its engines for this step. A ship that nobody flies in a step
+    /// coasts: it keeps its velocity and its spin.
+    /// </summary>
+    /// <remarks>
+    /// Once a step for each ship. The game's own mod flies them all so far; how
+    /// others may take part is not decided.
+    /// </remarks>
+    /// <param name="acceleration">What the engines give, in metres a second squared and the ship's own frame.</param>
+    /// <param name="spin">What <see cref="Spin"/> is to be at the end of the step. It is the caller's to keep it within reach.</param>
+    /// <exception cref="InvalidOperationException">It has been flown in this step already.</exception>
+    /// <exception cref="ArgumentException">A number is infinite or not a number.</exception>
+    public void Fly(Vec3 acceleration, Vec3 spin)
+    {
+        if (_flown)
+        {
+            throw new InvalidOperationException($"{Id} has been flown in this step already; one mod can fly a ship");
+        }
+        if (!acceleration.IsFinite || !spin.IsFinite)
+        {
+            throw new ArgumentException($"{Id} cannot be flown with an acceleration of {acceleration} and a spin of {spin}");
+        }
+        _flown = true;
+        Acceleration = acceleration;
+        NextSpin = spin;
+    }
+
+    /// <summary>
+    /// Says how its controls stand, for its instruments: the displays, through
+    /// <see cref="ShipReadings"/>, and the dome. They keep it until told again.
+    /// </summary>
+    /// <param name="throttle">The throttle lever, -1 (full astern) to 1 (full ahead).</param>
+    /// <param name="boost">Whether full ahead is the boosted thrust.</param>
+    /// <param name="assist">Whether flight assist is on.</param>
+    public void ShowControls(double throttle, bool boost, bool assist)
+    {
+        Throttle = throttle;
+        Boost = boost;
+        Assist = assist;
+    }
+
+    /// <summary>Takes a ship as the engine has it, coasting.</summary>
+    internal void Begin(in Wire.ShipStep ship)
+    {
+        _flown = false;
+        Id = new ShipId(ship.Ship);
+        Velocity = new Vec3(ship.VelocityX, ship.VelocityY, ship.VelocityZ);
+        Spin = new Vec3(ship.SpinX, ship.SpinY, ship.SpinZ);
+        Acceleration = default;
+        NextSpin = Spin;
+        Throttle = ship.Throttle;
+        Boost = ship.Boost;
+        Assist = ship.Assist;
+    }
+
+    /// <summary>Gives the engine what was decided.</summary>
+    internal void End(ref Wire.ShipStep ship)
+    {
+        ship.AccelerationX = Acceleration.X;
+        ship.AccelerationY = Acceleration.Y;
+        ship.AccelerationZ = Acceleration.Z;
+        ship.SpinX = NextSpin.X;
+        ship.SpinY = NextSpin.Y;
+        ship.SpinZ = NextSpin.Z;
+        ship.Throttle = Throttle;
+        ship.Boost = Boost;
+        ship.Assist = Assist;
+    }
+}

@@ -175,6 +175,163 @@ internal unsafe struct ShipData
 }
 
 /// <summary>
+/// A flown ship for one step of the simulation: how it is, and, filled in by .NET, what its engines
+/// do.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipStep
+{
+    /// <summary>
+    /// Its id, from 1.
+    /// </summary>
+    public uint Ship;
+    /// <summary>
+    /// As throttle.
+    /// </summary>
+    public bool Boost;
+    /// <summary>
+    /// As throttle.
+    /// </summary>
+    public bool Assist;
+    /// <summary>
+    /// Of its centre of mass, m/s in the world's frame.
+    /// </summary>
+    public double VelocityX;
+    /// <summary>
+    /// See velocity_x.
+    /// </summary>
+    public double VelocityY;
+    /// <summary>
+    /// See velocity_x.
+    /// </summary>
+    public double VelocityZ;
+    /// <summary>
+    /// rad/s in the ship's frame. In, as the step begins; out, as it is to end.
+    /// </summary>
+    public double SpinX;
+    /// <summary>
+    /// See spin_x.
+    /// </summary>
+    public double SpinY;
+    /// <summary>
+    /// See spin_x.
+    /// </summary>
+    public double SpinZ;
+    /// <summary>
+    /// Out: from its engines, m/s^2 in the ship's frame.
+    /// </summary>
+    public double AccelerationX;
+    /// <summary>
+    /// See acceleration_x.
+    /// </summary>
+    public double AccelerationY;
+    /// <summary>
+    /// See acceleration_x.
+    /// </summary>
+    public double AccelerationZ;
+    /// <summary>
+    /// In and out: how its lever stands, for its instruments, as in ShipData.
+    /// </summary>
+    public double Throttle;
+}
+
+/// <summary>
+/// One step of the simulation.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SimStep
+{
+    /// <summary>
+    /// Steps before it, since the physics began.
+    /// </summary>
+    public ulong Number;
+    /// <summary>
+    /// How long it is.
+    /// </summary>
+    public double Seconds;
+    /// <summary>
+    /// Every flown ship with a body, in the order they step in.
+    /// </summary>
+    public ShipStep* Ships;
+    /// <summary>
+    /// How many.
+    /// </summary>
+    public int ShipCount;
+}
+
+/// <summary>
+/// An action of the bindings.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ActionName
+{
+    /// <summary>
+    /// Such as thrust. Not terminated; read during the call.
+    /// </summary>
+    public byte* Name;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int NameLength;
+}
+
+/// <summary>
+/// An action this frame, as input::ActionState.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ActionValue
+{
+    /// <summary>
+    /// Its value, or the first part of it.
+    /// </summary>
+    public float X;
+    /// <summary>
+    /// The second part, or 0.
+    /// </summary>
+    public float Y;
+    /// <summary>
+    /// The third part, or 0.
+    /// </summary>
+    public float Z;
+    /// <summary>
+    /// How often it was pressed since the last frame.
+    /// </summary>
+    public uint Fired;
+    /// <summary>
+    /// Held, or not 0.
+    /// </summary>
+    public bool Active;
+}
+
+/// <summary>
+/// What the player does this frame.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ClientInput
+{
+    /// <summary>
+    /// One for each ActionName, in their order.
+    /// </summary>
+    public ActionValue* Actions;
+    /// <summary>
+    /// How many.
+    /// </summary>
+    public int ActionCount;
+    /// <summary>
+    /// The player at this computer, from 1.
+    /// </summary>
+    public uint Player;
+    /// <summary>
+    /// The flown ship they are aboard, or 0.
+    /// </summary>
+    public uint Ship;
+    /// <summary>
+    /// Whether they are in its pilot's seat.
+    /// </summary>
+    public bool InSeat;
+}
+
+/// <summary>
 /// One shape or line of text on a display. Lengths and positions are in the display's units, x to
 /// the right and y down from its top left.
 /// </summary>
@@ -311,8 +468,29 @@ internal unsafe struct EngineApi
 internal unsafe struct ManagedApi
 {
     /// <summary>
-    /// (displays, count) Starts the mods' client half, once the engine can draw. Never on a server.
-    /// Returns 0, or -1 if a mod threw, having called fault.
+    /// () Begins a game: new simulation halves of the mods, in place of any there were.
+    /// client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called
+    /// fault.
+    /// </summary>
+    public delegate* unmanaged<int> SimStart;
+    /// <summary>
+    /// (step) One step of the simulation, before the physics' own. Returns 0, or -1 if a mod threw,
+    /// having called fault: the game stops then, and the ships are as they were.
+    /// </summary>
+    public delegate* unmanaged<SimStep*, int> SimStep;
+    /// <summary>
+    /// (names, count) Every action there is. Before client_start, and again whenever the bindings
+    /// change.
+    /// </summary>
+    public delegate* unmanaged<ActionName*, int, void> ClientActions;
+    /// <summary>
+    /// (input) The player's input, each frame before its steps. Returns 0, or -1 if a mod threw,
+    /// having called fault.
+    /// </summary>
+    public delegate* unmanaged<ClientInput*, int> ClientInput;
+    /// <summary>
+    /// (displays, count) Starts new client halves of the mods, once the engine can draw and after
+    /// sim_start. Never on a server. Returns 0, or -1 if a mod threw, having called fault.
     /// </summary>
     public delegate* unmanaged<DisplayInfo*, int, int> ClientStart;
     /// <summary>
@@ -320,10 +498,6 @@ internal unsafe struct ManagedApi
     /// game stops then.
     /// </summary>
     public delegate* unmanaged<ClientFrame*, int> ClientFrame;
-    /// <summary>
-    /// () Every display back to the page it started with, between two scenarios.
-    /// </summary>
-    public delegate* unmanaged<void> ClientReset;
     /// <summary>
     /// () Tells every mod the game is ending, dependents first. The engine is still up. Returns 0,
     /// or -1 if a mod threw, which is logged.
@@ -343,7 +517,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x59e237c5a6fe9c1d;
+    public const ulong Version = 0x615630c88d1dd411;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -385,6 +559,60 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipData.RollRate", (byte*)&value.RollRate - start, 56);
             Expect(errors, "ShipData.Boost", (byte*)&value.Boost - start, 64);
             Expect(errors, "ShipData.Assist", (byte*)&value.Assist - start, 65);
+        }
+        {
+            ShipStep value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 88);
+            Expect(errors, "ShipStep.Ship", (byte*)&value.Ship - start, 0);
+            Expect(errors, "ShipStep.Boost", (byte*)&value.Boost - start, 4);
+            Expect(errors, "ShipStep.Assist", (byte*)&value.Assist - start, 5);
+            Expect(errors, "ShipStep.VelocityX", (byte*)&value.VelocityX - start, 8);
+            Expect(errors, "ShipStep.VelocityY", (byte*)&value.VelocityY - start, 16);
+            Expect(errors, "ShipStep.VelocityZ", (byte*)&value.VelocityZ - start, 24);
+            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 32);
+            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 40);
+            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 48);
+            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 56);
+            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 64);
+            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 72);
+            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 80);
+        }
+        {
+            SimStep value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(SimStep)", Unsafe.SizeOf<SimStep>(), 32);
+            Expect(errors, "SimStep.Number", (byte*)&value.Number - start, 0);
+            Expect(errors, "SimStep.Seconds", (byte*)&value.Seconds - start, 8);
+            Expect(errors, "SimStep.Ships", (byte*)&value.Ships - start, 16);
+            Expect(errors, "SimStep.ShipCount", (byte*)&value.ShipCount - start, 24);
+        }
+        {
+            ActionName value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ActionName)", Unsafe.SizeOf<ActionName>(), 16);
+            Expect(errors, "ActionName.Name", (byte*)&value.Name - start, 0);
+            Expect(errors, "ActionName.NameLength", (byte*)&value.NameLength - start, 8);
+        }
+        {
+            ActionValue value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ActionValue)", Unsafe.SizeOf<ActionValue>(), 20);
+            Expect(errors, "ActionValue.X", (byte*)&value.X - start, 0);
+            Expect(errors, "ActionValue.Y", (byte*)&value.Y - start, 4);
+            Expect(errors, "ActionValue.Z", (byte*)&value.Z - start, 8);
+            Expect(errors, "ActionValue.Fired", (byte*)&value.Fired - start, 12);
+            Expect(errors, "ActionValue.Active", (byte*)&value.Active - start, 16);
+        }
+        {
+            ClientInput value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ClientInput)", Unsafe.SizeOf<ClientInput>(), 24);
+            Expect(errors, "ClientInput.Actions", (byte*)&value.Actions - start, 0);
+            Expect(errors, "ClientInput.ActionCount", (byte*)&value.ActionCount - start, 8);
+            Expect(errors, "ClientInput.Player", (byte*)&value.Player - start, 12);
+            Expect(errors, "ClientInput.Ship", (byte*)&value.Ship - start, 16);
+            Expect(errors, "ClientInput.InSeat", (byte*)&value.InSeat - start, 20);
         }
         {
             DrawCommand value = default;
@@ -433,12 +661,15 @@ internal static unsafe class WireLayout
         {
             ManagedApi value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ManagedApi)", Unsafe.SizeOf<ManagedApi>(), 40);
-            Expect(errors, "ManagedApi.ClientStart", (byte*)&value.ClientStart - start, 0);
-            Expect(errors, "ManagedApi.ClientFrame", (byte*)&value.ClientFrame - start, 8);
-            Expect(errors, "ManagedApi.ClientReset", (byte*)&value.ClientReset - start, 16);
-            Expect(errors, "ManagedApi.Shutdown", (byte*)&value.Shutdown - start, 24);
-            Expect(errors, "ManagedApi.Exit", (byte*)&value.Exit - start, 32);
+            Expect(errors, "sizeof(ManagedApi)", Unsafe.SizeOf<ManagedApi>(), 64);
+            Expect(errors, "ManagedApi.SimStart", (byte*)&value.SimStart - start, 0);
+            Expect(errors, "ManagedApi.SimStep", (byte*)&value.SimStep - start, 8);
+            Expect(errors, "ManagedApi.ClientActions", (byte*)&value.ClientActions - start, 16);
+            Expect(errors, "ManagedApi.ClientInput", (byte*)&value.ClientInput - start, 24);
+            Expect(errors, "ManagedApi.ClientStart", (byte*)&value.ClientStart - start, 32);
+            Expect(errors, "ManagedApi.ClientFrame", (byte*)&value.ClientFrame - start, 40);
+            Expect(errors, "ManagedApi.Shutdown", (byte*)&value.Shutdown - start, 48);
+            Expect(errors, "ManagedApi.Exit", (byte*)&value.Exit - start, 56);
         }
         return errors;
     }

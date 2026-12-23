@@ -1,10 +1,12 @@
 namespace Encke;
 
 /// <summary>
-/// The code of a mod. A mod's DLL has at most one public class implementing
-/// this, with a constructor that takes nothing, and the game creates one of it.
-/// A DLL with none is a library: other mods can use its types, and nothing in
-/// it is called.
+/// The part of a mod that is there from the game's start to its end, whatever is
+/// played. The rules are in its <see cref="ISimMod"/>, and what the player sees
+/// and does in its <see cref="IClientMod"/>. A mod's DLL has at most one public
+/// class implementing this, with a constructor that takes nothing, and the game
+/// creates one of it. A DLL with none of the three is a library: other mods can
+/// use its types, and nothing in it is called.
 /// </summary>
 /// <remarks>
 /// Every method is called on the game's main thread. One that throws stops the

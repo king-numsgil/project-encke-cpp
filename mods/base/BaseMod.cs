@@ -2,9 +2,9 @@ namespace Encke.Base;
 
 /// <summary>
 /// The game itself, which is a mod like any other: it has no access that
-/// another mod lacks. This half is the rules, which so far are none; docs/roadmap.md
-/// has what moves in here, and when. What the player sees is
-/// <see cref="BaseClientMod"/>.
+/// another mod lacks. This class is there from the start to the end; the rules
+/// are in <see cref="BaseSimMod"/>, and what the player sees and does in
+/// <see cref="BaseClientMod"/>. docs/roadmap.md has what comes next.
 /// </summary>
 public sealed class BaseMod : IMod
 {

@@ -115,7 +115,27 @@ namespace encke::mods
         }
     }
 
-    bool ModHost::start_client(span<wire::DisplayInfo const> displays)
+    void ModHost::set_actions(span<wire::ActionName const> names) const
+    {
+        managed_.client_actions(names.data(), static_cast<i32>(names.size()));
+    }
+
+    bool ModHost::start_sim() const
+    {
+        return managed_.sim_start() == 0;
+    }
+
+    bool ModHost::send_input(wire::ClientInput const& input) const
+    {
+        return managed_.client_input(&input) == 0;
+    }
+
+    bool ModHost::step_sim(wire::SimStep const& step) const
+    {
+        return managed_.sim_step(&step) == 0;
+    }
+
+    bool ModHost::start_client(span<wire::DisplayInfo const> displays) const
     {
         return managed_.client_start(displays.data(), static_cast<i32>(displays.size())) == 0;
     }
@@ -123,11 +143,6 @@ namespace encke::mods
     bool ModHost::draw_client(wire::ClientFrame const& frame) const
     {
         return managed_.client_frame(&frame) == 0;
-    }
-
-    void ModHost::reset_client() const
-    {
-        managed_.client_reset();
     }
 
     string const& ModHost::fault()

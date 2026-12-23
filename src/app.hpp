@@ -51,11 +51,11 @@ namespace encke
         SceneKind scene = SceneKind::Space;
     };
 
-    // In six files: app.cpp starts it and runs the frame, app_input.cpp has
+    // In seven files: app.cpp starts it and runs the frame, app_input.cpp has
     // the bindings and what the engine's actions do, app_movement.cpp the
-    // camera and flying, app_ui.cpp the overlay and debug lines,
-    // app_scenario.cpp what a scenario's settings and steps do, and
-    // app_crash.cpp the report of a mod's exception.
+    // camera, app_ui.cpp the overlay and debug lines, app_scenario.cpp what a
+    // scenario's settings and steps do, app_mods.cpp what the mods are told
+    // and asked each frame, and app_crash.cpp the report of a mod's exception.
     class App
     {
     public:
@@ -135,12 +135,30 @@ namespace encke
         // Writes the frame the renderer just captured to `path` as a PNG.
         bool save_capture(std::filesystem::path const& path);
 
+        // -- app_mods.cpp --
+
+        // New simulation and client halves of every mod, for a game that is
+        // beginning: at startup, and for each scenario. False, and the game is
+        // to stop, if one threw.
+        bool start_game();
+
+        // Tells the mods which actions there are, whenever that changes.
+        void name_actions();
+
+        // This frame's actions, and whether the player is in the seat, to the
+        // mods' client halves, which answer with commands.
+        void send_input();
+
+        // Every physics step, before it: the mods' simulation halves take the
+        // commands and say what the flown ships' engines do.
+        void step_simulation(span<physics::ShipStep> ships, u64 step, f64 seconds);
+
         // -- app_crash.cpp --
 
-        // A mod's exception is stopping the game: writes all that is known,
-        // beside the captures under a scenario and in the user's folder
-        // otherwise.
-        void report_crash();
+        // A mod's exception is stopping the game: sets faulted_, and writes
+        // all that is known, beside the captures under a scenario and in the
+        // user's folder otherwise. Only the first counts.
+        void stop_for_fault();
 
         // What the engine was doing, a line for each thing.
         string describe_state() const;
@@ -199,10 +217,6 @@ namespace encke
         // seat in space, on foot in the field.
         Movement home_movement() const;
 
-        // The flight actions into the ship's controls, from the seat; with
-        // nobody in it they are centred, and assist stays as it was.
-        void fly_ship();
-
         // The walking actions into walk_input_: the keys and the mouse while
         // looking, or a scenario's walk and action steps.
         void read_walk_input();
@@ -239,6 +253,11 @@ namespace encke
         // The game, among others; main's.
         mods::ModHost*                  mods_ = nullptr;
         optional<std::filesystem::path> crash_report_;
+        bool                            faulted_ = false;
+
+        // What is handed to them, kept so that a frame allocates nothing.
+        vector<mods::wire::ActionValue> action_values_;
+        vector<mods::wire::ShipStep>    ship_steps_;
 
         // The ship's displays and the dome's overlay, and how many pages on
         // each display was asked to go this frame.

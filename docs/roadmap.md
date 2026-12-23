@@ -122,7 +122,7 @@ player:
 
 - A mod has a sim half, called at a fixed step, and a client half, called
   each frame. The sim half has no drawing, input or camera.
-- Clients send what the player asks for, as `physics::FlightControls` does,
+- Clients send what the player asks for, as `FlyShip` in `mods/base` does,
   never results. `docs/input.md` plans the same: a command per physics step.
 - The API has no "the ship" or "the player"; calls take an id. `Scene::ship`,
   `Scene::pilot_eye` and `PhysicsWorld`'s one character assume a single one,
@@ -221,6 +221,8 @@ The order is decided. Each ends on something that can be checked.
    still C++.*
 3. **Flight control in C#.** The sim half, commands, ids for players and
    ships; `physics::fly` moves over. Done when `flight.json` still matches.
+   *Built; see `docs/mods.md` and `docs/modding/simulation.md`. How another mod
+   may fly a ship, or change how it flies, is left to step 5.*
 4. **Ships as data.** Definition, loadout and state, in JSON that mods can
    patch. Done when the game mod builds the space scene and no C++ names the
    torchship.
@@ -243,6 +245,32 @@ The order is decided. Each ends on something that can be checked.
 
 Later: combat, slipspace, planets with terrain, larger ships, a stable public
 API.
+
+### To do, tied to no step
+
+- **A build to give to friends.** A folder they can unzip and run, on a machine
+  with no toolchain and no .NET. Today's build runs only beside its source:
+  - `assets/` and `cache/` are absolute paths into the source tree, fixed when
+    CMake configures (`ENCKE_ASSET_DIR`, `ENCKE_CACHE_DIR`). A shipped build
+    finds its assets beside the executable and keeps its cache in the user's
+    folder. Development keeps reading the source tree.
+  - `encke.exe` loads `libwinpthread-1.dll` from whichever MSYS2 is on PATH.
+    Link it in, or ship it.
+  - .NET 10 has to be installed. Ship the runtime in the folder, which needs
+    another route through hostfxr; `clr-test` has tried one.
+  - The log goes to stderr only. It should go to a file too, since a crash of
+    the engine itself leaves nothing else to send back.
+  - A CPU without AVX2 or a GPU without the features used should be told so in
+    words, not stop without any.
+  - `assets/CREDITS.md` goes with it, and the licences of what is linked in.
+  - A target that puts the folder together, from the release build, tried on a
+    machine that has never built Encke.
+- **C# compiled ahead of time**, in that build. The JIT compiles each method as
+  it first runs, which can hitch. ReadyToRun for ModHost, Encke.Api and
+  `mods/base`, with `--instruction-set:x86-64-v3` as in `clr-test`: precompiled
+  code otherwise assumes an older CPU, where the JIT reads the real one. The
+  engine needs AVX2 already. `flight.json` must capture the same with it and
+  without.
 
 ## Risks
 

@@ -15,7 +15,6 @@ internal sealed class DisplayState(string name, float width, float height)
     public DisplayCanvas Canvas { get; } = new(width, height);
 
     // Into the board's pages; -1 is blank.
-    public int Start { get; set; } = -1;
     public int Current { get; set; } = -1;
 }
 
@@ -59,7 +58,6 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays)
         {
             throw new ArgumentException($"there is no page {page} yet; so far there are {string.Join(", ", _pages.Select(p => p.FullName))}", nameof(page));
         }
-        state.Start = index;
         state.Current = index;
     }
 
@@ -72,15 +70,6 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays)
         if (count > 0 && _pages.Count > 0)
         {
             display.Current = (int)(((long)display.Current + count) % _pages.Count);
-        }
-    }
-
-    /// <summary>Every display back to what it started with.</summary>
-    public void Reset()
-    {
-        foreach (DisplayState display in Displays)
-        {
-            display.Current = display.Start;
         }
     }
 

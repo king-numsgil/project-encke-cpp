@@ -1,0 +1,7 @@
+{
+    "id": "stubborn",
+    "name": "Throws in a step, or at a command",
+    "version": "2.0.0",
+    "encke": "0.1.0",
+    "assembly": "Stubborn.dll"
+}

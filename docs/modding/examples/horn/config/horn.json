@@ -1,0 +1,5 @@
+// The horn's tuning values, read as a game begins.
+{
+    // Seconds before it can sound again.
+    "rest_seconds": 2.0
+}

@@ -91,7 +91,7 @@ design changes: a new decision, a gap closed or found.
 src/
   main.cpp            entry point; reads the options and the config, runs App
   app.{hpp,cpp}       composition root: owns everything, runs the frame loop;
-                      app_{input,movement,ui,scenario,crash}.cpp have the rest by subject
+                      app_{input,movement,ui,scenario,mods,crash}.cpp have the rest by subject
   config/             tuning values from assets/config/*.json, read once at startup;
                       *_sizes.hpp, the capacities, which stay constexpr
   core/               pch, types prelude, log, the crash report, the allocator hook, ASan options

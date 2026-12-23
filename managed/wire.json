@@ -84,6 +84,65 @@
             ]
         },
         {
+            "name": "ShipStep",
+            "doc": "A flown ship for one step of the simulation: how it is, and, filled in by .NET, what its engines do.",
+            "fields": [
+                { "name": "ship", "type": "u32", "doc": "Its id, from 1." },
+                { "name": "boost", "type": "bool", "doc": "As throttle." },
+                { "name": "assist", "type": "bool", "doc": "As throttle." },
+                { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s in the world's frame." },
+                { "name": "velocity_y", "type": "f64", "doc": "See velocity_x." },
+                { "name": "velocity_z", "type": "f64", "doc": "See velocity_x." },
+                { "name": "spin_x", "type": "f64", "doc": "rad/s in the ship's frame. In, as the step begins; out, as it is to end." },
+                { "name": "spin_y", "type": "f64", "doc": "See spin_x." },
+                { "name": "spin_z", "type": "f64", "doc": "See spin_x." },
+                { "name": "acceleration_x", "type": "f64", "doc": "Out: from its engines, m/s^2 in the ship's frame." },
+                { "name": "acceleration_y", "type": "f64", "doc": "See acceleration_x." },
+                { "name": "acceleration_z", "type": "f64", "doc": "See acceleration_x." },
+                { "name": "throttle", "type": "f64", "doc": "In and out: how its lever stands, for its instruments, as in ShipData." }
+            ]
+        },
+        {
+            "name": "SimStep",
+            "doc": "One step of the simulation.",
+            "fields": [
+                { "name": "number", "type": "u64", "doc": "Steps before it, since the physics began." },
+                { "name": "seconds", "type": "f64", "doc": "How long it is." },
+                { "name": "ships", "type": "ShipStep*", "doc": "Every flown ship with a body, in the order they step in." },
+                { "name": "ship_count", "type": "i32", "doc": "How many." }
+            ]
+        },
+        {
+            "name": "ActionName",
+            "doc": "An action of the bindings.",
+            "fields": [
+                { "name": "name", "type": "utf8 const*", "doc": "Such as thrust. Not terminated; read during the call." },
+                { "name": "name_length", "type": "i32", "doc": "In bytes." }
+            ]
+        },
+        {
+            "name": "ActionValue",
+            "doc": "An action this frame, as input::ActionState.",
+            "fields": [
+                { "name": "x", "type": "f32", "doc": "Its value, or the first part of it." },
+                { "name": "y", "type": "f32", "doc": "The second part, or 0." },
+                { "name": "z", "type": "f32", "doc": "The third part, or 0." },
+                { "name": "fired", "type": "u32", "doc": "How often it was pressed since the last frame." },
+                { "name": "active", "type": "bool", "doc": "Held, or not 0." }
+            ]
+        },
+        {
+            "name": "ClientInput",
+            "doc": "What the player does this frame.",
+            "fields": [
+                { "name": "actions", "type": "ActionValue const*", "doc": "One for each ActionName, in their order." },
+                { "name": "action_count", "type": "i32", "doc": "How many." },
+                { "name": "player", "type": "u32", "doc": "The player at this computer, from 1." },
+                { "name": "ship", "type": "u32", "doc": "The flown ship they are aboard, or 0." },
+                { "name": "in_seat", "type": "bool", "doc": "Whether they are in its pilot's seat." }
+            ]
+        },
+        {
             "name": "DrawCommand",
             "doc": "One shape or line of text on a display. Lengths and positions are in the display's units, x to the right and y down from its top left.",
             "fields": [
@@ -155,8 +214,39 @@
             "doc": "What the engine may call in .NET, from the main thread.",
             "functions": [
                 {
+                    "name": "sim_start",
+                    "doc": "Begins a game: new simulation halves of the mods, in place of any there were. client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called fault.",
+                    "returns": "i32",
+                    "parameters": []
+                },
+                {
+                    "name": "sim_step",
+                    "doc": "One step of the simulation, before the physics' own. Returns 0, or -1 if a mod threw, having called fault: the game stops then, and the ships are as they were.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "step", "type": "SimStep const*" }
+                    ]
+                },
+                {
+                    "name": "client_actions",
+                    "doc": "Every action there is. Before client_start, and again whenever the bindings change.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "names", "type": "ActionName const*" },
+                        { "name": "count", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "client_input",
+                    "doc": "The player's input, each frame before its steps. Returns 0, or -1 if a mod threw, having called fault.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "input", "type": "ClientInput const*" }
+                    ]
+                },
+                {
                     "name": "client_start",
-                    "doc": "Starts the mods' client half, once the engine can draw. Never on a server. Returns 0, or -1 if a mod threw, having called fault.",
+                    "doc": "Starts new client halves of the mods, once the engine can draw and after sim_start. Never on a server. Returns 0, or -1 if a mod threw, having called fault.",
                     "returns": "i32",
                     "parameters": [
                         { "name": "displays", "type": "DisplayInfo const*" },
@@ -170,12 +260,6 @@
                     "parameters": [
                         { "name": "frame", "type": "ClientFrame const*" }
                     ]
-                },
-                {
-                    "name": "client_reset",
-                    "doc": "Every display back to the page it started with, between two scenarios.",
-                    "returns": "void",
-                    "parameters": []
                 },
                 {
                     "name": "shutdown",

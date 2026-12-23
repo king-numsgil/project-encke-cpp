@@ -4,8 +4,8 @@ The game is a C# mod on this engine (`docs/roadmap.md`). The engine starts .NET
 in its own process and loads every mod before it opens a window. `docs/modding/`
 is the other side of this, for people writing mods.
 
-So far a mod is told when it loads and when the game ends, can write to the log,
-and draws pages for the ship's displays. Those are all that has moved to C#.
+So far the ship's display pages and flying a ship have moved to C#: reading the
+pilot's controls, who may use them, and what the engines do about it.
 
 | Path | Has |
 | --- | --- |
@@ -42,16 +42,53 @@ never start .NET.
 Any mod that fails to load stops the engine with exit code 1: the game is one of
 them, so there is nothing to carry on with.
 
+## A mod's three classes
+
+| Class | Lives | Has |
+| --- | --- | --- |
+| `IMod` | from start to end, one object | what outlasts a game |
+| `ISimMod` | for one game | the rules and their state; a server runs it |
+| `IClientMod` | for one game | the player's input and displays; a server never creates it |
+
+The loader finds them when the DLL loads, and refuses a class that is two of them.
+`App::start_game` begins a game: `start_sim`, then `start_client`, each creating new
+objects in load order. It runs at startup and between two scenarios, so a mod
+carries nothing over unless it is static. Loading a save will be the same.
+
+## A frame
+
+`src/app_mods.cpp` has the engine's end. In a frame's order:
+
+1. `App::send_input` hands every action's value to the client halves, by its place
+   in the map. C# finds places by name, in `InputActions`, and is told the names
+   again when the bindings change. The client halves answer with commands.
+2. Before each physics step, `PhysicsWorld` calls `App::step_simulation` with
+   every flown ship, in the order they step in. .NET delivers the commands that
+   wait, steps every mod's simulation half, and writes each ship's acceleration
+   and spin back. A frame may have no step, or several.
+3. `Instruments` has the pages drawn.
+
+That is one crossing for the input, one for each step and one for the pages,
+whatever there is of ships, commands and displays.
+
+- **Commands** are the only way from the client half to the simulation half
+  (`Commands.cs`). A mod names each and gives it a struct without references, so
+  that a network can carry it later; for now they wait in a list. They keep the
+  order sent across all kinds, and the engine says which player sent them.
+- **Ids.** A ship's is `ShipFlight::id`, given by the scene; the player's is 1.
+  C# never sees an `entt::entity`.
+- **The seat** is the simulation's: `Helm` in `mods/base` takes controls from the
+  player in it alone. X, which the engine handles, only changes what
+  `ClientInput.in_seat` says, and the game's client half turns that into commands.
+- **One mod flies a ship.** `SimShip.Fly` throws the second time in a step. Letting
+  mods share it is left until automation is a piece of gear.
+- If a mod throws in a step, none of that step's decisions are used, and the ships
+  coast through what is left of the frame.
+
 ## The client half
 
-A mod has two halves, in two classes. `IMod` is what a server would run too;
-`IClientMod` is what the player sees, and a server would never create it. The
-loader finds both when the DLL loads and refuses one class that is both.
-
-- `App::init` ends with `ModHost::start_client`, naming the ship's displays, and
-  every `IClientMod` is created then, in load order. Pages are registered during
-  that call and fixed after it, so stepping through them goes the same way on
-  every run.
+- `start_client` names the ship's displays. Pages are registered during that call
+  and fixed after it, so stepping through them goes the same way on every run.
 - Each frame with a flown ship, `ModHost::draw_client` crosses once. .NET draws
   every display's page into a list of commands, and the engine paints the lists
   (`docs/instruments.md`). One crossing for all displays, not one for each line.
@@ -59,7 +96,6 @@ loader finds both when the DLL loads and refuses one class that is both.
   after the call has returned. They are good until the next frame, and grow to
   what the page needs, after which drawing makes no garbage; a test holds it to
   that.
-- `client_reset` puts every display back to its first page between two scenarios.
 
 ## When a mod throws
 
@@ -76,7 +112,8 @@ It stops in order, with exit code 1, and tells all it can:
   `%APPDATA%\encke\crashes`, or beside the captures under a scenario.
 - Outside a scenario a message box says so and where, once the window has gone.
 
-An exception in `OnClientStart` does the same, and one in `OnLoad` too, but there
+An exception in any call of the two halves does the same, commands' handlers
+included, with the ships in the step. One in `OnLoad` does too, but there
 is no engine yet to describe, and under a scenario it goes to the log alone. One
 in `OnShutdown` is only logged, since the game is ending anyway. A mistake in a
 `mod.json` is no exception: the log says what it is, and the report holds the
@@ -185,7 +222,7 @@ builds goes to `bin/` beside each project, which the game does not read.
   and scenarios will ignore it.
 - A mod without a DLL loads and does nothing, until there is content to add
   (step 4 of the roadmap).
-- Nothing is precompiled, so the first frame that draws a page also compiles it.
-  `clr-test` has the ReadyToRun settings, for when a hitch shows.
+- Nothing is precompiled, so whatever first runs in a frame is also compiled in
+  it. `docs/roadmap.md` has it among the things to do.
 - Only a mod's exception makes a crash report. A crash of the engine itself, in
   C++, leaves the log and nothing else.

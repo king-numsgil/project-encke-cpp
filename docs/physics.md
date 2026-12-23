@@ -153,15 +153,21 @@ does.
 ## Flying a ship
 
 A `ShipFlight` beside a ship's `ShipSpace` makes it flown: the space scene's
-torchship has one, the field's does not. `App::fly_ship` writes its
-`controls` once a frame; before every step `Impl::fly_ships` runs them through
-the controller, `physics/ship_flight`'s `fly`, a pure function with its own
-test. Limits are `flight` in `physics.json`.
+torchship has one, the field's does not. What its engines do is the game's to
+say, in C#: before every step `Impl::fly_ships` hands each flown ship's velocity
+and spin to the function given to `PhysicsWorld::set_flight`, and applies the
+acceleration and spin that come back. Without one, ships coast. `docs/mods.md`
+has the way there and back.
+
+In `mods/base/Flight`, `PilotInput` turns actions into commands, `Helm` says who
+may use the controls, and `FlightController` is the controller, a pure function
+with its own test. Limits are in `mods/base/config/flight.json`, but for
+`flight.max_speed` in `physics.json`, which is Jolt's.
 
 - The pilot's directions are those of the view domes, lying back for a burn:
   ahead is the ship's +Y, up its -Z, right its -X. `default.json`'s
   `attitude` and `strafe` are as a stick reports them, back and down
-  positive; `App::fly_ship` turns them to nose up and up.
+  positive; `PilotInput` turns them to nose up and up.
 - Under flight assist the stick asks for a turn rate and the RCS works toward
   it, each axis on its own; centred, it stops the turn. Off, the stick is
   torque. Drift is never cancelled in either.

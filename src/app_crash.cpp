@@ -80,12 +80,11 @@ namespace encke
             }
             if (auto const* const flight = scene_.registry.try_get<physics::ShipFlight const>(scene_.ship))
             {
-                physics::FlightControls const& controls = flight->controls;
                 lines.add("velocity: %.17g %.17g %.17g m/s", flight->velocity.x, flight->velocity.y, flight->velocity.z);
                 lines.add("spin: %.17g %.17g %.17g rad/s", flight->spin.x, flight->spin.y, flight->spin.z);
-                lines.add("controls: turn %.4g %.4g %.4g, thrust %.4g%s, strafe %.4g %.4g, assist %s", controls.turn.x,
-                          controls.turn.y, controls.turn.z, controls.thrust, controls.boost ? " boosted" : "",
-                          controls.strafe.x, controls.strafe.y, controls.assist ? "on" : "off");
+                lines.add("engines: %.17g %.17g %.17g m/s^2, throttle %.4g%s, assist %s", flight->acceleration.x,
+                          flight->acceleration.y, flight->acceleration.z, flight->throttle,
+                          flight->boost ? " boosted" : "", flight->assist ? "on" : "off");
             }
         }
         lines.add("entities: %zu", scene_.registry.view<Transform const>().size());
@@ -101,8 +100,13 @@ namespace encke
         return lines.text;
     }
 
-    void App::report_crash()
+    void App::stop_for_fault()
     {
+        if (faulted_)
+        {
+            return;
+        }
+        faulted_ = true;
         array<ReportSection, 1> const sections{{{.title = "the engine", .text = describe_state()}}};
         crash_report_ = write_crash_report(runner_.running() ? runner_.output() : user_directory() / "crashes",
                                            mods::ModHost::fault(), sections);

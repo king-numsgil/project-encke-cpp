@@ -2,56 +2,54 @@
 
 namespace encke::physics
 {
-    // What the pilot asks of a ship, each component -1 to 1; anything past
-    // that is clamped. Directions are the pilot's lying back for a burn, as
-    // the view domes show them: ahead is the ship's +Y, up its -Z, right its
-    // -X.
-    struct FlightControls
-    {
-        // Pitch, yaw, roll: nose up, nose right, right side down.
-        f64vec3 turn{0.0};
-
-        // Ahead, the main drive's; astern, the RCS's, since the drive has no
-        // reverse.
-        f64 thrust = 0.0;
-
-        // The main drive's full thrust is physics.json's flight.boost_g, not
-        // drive_g. Nothing without thrust, and nothing astern.
-        bool boost = false;
-
-        // Right and up, on the RCS.
-        f64vec2 strafe{0.0};
-
-        // Rate command: `turn` asks for a turn rate, which the RCS works
-        // toward, and centred it stops the turn. Off, `turn` is torque, and
-        // the ship keeps whatever spin it has. Drift is never cancelled in
-        // either.
-        bool assist = true;
-    };
-
-    // On a ship's root beside its ShipSpace: it is flown. The physics world
-    // reads `controls` before every step and writes the rest after deciding
-    // it; the ship's body has no damping and never sleeps.
+    // On a ship's root beside its ShipSpace: it is flown, by whatever
+    // PhysicsWorld::set_flight was given, which is the game's, in C#. The
+    // physics world writes all but the id after every step's decision; the
+    // ship's body has no damping and never sleeps.
     struct ShipFlight
     {
-        FlightControls controls;
+        // Among the flown ships, from 1, for as long as the scene is there.
+        u32 id = 0;
 
         f64vec3 velocity{0.0};       // of its centre of mass, world, m/s
-        f64vec3 spin{0.0};           // pitch, yaw, roll as in controls, rad/s
+        f64vec3 spin{0.0};           // pitch, yaw, roll as pilot_rates(), rad/s
         f64vec3 acceleration{0.0};   // from its engines alone, its frame, m/s^2
+
+        // How its controls stand, for its instruments: the lever, -1 to 1,
+        // and the switches.
+        f64  throttle = 0.0;
+        bool boost    = false;
+        bool assist   = true;
     };
 
-    // What the engines do over one step, in the ship's frame.
-    struct FlightDemand
+    // One flown ship for one step: how it is, and what to do with it. It
+    // comes as a ship that nobody flies, coasting.
+    struct ShipStep
     {
-        f64vec3 acceleration{0.0};   // m/s^2
-        f64vec3 spin{0.0};           // at the step's end, rad/s
+        u32     id = 0;
+        f64vec3 velocity{0.0};   // world, m/s
+
+        // In the ship's frame, rad/s: as the step begins, and to be set to
+        // what it is to be at the end.
+        f64vec3 spin{0.0};
+
+        // To be set: from the engines, the ship's frame, m/s^2.
+        f64vec3 acceleration{0.0};
+
+        // As ShipFlight's, to be set if they changed.
+        f64  throttle = 0.0;
+        bool boost    = false;
+        bool assist   = true;
     };
 
-    // The flight controller: `spin` is the ship's now, in its own frame.
-    // Limits are "flight" in assets/config/physics.json.
-    FlightDemand fly(FlightControls const& controls, f64vec3 const& spin, f64 seconds);
+    // Called once a step, with every flown ship that has a body, in the order
+    // they step in, and with none if there are none: it is the simulation's
+    // step too. `step` counts those before it since the physics began.
+    using Flight = function<void(span<ShipStep> ships, u64 step, f64 seconds)>;
 
-    // A spin in the ship's frame as pitch, yaw and roll rates.
+    // A spin in the ship's frame as pitch, yaw and roll rates: nose up, nose
+    // right, right side down. The pilot's directions are those lying back for
+    // a burn, as the view domes show them: ahead is the ship's +Y, up its -Z,
+    // right its -X.
     f64vec3 pilot_rates(f64vec3 const& spin);
 }

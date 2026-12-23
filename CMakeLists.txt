@@ -182,6 +182,7 @@ add_library(encke_core OBJECT
     src/app.cpp
     src/app_crash.cpp
     src/app_input.cpp
+    src/app_mods.cpp
     src/app_movement.cpp
     src/app_scenario.cpp
     src/app_ui.cpp

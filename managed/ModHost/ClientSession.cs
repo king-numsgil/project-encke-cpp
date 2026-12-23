@@ -3,21 +3,26 @@ using Encke.Wire;
 
 namespace Encke.ModHost;
 
-/// <summary>The mods' client half, running: the displays and the pages on them.</summary>
+/// <summary>The mods' client halves, for one game: their input, the displays and the pages on them.</summary>
 internal sealed unsafe class ClientSession
 {
     private readonly LoadedMods _mods;
     private readonly DisplayBoard _board;
+    private readonly InputActions _actions;
+    private readonly CommandQueue _commands;
+    private readonly List<(ModContext Mod, IClientMod Instance)> _halves = [];
 
-    private ClientSession(LoadedMods mods, DisplayBoard board)
+    private ClientSession(LoadedMods mods, DisplayBoard board, InputActions actions, CommandQueue commands)
     {
         _mods = mods;
         _board = board;
+        _actions = actions;
+        _commands = commands;
     }
 
     /// <summary>Creates every mod's <see cref="IClientMod"/>, in load order.</summary>
     /// <returns>The session, or null if one threw, which the engine has been told.</returns>
-    public static ClientSession? Start(LoadedMods mods, DisplayInfo* displays, int count)
+    public static ClientSession? Start(LoadedMods mods, DisplayInfo* displays, int count, InputActions actions, CommandQueue commands)
     {
         var states = new List<DisplayState>();
         for (int i = 0; i < count; ++i)
@@ -26,12 +31,14 @@ internal sealed unsafe class ClientSession
         }
 
         var board = new DisplayBoard(states);
-        foreach (ClientHalf half in mods.ClientHalves)
+        var session = new ClientSession(mods, board, actions, commands);
+        foreach (ModHalf half in mods.ClientHalves)
         {
             try
             {
                 var instance = (IClientMod)Activator.CreateInstance(half.Type)!;
-                instance.OnClientStart(new ClientContext(half.Mod, board));
+                instance.OnClientStart(new ClientContext(half.Mod, board, actions, commands));
+                session._halves.Add((half.Mod, instance));
             }
             catch (Exception e)
             {
@@ -42,7 +49,30 @@ internal sealed unsafe class ClientSession
         }
         board.Seal();
         Engine.Log(LogLevel.Info, "mods: ", board.Pages.Count == 0 ? "no display pages" : $"display pages {string.Join(", ", board.Pages.Select(p => p.FullName))}");
-        return new ClientSession(mods, board);
+        return session;
+    }
+
+    /// <summary>Hands every mod this frame's input.</summary>
+    /// <returns>Whether none threw, as for <see cref="Frame"/>.</returns>
+    public bool Input(ClientInput* input)
+    {
+        _actions.Take(input->Actions, input->ActionCount);
+        var player = new PlayerInput(new PlayerId(input->Player), new ShipId(input->Ship), input->InSeat);
+        _commands.LocalPlayer = player.Player;
+        foreach ((ModContext mod, IClientMod instance) in _halves)
+        {
+            try
+            {
+                instance.OnInput(in player);
+            }
+            catch (Exception e)
+            {
+                Engine.Fault(new FaultReport("reading the player's input", _mods.Describe(mod.Id), e)
+                    .Section("player").Line(player.ToString()).Mods(_mods.Found).ToString());
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>Draws every display's page.</summary>
@@ -73,6 +103,4 @@ internal sealed unsafe class ClientSession
         }
         return true;
     }
-
-    public void Reset() => _board.Reset();
 }

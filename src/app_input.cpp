@@ -3,7 +3,6 @@
 #include "app.hpp"
 
 #include "core/log.hpp"
-#include "physics/ship_flight.hpp"
 #include "platform/user_directory.hpp"
 
 // The bindings, which contexts are on, and what the engine's actions do.
@@ -80,6 +79,7 @@ namespace encke
         input_.set_map(std::move(*map));
         actions_  = found->first;
         contexts_ = found->second;
+        name_actions();
         enable_contexts(runner_.running());
         return true;
     }
@@ -163,15 +163,6 @@ namespace encke
         if (input_.fired(actions_.toggle_jetpack))
         {
             set_movement(movement_ == Movement::Jetpack ? home_movement() : Movement::Jetpack);
-        }
-
-        if (input_.fired(actions_.toggle_flight_assist))
-        {
-            if (physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(scene_.ship))
-            {
-                flight->controls.assist = !flight->controls.assist;
-                log::info("flight assist: %s", flight->controls.assist ? "on" : "off");
-            }
         }
 
         for (size_t slot = 0; slot < next_pages_.size(); ++slot)

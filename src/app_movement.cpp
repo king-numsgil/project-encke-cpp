@@ -4,7 +4,6 @@
 
 #include "config/physics.hpp"
 #include "core/log.hpp"
-#include "physics/ship_flight.hpp"
 
 #include <cmath>
 
@@ -90,34 +89,6 @@ namespace encke
         walk_.begin(camera, up);
         log::info("movement: walking (X takes the jetpack); WASD, Shift sprints, Space jumps");
         return true;
-    }
-
-    void App::fly_ship()
-    {
-        physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(scene_.ship);
-        if (flight == nullptr)
-        {
-            return;
-        }
-        physics::FlightControls const centred{.turn = f64vec3{0.0}, .thrust = 0.0, .boost = false,
-                                              .strafe = f64vec2{0.0}, .assist = flight->controls.assist};
-        flight->controls = centred;
-        if (movement_ != Movement::Seat)
-        {
-            return;
-        }
-
-        // The actions are as a stick reports them, back and down positive:
-        // back on the stick raises the nose, as strafing up is minus y.
-        f64vec3 const attitude{input_.axis3(actions_.attitude)};
-        f64vec2 const strafe{input_.axis2(actions_.strafe)};
-        flight->controls = physics::FlightControls{
-            .turn   = f64vec3{attitude.y, attitude.z, attitude.x},
-            .thrust = static_cast<f64>(input_.axis1(actions_.thrust)),
-            .boost  = input_.active(actions_.boost),
-            .strafe = f64vec2{strafe.x, -strafe.y},
-            .assist = centred.assist,
-        };
     }
 
     void App::read_walk_input()

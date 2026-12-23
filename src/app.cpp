@@ -196,11 +196,11 @@ namespace encke
         log::info("jetpack: WASD move, Space/Ctrl up/down, Q/E roll, Shift fast, C slow, wheel scales speed");
 
         // Last, so a report of its failing has the whole engine to describe.
-        array<mods::wire::DisplayInfo, instruments::kMfds.size()> const displays =
-            instruments::Instruments::displays();
-        if (!mods_->start_client(displays))
+        physics_.set_flight([this](span<physics::ShipStep> ships, u64 step, f64 seconds) {
+            step_simulation(ships, step, seconds);
+        });
+        if (!start_game())
         {
-            report_crash();
             return false;
         }
 
@@ -245,7 +245,6 @@ namespace encke
     int App::run()
     {
         bool running = true;
-        bool faulted = false;   // a mod threw
 
         while (running)
         {
@@ -374,7 +373,7 @@ namespace encke
                 seat_.place(scene_.registry.get<Transform>(scene_.camera),
                             scene_.registry.get<Camera>(scene_.camera));
             }
-            fly_ship();
+            send_input();
             enable_contexts(runner_.running());
             assets_.update();
             // Finished terrain chunks become meshes here, and the octree picks
@@ -404,6 +403,13 @@ namespace encke
             // scenario steps once a frame, so its runs match.
             physics_.update(scene_.registry, pool_, delta, scripted);
 
+            // A mod threw, over the input, in a step or as a scenario began.
+            if (faulted_)
+            {
+                running = false;
+                continue;
+            }
+
             // The eye over where the character's feet are now, between the
             // last two steps like every body.
             if (movement_ == Movement::Walk)
@@ -428,8 +434,7 @@ namespace encke
             next_pages_.fill(0);
             if (instruments == Instruments::Result::Faulted)
             {
-                report_crash();
-                faulted = true;
+                stop_for_fault();
                 running = false;
                 continue;
             }
@@ -510,7 +515,7 @@ namespace encke
         // Everything below unwinds through destructors; they must not run
         // while the GPU is still reading the resources they free.
         device_.wait_idle();
-        if (runner_.report_failures() || faulted)
+        if (runner_.report_failures() || faulted_)
         {
             return EXIT_FAILURE;
         }

@@ -4,7 +4,6 @@
 
 #include "config/render.hpp"
 #include "core/log.hpp"
-#include "mods/mod_host.hpp"
 #include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
 #include "render/pixels.hpp"
@@ -164,7 +163,9 @@ namespace encke
             scene_.registry.get<Transform>(entity) = pose;
             if (physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(entity))
             {
-                *flight = {};
+                u32 const id = flight->id;
+                *flight      = {};
+                flight->id   = id;
             }
         }
         propagate_transforms(scene_.registry);
@@ -181,7 +182,7 @@ namespace encke
             input_.inject(action, f32vec3{0.0f});
         }
         held_actions_.clear();
-        mods_->reset_client();
+        start_game();
         renderer_.set_fixed_ev100(nullopt);
         apply_settings(scenario_defaults_);
     }

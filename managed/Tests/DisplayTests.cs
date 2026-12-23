@@ -55,10 +55,6 @@ public unsafe class DisplayTests
         // From blank, the first page there is.
         board.Step(board.Displays[1], 1);
         Assert.Equal("base:flight", Showing(board, 1));
-
-        board.Reset();
-        Assert.Equal("base:drive", Showing(board, 0));
-        Assert.Null(Showing(board, 1));
     }
 
     [Fact]

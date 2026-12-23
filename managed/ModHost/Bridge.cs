@@ -14,7 +14,11 @@ namespace Encke.ModHost;
 internal static unsafe class Bridge
 {
     private static LoadedMods? s_mods;
+    private static SimSession? s_sim;
     private static ClientSession? s_client;
+
+    // Outlives a game, as the bindings do.
+    private static readonly InputActions s_actions = new();
 
     /// <summary>
     /// The one method the engine looks up by name (src/mods/mod_host.cpp).
@@ -40,7 +44,10 @@ internal static unsafe class Bridge
             Engine.Connect(arguments->Engine);
             arguments->Managed->ClientStart = &ClientStart;
             arguments->Managed->ClientFrame = &ClientFrame;
-            arguments->Managed->ClientReset = &ClientReset;
+            arguments->Managed->ClientActions = &ClientActions;
+            arguments->Managed->ClientInput = &ClientInput;
+            arguments->Managed->SimStart = &SimStart;
+            arguments->Managed->SimStep = &SimStep;
             arguments->Managed->Shutdown = &Shutdown;
             arguments->Managed->Exit = &Exit;
 
@@ -60,7 +67,7 @@ internal static unsafe class Bridge
     {
         try
         {
-            s_client = s_mods is null ? null : ClientSession.Start(s_mods, displays, count);
+            s_client = s_mods is null || s_sim is null ? null : ClientSession.Start(s_mods, displays, count, s_actions, s_sim.Commands);
             return s_client is null ? -1 : 0;
         }
         catch (Exception e)
@@ -85,15 +92,65 @@ internal static unsafe class Bridge
     }
 
     [UnmanagedCallersOnly]
-    private static void ClientReset()
+    private static void ClientActions(ActionName* names, int count)
     {
         try
         {
-            s_client?.Reset();
+            var actions = new string[count];
+            for (int i = 0; i < count; ++i)
+            {
+                actions[i] = Encoding.UTF8.GetString(names[i].Name, names[i].NameLength);
+            }
+            s_actions.SetNames(actions);
         }
         catch (Exception e)
         {
-            Report("ClientReset", e);
+            Report("ClientActions", e);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int ClientInput(ClientInput* input)
+    {
+        try
+        {
+            return s_client is not null && s_client.Input(input) ? 0 : -1;
+        }
+        catch (Exception e)
+        {
+            Report("ClientInput", e);
+            return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int SimStart()
+    {
+        try
+        {
+            // The client halves hold the old game's command senders.
+            s_client = null;
+            s_sim = s_mods is null ? null : SimSession.Start(s_mods);
+            return s_sim is null ? -1 : 0;
+        }
+        catch (Exception e)
+        {
+            Report("SimStart", e);
+            return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int SimStep(Wire.SimStep* step)
+    {
+        try
+        {
+            return s_sim is not null && s_sim.Step(step) ? 0 : -1;
+        }
+        catch (Exception e)
+        {
+            Report("SimStep", e);
+            return -1;
         }
     }
 
@@ -103,6 +160,7 @@ internal static unsafe class Bridge
         try
         {
             s_client = null;
+            s_sim = null;
             bool clean = s_mods?.Shutdown() ?? true;
             s_mods = null;
             return clean ? 0 : -1;

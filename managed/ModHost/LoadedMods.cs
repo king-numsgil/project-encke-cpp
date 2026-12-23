@@ -3,24 +3,26 @@ using Encke.Wire;
 
 namespace Encke.ModHost;
 
-/// <summary>A mod's client class, not created until there is something to draw on.</summary>
-internal sealed record ClientHalf(ModContext Mod, Type Type);
+/// <summary>A mod's simulation or client class, of which each game creates one.</summary>
+internal sealed record ModHalf(ModContext Mod, Type Type);
 
 /// <summary>The mods that are running.</summary>
 internal sealed class LoadedMods
 {
     private sealed record Running(string Id, IMod Mod);
 
-    // Both in load order; a mod with neither class is a library.
+    // All in load order; a mod in none of them is a library.
     private readonly List<Running> _running = [];
-    private readonly List<ClientHalf> _clientHalves = [];
+    private readonly List<ModHalf> _simHalves = [];
+    private readonly List<ModHalf> _clientHalves = [];
 
     private LoadedMods(IReadOnlyList<FoundMod> found) => Found = found;
 
     /// <summary>Every mod, in load order.</summary>
     public IReadOnlyList<FoundMod> Found { get; }
 
-    public IReadOnlyList<ClientHalf> ClientHalves => _clientHalves;
+    public IReadOnlyList<ModHalf> SimHalves => _simHalves;
+    public IReadOnlyList<ModHalf> ClientHalves => _clientHalves;
 
     /// <summary>A mod by id and version, for a report.</summary>
     public string Describe(string id) => Found.FirstOrDefault(m => m.Id == id) is { } mod ? $"{id} {mod.Manifest.Version}" : id;
@@ -117,16 +119,24 @@ internal sealed class LoadedMods
         assemblies[mod.Id] = assembly;
 
         Type? modType = OnlyImplementation(assembly, typeof(IMod));
+        Type? simType = OnlyImplementation(assembly, typeof(ISimMod));
         Type? clientType = OnlyImplementation(assembly, typeof(IClientMod));
-        if (modType is not null && modType == clientType)
+        foreach ((Type? one, Type? other) in new[] { (modType, simType), (modType, clientType), (simType, clientType) })
         {
-            throw new InvalidOperationException($"{modType.FullName} is both IMod and IClientMod; a server creates only the first, so they must be two classes");
+            if (one is not null && one == other)
+            {
+                throw new InvalidOperationException($"{one.FullName} is more than one of IMod, ISimMod and IClientMod; they are created at different times and not all everywhere, so each must be a class of its own");
+            }
         }
 
         var context = new ModContext(mod.Id, mod.Manifest.Name, mod.Manifest.Version.ToVersion(), mod.Directory);
+        if (simType is not null)
+        {
+            _simHalves.Add(new ModHalf(context, simType));
+        }
         if (clientType is not null)
         {
-            _clientHalves.Add(new ClientHalf(context, clientType));
+            _clientHalves.Add(new ModHalf(context, clientType));
         }
         if (modType is not null)
         {

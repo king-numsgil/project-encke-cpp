@@ -22,8 +22,9 @@
 # CMake user-local overrides (machine-specific paths, toolchains)
 CMakeUserPresets.json
 
-# IDE
+# IDE: CLion at the root, Rider on managed/encke.slnx
 /.idea/
+/managed/.idea/
 /.vs/
 /cmake-build-*/
 

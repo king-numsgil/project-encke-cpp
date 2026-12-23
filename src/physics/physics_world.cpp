@@ -124,13 +124,13 @@ namespace encke::physics
         ++held;
     }
 
-    void PhysicsWorld::Impl::step(entt::registry& registry)
+    void PhysicsWorld::Impl::step(entt::registry& registry, Flight const& decide)
     {
         f32 const dt = static_cast<f32>(1.0 / config::physics().step_hz);
 
         follow_ships(registry, static_cast<f64>(dt));
         transfer(registry);
-        fly_ships(registry, static_cast<f64>(dt));
+        fly_ships(registry, decide, static_cast<f64>(dt));
 
         // Each awake body in the world gets its own gravity, as a force
         // for this step.
@@ -439,7 +439,7 @@ namespace encke::physics
 
             for (u32 step = 0; step < steps; ++step)
             {
-                impl_->step(registry);
+                impl_->step(registry, flight_);
             }
             taken = steps;
             collision.evict(bodies, impl_->steps);

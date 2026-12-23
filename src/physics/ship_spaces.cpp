@@ -228,38 +228,69 @@ namespace encke::physics
         }
     }
 
-    void PhysicsWorld::Impl::fly_ships(entt::registry& registry, f64 dt)
+    void PhysicsWorld::Impl::fly_ships(entt::registry& registry, Flight const& decide, f64 dt)
     {
-        still_ships = 0;
+        JPH::BodyLockInterfaceNoLock const& locks = world().system->GetBodyLockInterfaceNoLock();
+
+        flown.clear();
+        flying.clear();
         for (size_t index = 1; index < spaces.size(); ++index)
         {
-            Space const&      space  = *spaces[index];
-            ShipFlight* const flight = registry.try_get<ShipFlight>(space.ship);
+            Space const&            space  = *spaces[index];
+            ShipFlight const* const flight = registry.try_get<ShipFlight>(space.ship);
             if (!space.body || flight == nullptr)
             {
                 continue;
             }
-            JPH::BodyLockWrite lock{world().system->GetBodyLockInterfaceNoLock(),
-                                    body_id(registry.get<RigidBody>(space.ship))};
+            JPH::BodyLockRead const lock{locks, body_id(registry.get<RigidBody>(space.ship))};
             if (!lock.Succeeded())
             {
                 continue;
             }
-            JPH::Body&         body     = lock.GetBody();
-            f64quat const      rotation = from_jolt(body.GetRotation());
-            f64vec3 const      spin     = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity());
-            FlightDemand const demand   = fly(flight->controls, spin, dt);
+            JPH::Body const& body     = lock.GetBody();
+            f64quat const    rotation = from_jolt(body.GetRotation());
+            flown.push_back(space.ship);
+            flying.push_back(ShipStep{
+                .id           = flight->id,
+                .velocity     = from_jolt_vector(body.GetLinearVelocity()),
+                .spin         = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity()),
+                .acceleration = f64vec3{0.0},
+                .throttle     = flight->throttle,
+                .boost        = flight->boost,
+                .assist       = flight->assist,
+            });
+        }
 
-            body.AddForce(to_jolt_vector(rotation * demand.acceleration) /
+        if (decide)
+        {
+            decide(flying, steps, dt);
+        }
+
+        still_ships = 0;
+        for (size_t index = 0; index < flown.size(); ++index)
+        {
+            ShipStep const&    ship = flying[index];
+            JPH::BodyLockWrite lock{locks, body_id(registry.get<RigidBody>(flown[index]))};
+            if (!lock.Succeeded())
+            {
+                continue;
+            }
+            JPH::Body&    body     = lock.GetBody();
+            f64quat const rotation = from_jolt(body.GetRotation());
+            body.AddForce(to_jolt_vector(rotation * ship.acceleration) /
                           body.GetMotionProperties()->GetInverseMass());
-            body.SetAngularVelocityClamped(to_jolt_vector(rotation * demand.spin));
+            body.SetAngularVelocityClamped(to_jolt_vector(rotation * ship.spin));
 
-            flight->velocity     = from_jolt_vector(body.GetLinearVelocity());
-            flight->spin         = pilot_rates(demand.spin);
-            flight->acceleration = demand.acceleration;
+            ShipFlight& flight  = registry.get<ShipFlight>(flown[index]);
+            flight.velocity     = ship.velocity;
+            flight.spin         = pilot_rates(ship.spin);
+            flight.acceleration = ship.acceleration;
+            flight.throttle     = ship.throttle;
+            flight.boost        = ship.boost;
+            flight.assist       = ship.assist;
 
             f64vec3 const none{0.0};
-            if (flight->velocity == none && demand.spin == none && demand.acceleration == none)
+            if (ship.velocity == none && ship.spin == none && ship.acceleration == none)
             {
                 ++still_ships;
             }

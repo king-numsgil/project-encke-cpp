@@ -22,9 +22,10 @@ public sealed class GaugeClientMod : IClientMod
 }
 ```
 
-It is a class of its own, apart from the `IMod` that a mod may also have. When
-Encke has multiplayer, a server will run `IMod` and never create `IClientMod`,
-since nobody looks at it. A mod that only draws, like this one, needs no `IMod`.
+It is a class of its own, apart from the `IMod` that a mod may also have, and from
+the `ISimMod` with its [rules](simulation.md). When Encke has multiplayer, a server
+will never create `IClientMod`, since nobody looks at it. A mod that only draws,
+like this one, needs neither of the others.
 
 - `Register` adds a page. The pilot can bring it up on any display: **7**, **8**
   and **9** step the left, the centre and the right one through every page of

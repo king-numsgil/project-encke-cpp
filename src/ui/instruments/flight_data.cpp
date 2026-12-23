@@ -56,11 +56,11 @@ namespace encke::instruments
             .altitude = around.altitude,
             .speed    = speed,
             .vertical = glm::dot(flight->velocity, around.up),
-            .throttle = std::clamp(flight->controls.thrust, -1.0, 1.0),
-            .boost    = flight->controls.boost,
+            .throttle = flight->throttle,
+            .boost    = flight->boost,
             .engines  = glm::length(flight->acceleration) / kGravity,
             .rates    = glm::degrees(flight->spin),
-            .assist   = flight->controls.assist,
+            .assist   = flight->assist,
             .bow      = star_angles(sensor->rotation * f64vec3{0.0, 0.0, 1.0}),
             .prograde = speed > config::render().instruments.heading_min_speed
                             ? optional<f64vec3>{glm::conjugate(sensor->rotation) * (flight->velocity / speed)}

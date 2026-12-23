@@ -39,9 +39,10 @@ namespace encke::mods
         constexpr wire::EngineApi kRecorder{.log = record, .fault = record_fault};
 
         // The torchship's displays.
-        constexpr array<wire::DisplayInfo, 2> kDisplays{{
+        constexpr array<wire::DisplayInfo, 3> kDisplays{{
             {.name = "MFD_L", .name_length = 5, .width = 512.0f, .height = 512.0f},
             {.name = "MFD_C", .name_length = 5, .width = 512.0f, .height = 512.0f},
+            {.name = "MFD_R", .name_length = 5, .width = 512.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -55,8 +56,8 @@ namespace encke::mods
         // on, and what the pages drew.
         struct Frame
         {
-            array<wire::DisplayFrame, 2> displays{};
-            bool                         drawn = false;
+            array<wire::DisplayFrame, kDisplays.size()> displays{};
+            bool                                        drawn = false;
 
             Frame(ModHost const& host, f64 speed, i32 next)
             {
@@ -77,14 +78,65 @@ namespace encke::mods
             }
         };
 
+        // The mods the game ships with, or a set of the tests'.
         bool start(ModHost& host, char const* set)
         {
             g_lines.clear();
             g_fault.clear();
             ModPaths paths = ModPaths::beside_executable();
-            paths.mods     = paths.mods.parent_path() / "test-mods" / set;
+            if (set != nullptr)
+            {
+                paths.mods = paths.mods.parent_path() / "test-mods" / set;
+            }
             return host.start(paths, kRecorder);
         }
+
+        // Some of the engine's actions, and what a frame's input and a step
+        // are made from.
+        struct Flown
+        {
+            static constexpr array<string_view, 6> kActions{
+                {"attitude", "boost", "strafe", "thrust", "toggle_flight_assist", "zoom"}};
+
+            array<wire::ActionValue, kActions.size()> values{};
+            wire::ShipStep                            ship{};
+            u64                                       steps = 0;
+
+            static bool begin(ModHost const& host)
+            {
+                array<wire::ActionName, kActions.size()> names{};
+                for (size_t index = 0; index < names.size(); ++index)
+                {
+                    names[index] = {.name        = kActions[index].data(),
+                                    .name_length = static_cast<i32>(kActions[index].size())};
+                }
+                host.set_actions(names);
+                return host.start_sim() && host.start_client(kDisplays);
+            }
+
+            wire::ActionValue& action(string_view name)
+            {
+                return values[static_cast<size_t>(std::ranges::find(kActions, name) - kActions.begin())];
+            }
+
+            bool input(ModHost const& host, bool in_seat = true, u32 player = 1) const
+            {
+                return host.send_input(wire::ClientInput{
+                    .actions      = values.data(),
+                    .action_count = static_cast<i32>(values.size()),
+                    .player       = player,
+                    .ship         = 1,
+                    .in_seat      = in_seat,
+                });
+            }
+
+            bool step(ModHost const& host)
+            {
+                ship.ship = 1;
+                return host.step_sim(wire::SimStep{
+                    .number = steps++, .seconds = 1.0 / 60.0, .ships = &ship, .ship_count = 1});
+            }
+        };
 
         // Which line has `text` in it, counted from the first; -1 for none.
         i64 line_with(string_view text, wire::LogLevel level)
@@ -140,7 +192,7 @@ namespace encke::mods
     {
         ModHost host;
         REQUIRE(start(host, "good"));
-        REQUIRE(host.start_client(kDisplays));
+        REQUIRE(Flown::begin(host));
 
         // The guide's gauge asks for the left display; nobody for the other.
         Frame const first{host, 12.5, 0};
@@ -153,9 +205,139 @@ namespace encke::mods
 
         // It is the only page there is, so the next is itself.
         CHECK(Frame{host, 99.0, 1}.text(0).contains("99.0"));
-        host.reset_client();
+        // Another game.
+        REQUIRE(Flown::begin(host));
         CHECK(Frame{host, 7.0, 0}.text(0).contains("7.0"));
         CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("the game flies its ship from the actions, for whoever is in the seat", "[mods][flight]")
+    {
+        ModHost host;
+        REQUIRE(start(host, nullptr));
+        REQUIRE(Flown::begin(host));
+
+        // Beside the seat, the lever does nothing.
+        Flown flown;
+        flown.ship.assist         = true;
+        flown.action("thrust").x = 1.0f;
+        REQUIRE(flown.input(host, false));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 0.0);
+
+        // In it, 3 g ahead, at the next step, and held through those after.
+        REQUIRE(flown.input(host));
+        CHECK(flown.ship.acceleration_y == 0.0);
+        for (int step = 0; step < 3; ++step)
+        {
+            REQUIRE(flown.step(host));
+            CHECK(flown.ship.acceleration_y == 3.0 * 9.80665);
+        }
+        CHECK(flown.ship.throttle == 1.0);
+
+        // Boosted, back on the stick: nose up, which is about the ship's -X.
+        flown.action("boost").active = true;
+        flown.action("attitude").y   = 1.0f;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 6.0 * 9.80665);
+        CHECK(flown.ship.boost);
+        CHECK(flown.ship.spin_x < 0.0);
+
+        // Another player asks for the seat and the controls, and gets neither.
+        flown.values = {};
+        REQUIRE(flown.input(host, true, 2));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 6.0 * 9.80665);
+
+        // Out of the seat, the controls centre and the assist stops the turn.
+        REQUIRE(flown.input(host, false));
+        for (int step = 0; step < 10; ++step)
+        {
+            REQUIRE(flown.step(host));
+        }
+        CHECK(flown.ship.acceleration_y == 0.0);
+        CHECK(flown.ship.spin_x == 0.0);
+
+        // A new game remembers nothing of it.
+        flown.action("thrust").x = 1.0f;
+        REQUIRE(flown.input(host));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 0.0);
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 3.0 * 9.80665);
+
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a mod's command reaches its simulation half, which may refuse it", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "good"));
+        REQUIRE(Flown::begin(host));
+
+        // The guide's horn, which rests two seconds.
+        auto const sounded = [] {
+            return std::ranges::count_if(g_lines, [](Line const& line) {
+                return line.text.contains("[horn] player 1 sounds the horn of ship 1");
+            });
+        };
+        Flown flown;
+        flown.action("boost").fired = 1;
+        REQUIRE(flown.input(host));
+        CHECK(sounded() == 0);
+        REQUIRE(flown.step(host));
+        CHECK(sounded() == 1);
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(sounded() == 1);
+        for (int step = 0; step < 120; ++step)
+        {
+            REQUIRE(flown.step(host));
+        }
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(sounded() == 2);
+
+        // Nobody flies the ship in this set, so it coasts.
+        flown.ship.spin_y = 0.25;
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.spin_y == 0.25);
+        CHECK(flown.ship.acceleration_y == 0.0);
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a mod that throws in a step or at a command is named, and moves nothing", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "step_throws"));
+        REQUIRE(Flown::begin(host));
+        Flown flown;
+        for (int step = 0; step < 3; ++step)
+        {
+            REQUIRE(flown.step(host));
+        }
+        flown.ship = wire::ShipStep{};
+        CHECK_FALSE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 0.0);
+        CAPTURE(g_fault);
+        CHECK(g_fault.starts_with("System.InvalidOperationException: no further"));
+        CHECK(g_fault.contains("while stepping the simulation"));
+        CHECK(g_fault.contains("mod: stubborn 2.0.0"));
+        CHECK(g_fault.contains("simulation step 3"));
+        CHECK(g_fault.contains("ship 1: velocity"));
+
+        REQUIRE(Flown::begin(host));
+        flown.steps                 = 0;
+        flown.action("boost").fired = 2;
+        REQUIRE(flown.input(host));
+        CHECK_FALSE(flown.step(host));
+        CHECK(g_fault.starts_with("System.InvalidOperationException: player 1 poked it 2 times"));
+        CHECK(g_fault.contains("while handling the command stubborn:poke"));
         CHECK(host.shutdown());
     }
 
@@ -163,7 +345,7 @@ namespace encke::mods
     {
         ModHost host;
         REQUIRE(start(host, "page_throws"));
-        REQUIRE(host.start_client(kDisplays));
+        REQUIRE(Flown::begin(host));
         CHECK(Frame{host, 50.0, 0}.drawn);
         CHECK(g_fault.empty());
 

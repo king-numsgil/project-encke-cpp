@@ -9,14 +9,18 @@ Start here:
 2. [mod.json](mod-json.md): every key of the file that describes a mod.
 3. [Using another mod](using-another-mod.md): calling its code, and versions.
 4. [Pages for the ship's displays](display-pages.md): drawing in the cockpit.
+5. [Rules, input and commands](simulation.md): a button that does something, and
+   tuning values in JSON.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.
 
 ## What a mod can do today
 
-It is told when the game starts and when it ends, it can write to the log, and it
-can add pages to the ship's displays. The API grows with the game; [`docs/roadmap.md`](../roadmap.md) says in
+It can write to the log, add pages to the ship's displays, read the player's
+controls, and run rules of its own at every step of the simulation, where it sees
+how each ship moves. It cannot yet fly a ship, add an action or put anything new in
+the world. The API grows with the game; [`docs/roadmap.md`](../roadmap.md) says in
 which order. Until version 1.0 a new minor version of it, 0.2 after 0.1, may
 break mods made for the last.
 

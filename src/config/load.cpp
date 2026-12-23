@@ -112,7 +112,6 @@ namespace encke::config
             return nullopt;
         }
         Physics::Character const& character = physics.character;
-        Physics::Flight const&    flight    = physics.flight;
 
         Check check{.source = source};
         check.that(physics.step_hz > 0.0, "step_hz must be over 0");
@@ -120,8 +119,7 @@ namespace encke::config
         check.that(character.radius > 0.0 && character.height > 2.0 * character.radius,
                    "character wants a radius over 0 and a height over twice it");
         check.that(character.mass > 0.0, "character.mass must be over 0");
-        check.that(flight.wet_mass > 0.0, "flight.wet_mass must be over 0");
-        check.that(flight.half_turn_seconds > 0.0, "flight.half_turn_seconds must be over 0");
+        check.that(physics.flight.max_speed > 0.0, "flight.max_speed must be over 0");
         return check.ok ? optional<Physics>{physics} : nullopt;
     }
 
