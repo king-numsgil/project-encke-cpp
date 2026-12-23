@@ -1,0 +1,7 @@
+{
+    "id": "a_fine",
+    "name": "Loads, then hears of the other's failure",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Fine.dll"
+}

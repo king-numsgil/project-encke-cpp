@@ -1,0 +1,10 @@
+<!--
+    Mods for mod_host_test.cpp: tests/mods/<set>/<id>/, each set a folder of
+    mods that one test loads.
+-->
+<Project>
+    <PropertyGroup>
+        <EnckeModSet>test-mods/$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('$(MSBuildProjectDirectory)'))))</EnckeModSet>
+    </PropertyGroup>
+    <Import Project="../../managed/Encke.Mod.props" />
+</Project>

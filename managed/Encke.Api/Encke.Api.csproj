@@ -1,0 +1,28 @@
+<!--
+    What a mod compiles against, and all of the engine it can see. The calls
+    into C++ are in here too, but internal.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Encke</RootNamespace>
+        <!--
+            Semver, and what a mod's "encke" in mod.json is checked against.
+            While it starts with 0, a new minor version may break mods.
+        -->
+        <Version>0.1.0</Version>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+        <!--
+            Everything public says what it does, or the build fails. Units,
+            frames of reference and what happens on failure go in it as well,
+            which no compiler can check.
+        -->
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ModHost" />
+        <InternalsVisibleTo Include="Encke.Tests" />
+    </ItemGroup>
+</Project>

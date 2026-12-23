@@ -1,0 +1,7 @@
+{
+    "id": "broken",
+    "name": "Two mistakes, and both should be told",
+    "version": "one",
+    "encke": "0.1.0",
+    "dependencies": { "nowhere": "1.0" }
+}

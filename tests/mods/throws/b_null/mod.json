@@ -1,0 +1,7 @@
+{
+    "id": "b_null",
+    "name": "Dereferences null as it loads",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Null.dll"
+}

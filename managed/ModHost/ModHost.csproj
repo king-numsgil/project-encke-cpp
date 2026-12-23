@@ -1,0 +1,23 @@
+<!--
+    Finds, checks, orders and loads the mods, and is .NET's end of the wire. The
+    engine loads this one assembly and calls Bridge.Bootstrap.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Encke.ModHost</RootNamespace>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- Writes ModHost.runtimeconfig.json, which tells hostfxr which .NET to start. -->
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <!--
+            Numbers read and print the same on every player's machine, and ICU
+            is never loaded. The price: a mod cannot create a named culture
+            (new CultureInfo("de-DE") throws).
+        -->
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Encke.Api/Encke.Api.csproj" />
+        <InternalsVisibleTo Include="Encke.Tests" />
+    </ItemGroup>
+</Project>

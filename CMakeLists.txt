@@ -26,6 +26,28 @@ if(NOT ENCKE_SLANGC)
         "VULKAN_SDK is set, or put slangc on PATH.")
 endif()
 
+# The game is a C# mod (docs/mods.md), so building it needs the .NET SDK. The
+# version is checked here, or `dotnet build` would complain of a target
+# framework it does not know.
+find_program(ENCKE_DOTNET dotnet
+    HINTS "$ENV{DOTNET_ROOT}" "$ENV{ProgramFiles}/dotnet"
+    DOC "The .NET command line, from the .NET 10 SDK or newer"
+)
+if(ENCKE_DOTNET)
+    execute_process(
+        COMMAND "${ENCKE_DOTNET}" --version
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        OUTPUT_VARIABLE ENCKE_DOTNET_VERSION
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+    )
+endif()
+if(NOT ENCKE_DOTNET OR ENCKE_DOTNET_VERSION VERSION_LESS 10)
+    message(FATAL_ERROR
+        "The .NET 10 SDK was not found (dotnet is \"${ENCKE_DOTNET}\", version \"${ENCKE_DOTNET_VERSION}\"). "
+        "Get it from https://dotnet.microsoft.com/download")
+endif()
+
 find_package(Vulkan REQUIRED)
 find_package(volk CONFIG REQUIRED)
 find_package(VulkanMemoryAllocator CONFIG REQUIRED)
@@ -158,6 +180,7 @@ target_compile_options(encke_imgui PRIVATE -w)
 # reference it, leaving a binary half on mimalloc.
 add_library(encke_core OBJECT
     src/app.cpp
+    src/app_crash.cpp
     src/app_input.cpp
     src/app_movement.cpp
     src/app_scenario.cpp
@@ -169,6 +192,7 @@ add_library(encke_core OBJECT
     src/assets/asset_manager.cpp
     src/assets/worker.cpp
 
+    src/core/crash_report.cpp
     src/core/log.cpp
     src/core/memory.cpp
     src/core/sanitizers.cpp
@@ -183,6 +207,9 @@ add_library(encke_core OBJECT
     src/input/layer_json.cpp
     src/input/modifiers.cpp
     src/input/sdl_input.cpp
+
+    src/mods/dotnet.cpp
+    src/mods/mod_host.cpp
 
     src/physics/character.cpp
     src/physics/collider_shapes.cpp
@@ -200,6 +227,7 @@ add_library(encke_core OBJECT
     src/platform/input_probe.cpp
     src/platform/joysticks.cpp
     src/platform/thread.cpp
+    src/platform/user_directory.cpp
     src/platform/window.cpp
     src/platform/worker_pool.cpp
 
@@ -259,9 +287,8 @@ add_library(encke_core OBJECT
     src/ui/instruments/dome_hud.cpp
     src/ui/instruments/dome_math.cpp
     src/ui/instruments/flight_data.cpp
-    src/ui/instruments/flight_page.cpp
     src/ui/instruments/instruments.cpp
-    src/ui/instruments/standby_page.cpp
+    src/ui/instruments/page_painter.cpp
     src/ui/stats_window.cpp
 
     src/vulkan/allocator.cpp
@@ -383,6 +410,71 @@ add_custom_target(encke_shaders DEPENDS
 )
 add_dependencies(encke encke_shaders)
 
+# --- C# ----------------------------------------------------------------------
+
+# Both sides of the boundary, from its one description. Committed, so that an
+# IDE has them without a build and a change to the boundary shows in a diff.
+# WireGen leaves a file alone when its text would be the same, hence the stamp.
+set(ENCKE_WIRE_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/mods/wire.generated.hpp")
+set(ENCKE_WIRE_CSHARP "${CMAKE_CURRENT_SOURCE_DIR}/managed/Encke.Api/Wire.generated.cs")
+set(ENCKE_WIRE_STAMP "${CMAKE_CURRENT_BINARY_DIR}/wire.stamp")
+
+add_custom_command(
+    OUTPUT "${ENCKE_WIRE_STAMP}"
+    BYPRODUCTS "${ENCKE_WIRE_HEADER}" "${ENCKE_WIRE_CSHARP}"
+    COMMAND "${ENCKE_DOTNET}" build managed/WireGen/WireGen.csproj
+            --nologo -v:quiet -tl:off -nodeReuse:false -c Release "-p:EnckeOutDir=${CMAKE_CURRENT_BINARY_DIR}"
+    COMMAND "${ENCKE_DOTNET}" "${CMAKE_CURRENT_BINARY_DIR}/wire-gen/WireGen.dll"
+            managed/wire.json "${ENCKE_WIRE_HEADER}" "${ENCKE_WIRE_CSHARP}"
+    COMMAND "${CMAKE_COMMAND}" -E touch "${ENCKE_WIRE_STAMP}"
+    DEPENDS
+        managed/wire.json
+        managed/WireGen/CodeText.cs
+        managed/WireGen/CppWriter.cs
+        managed/WireGen/CSharpWriter.cs
+        managed/WireGen/Program.cs
+        managed/WireGen/WireDescription.cs
+        managed/WireGen/WireGen.csproj
+        managed/WireGen/WireType.cs
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Generating the .NET boundary"
+    VERBATIM
+)
+add_custom_target(encke_wire DEPENDS "${ENCKE_WIRE_STAMP}")
+add_dependencies(encke_core encke_wire)
+
+# Every C# file, and every file of a mod, listed anew by each build: a new mod's
+# folder is picked up by itself and a deleted one goes. The first output is
+# never made, so the script always runs; the list's own time changes only when
+# it does, and nothing after it runs otherwise.
+set(ENCKE_MANAGED_LIST "${CMAKE_CURRENT_BINARY_DIR}/managed-inputs.txt")
+add_custom_command(
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/managed-inputs.always" "${ENCKE_MANAGED_LIST}"
+    COMMAND "${CMAKE_COMMAND}" "-DOUT=${ENCKE_MANAGED_LIST}" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-DDIRS=managed|mods|docs/modding/examples|tests/mods"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/list_files.cmake"
+    # After WireGen, which writes one of them.
+    DEPENDS "${ENCKE_WIRE_STAMP}"
+    COMMENT "Looking for changed C#"
+    VERBATIM
+)
+
+# managed/ and mods/ land beside the executable, where the engine looks.
+set(ENCKE_MANAGED_STAMP "${CMAKE_CURRENT_BINARY_DIR}/managed.stamp")
+add_custom_command(
+    OUTPUT "${ENCKE_MANAGED_STAMP}"
+    COMMAND "${ENCKE_DOTNET}" build managed/build.proj --nologo -v:minimal -tl:off -nodeReuse:false
+            "-p:Configuration=$<IF:$<CONFIG:Debug>,Debug,Release>"
+            "-p:EnckeOutDir=${CMAKE_CURRENT_BINARY_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E touch "${ENCKE_MANAGED_STAMP}"
+    DEPENDS "${ENCKE_MANAGED_LIST}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Building the C# side and the mods"
+    VERBATIM
+)
+add_custom_target(encke_managed DEPENDS "${ENCKE_MANAGED_STAMP}")
+add_dependencies(encke encke_managed)
+
 # volk.h, SDL3 and glm are stable and heavy; our own code is not yet either.
 # main.cpp is one file and includes the header directly, so encke has none.
 target_precompile_headers(encke_core PRIVATE src/core/pch.hpp)
@@ -417,6 +509,11 @@ target_link_libraries(encke_core PUBLIC
 # std::thread: Operation not permitted". Correct and harmless everywhere.
 find_package(Threads REQUIRED)
 target_link_libraries(encke_core PUBLIC Threads::Threads)
+
+# RegGetValueW, to find where .NET is installed.
+if(WIN32)
+    target_link_libraries(encke_core PUBLIC advapi32)
+endif()
 
 if(ENCKE_USE_MIMALLOC)
     target_link_libraries(encke_core PUBLIC
@@ -535,6 +632,7 @@ find_package(Catch2 3 CONFIG REQUIRED)
 include(Catch)
 
 add_executable(encke_tests
+    tests/core/crash_report_test.cpp
     tests/core/json_test.cpp
     tests/input/bindings_test.cpp
     tests/input/capture_test.cpp
@@ -542,6 +640,7 @@ add_executable(encke_tests
     tests/input/input_system_test.cpp
     tests/input/layer_test.cpp
     tests/input/modifiers_test.cpp
+    tests/mods/mod_host_test.cpp
     tests/physics/jolt_test.cpp
     tests/physics/physics_world_test.cpp
     tests/physics/ship_flight_test.cpp
@@ -562,6 +661,7 @@ add_executable(encke_tests
     tests/terrain/surface_nets_test.cpp
     tests/terrain/terrain_field_test.cpp
     tests/ui/dome_math_test.cpp
+    tests/ui/page_painter_test.cpp
     tests/ui/readings_test.cpp
     tests/world/bodies_test.cpp
     tests/world/transform_test.cpp
@@ -600,3 +700,10 @@ set_target_properties(encke_tests PROPERTIES
 # so a build never executes the binary: under clang-sanitize that needs the
 # ASan runtime DLL on PATH, which only a test run can be expected to set.
 catch_discover_tests(encke_tests DISCOVERY_MODE PRE_TEST)
+
+# The C# side's own tests, xUnit's, which need no engine. The Catch2 tests load
+# the built mods.
+add_dependencies(encke_tests encke_managed)
+add_test(NAME managed
+    COMMAND "${ENCKE_DOTNET}" test "${CMAKE_CURRENT_BINARY_DIR}/managed-tests/Encke.Tests.dll" --nologo
+)

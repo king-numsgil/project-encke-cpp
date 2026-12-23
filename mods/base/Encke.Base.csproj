@@ -1,0 +1,2 @@
+<!-- The game. Everything it needs comes from mods/Directory.Build.props. -->
+<Project Sdk="Microsoft.NET.Sdk" />

@@ -1,0 +1,28 @@
+<!--
+    What every C# project here has in common: the engine's own in managed/ and,
+    through Encke.Mod.props, the mods.
+
+    CMake passes EnckeOutDir, the preset's build directory, and everything,
+    intermediate files included, then lands under it, so presets do not share
+    any. Without it, as when an IDE builds, the usual bin/ and obj/ beside each
+    project apply; the game does not read those.
+-->
+<Project>
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <LangVersion>latest</LangVersion>
+        <!--
+            An IDE's obj/ holds generated sources. With the intermediate files
+            elsewhere the SDK no longer leaves it out, and they would be
+            compiled a second time.
+        -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(EnckeOutDir)' != ''">
+        <EnckeObjName Condition="'$(EnckeObjName)' == ''">$(MSBuildProjectName)</EnckeObjName>
+        <BaseIntermediateOutputPath>$(EnckeOutDir)/obj/$(EnckeObjName)/</BaseIntermediateOutputPath>
+    </PropertyGroup>
+</Project>

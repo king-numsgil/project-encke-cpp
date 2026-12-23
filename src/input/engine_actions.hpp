@@ -17,6 +17,9 @@ namespace encke::input
         ActionId walk_move, sprint, jump;
         ActionId fly_move, fly_roll, fly_speed, fly_fast, fly_slow;
         ActionId attitude, thrust, strafe, toggle_flight_assist, boost, zoom;
+
+        // The left, the centre and the right display.
+        array<ActionId, 3> next_page;
     };
 
     struct EngineContexts

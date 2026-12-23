@@ -24,6 +24,9 @@ namespace encke::log
     // Milliseconds since init(). Also drives the log timestamps.
     i64 elapsed_ms();
 
+    // The last few hundred lines, oldest first, for a crash report.
+    vector<string> recent();
+
     void info(char const* fmt, ...)  ENCKE_PRINTF_FORMAT(1, 2);
     void warn(char const* fmt, ...)  ENCKE_PRINTF_FORMAT(1, 2);
     void error(char const* fmt, ...) ENCKE_PRINTF_FORMAT(1, 2);

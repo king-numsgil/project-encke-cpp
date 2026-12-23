@@ -1,0 +1,34 @@
+// The ship's displays from beside them: the pages at rest and at work, then
+// each display stepped on through the pages. The pages are the game mod's,
+// mods/base/Pages. Positions are in the ship's frame, +Y the bow.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false },
+    "steps": [
+        { "op": "settle" },
+        { "op": "action", "action": "look", "value": [0, 4.6], "frames": 60 },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "capture", "file": "rest.png" },
+
+        // Over to the drive page, on the left, with everything on it moving.
+        { "op": "action", "action": "look", "value": [-3, 0], "frames": 60 },
+        { "op": "action", "action": "thrust", "value": [0.6], "frames": 30, "hold": true },
+        { "op": "action", "action": "attitude", "value": [0.8, 0.3, -0.5], "frames": 60, "hold": true },
+        { "op": "capture", "file": "drive.png" },
+        { "op": "action", "action": "boost", "hold": true },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 30, "hold": true },
+        { "op": "capture", "file": "boosted.png" },
+        { "op": "action", "action": "boost", "value": [0] },
+        { "op": "action", "action": "thrust", "value": [-1], "frames": 30, "hold": true },
+        { "op": "capture", "file": "astern.png" },
+
+        // One page on for the left, two for the centre, and one for the
+        // right, which goes round to the first.
+        { "op": "action", "action": "look", "value": [3, 0], "frames": 60 },
+        { "op": "action", "action": "next_page_left" },
+        { "op": "action", "action": "next_page_centre" },
+        { "op": "wait" },
+        { "op": "action", "action": "next_page_centre" },
+        { "op": "action", "action": "next_page_right" },
+        { "op": "capture", "file": "stepped.png" }
+    ]
+}

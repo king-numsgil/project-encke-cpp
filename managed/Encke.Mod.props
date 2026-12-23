@@ -1,0 +1,41 @@
+<!--
+    What every mod's project needs, so that the project itself can be one line.
+    mods/Directory.Build.props imports it, and MSBuild finds that file by
+    itself. docs/modding/first-mod.md is the guide.
+
+    EnckeModSet is the folder of mods it is built into, "mods" being the one the
+    game reads. The tests have others.
+-->
+<Project>
+    <PropertyGroup>
+        <EnckeModSet Condition="'$(EnckeModSet)' == ''">mods</EnckeModSet>
+        <EnckeModId>$([System.IO.Path]::GetFileName('$(MSBuildProjectDirectory)'))</EnckeModId>
+        <!-- Not the project's name, which two mods may share: they are built at once. -->
+        <EnckeObjName>$(EnckeModSet)/$(EnckeModId)</EnckeObjName>
+    </PropertyGroup>
+
+    <Import Project="Encke.Common.props" />
+
+    <PropertyGroup>
+        <!-- Copies the mod's NuGet packages beside it, where the loader looks. -->
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+
+        <!--
+            The version lives in mod.json alone. The loader refuses a mod whose
+            DLL says another.
+        -->
+        <EnckeModJson>$(MSBuildProjectDirectory)/mod.json</EnckeModJson>
+        <Version Condition="Exists('$(EnckeModJson)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(EnckeModJson)')), '"version"\s*:\s*"([^"]*)"').Groups[1].Value)</Version>
+
+        <OutDir Condition="'$(EnckeOutDir)' != ''">$(EnckeOutDir)/$(EnckeModSet)/$(EnckeModId)/</OutDir>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!--
+            Compiled against, never shipped: the game has it, and a copy in the
+            mod's folder would be of no use. A reference to another mod wants
+            the same two attributes.
+        -->
+        <ProjectReference Include="$(MSBuildThisFileDirectory)Encke.Api/Encke.Api.csproj" Private="false" ExcludeAssets="runtime" />
+    </ItemGroup>
+</Project>

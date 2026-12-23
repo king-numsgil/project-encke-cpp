@@ -1,0 +1,17 @@
+<!-- For IDEs. The build does not read it: build.proj finds the mods by itself. -->
+<Solution>
+    <Folder Name="/engine/">
+        <Project Path="Encke.Api/Encke.Api.csproj" />
+        <Project Path="ModHost/ModHost.csproj" />
+        <Project Path="Tests/Encke.Tests.csproj" />
+        <Project Path="WireGen/WireGen.csproj" />
+    </Folder>
+    <Folder Name="/mods/">
+        <Project Path="../mods/base/Encke.Base.csproj" />
+    </Folder>
+    <Folder Name="/examples/">
+        <Project Path="../docs/modding/examples/gauge/Gauge.csproj" />
+        <Project Path="../docs/modding/examples/hello/Hello.csproj" />
+        <Project Path="../docs/modding/examples/polite/Polite.csproj" />
+    </Folder>
+</Solution>

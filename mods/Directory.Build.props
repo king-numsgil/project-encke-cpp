@@ -1,0 +1,4 @@
+<!-- MSBuild reads this for every project below. A mod's own needs one line. -->
+<Project>
+    <Import Project="../managed/Encke.Mod.props" />
+</Project>

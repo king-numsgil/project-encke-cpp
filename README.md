@@ -42,6 +42,9 @@ Encke builds on Windows with the MSYS2 toolchains. MSVC is not supported.
 - The [Vulkan SDK](https://vulkan.lunarg.com/). Configure fails without it:
   shaders are compiled at build time with the SDK's `slangc`, and the
   validation layers come from it.
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download), or newer with the
+  .NET 10 runtime. The game is a C# mod on the engine, built with it and run by
+  the installed runtime.
 - [vcpkg](https://github.com/microsoft/vcpkg), with `VCPKG_ROOT` set in the
   environment. Every preset takes its toolchain file from there.
 - Git, since CPM clones some dependencies at configure time, with
@@ -103,6 +106,9 @@ From CPM, cached in `.cpm/`:
 | mimalloc 3.6.1 | it needs a define on MinGW that vcpkg's scrubbed environment cannot pass |
 | Dear ImGui v1.93.0-docking | the vcpkg port links the Vulkan loader, which collides with volk |
 | ImPlot v1.1 | must build against the same ImGui |
+
+From NuGet, for the C# tests only: xunit, xunit.runner.visualstudio and
+Microsoft.NET.Test.Sdk.
 
 ## Building
 
@@ -193,6 +199,7 @@ walking, and the jetpack.
 | throttle button 0, held | boost: the main drive up to 6 g instead of 3 |
 | arrows | strafe |
 | Z | flight assist, which stops a turn when you let go |
+| 7, 8, 9 | the next page on the left, centre and right display |
 
 | Walking | |
 | --- | --- |
@@ -239,10 +246,17 @@ spawn bodies, capture) that runs, writes its captures to
 `scenarios/compare.ps1` compares the captures with the reference archive in
 `scenarios/reference/`, offline; `-Accept` makes them the reference.
 
+## Modding
+
+The game is a mod itself, in `mods/base`, and others go beside it.
+[docs/modding](docs/modding/README.md) starts from an empty folder.
+
 ## Layout
 
 ```
-src/        the engine: core, platform, vulkan, ui, world, assets, render, physics, scenario, terrain
+src/        the engine: core, platform, vulkan, ui, world, assets, render, physics, scenario, terrain, mods
+managed/    C#: the API mods are written against, and the loader
+mods/       the game
 shaders/    Slang, compiled to SPIR-V at build time; shared modules in lib/
 tests/      Catch2, mirroring src/
 scenarios/  scripted runs and captures, and the offline comparison script

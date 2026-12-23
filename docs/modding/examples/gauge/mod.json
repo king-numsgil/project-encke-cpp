@@ -1,0 +1,7 @@
+{
+    "id": "gauge",
+    "name": "Speed gauge",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Gauge.dll"
+}

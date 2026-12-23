@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <!--
+            Compile against Hello, but do not copy its DLL into this mod: the
+            game shares the one that is already loaded.
+        -->
+        <ProjectReference Include="../hello/Hello.csproj" Private="false" ExcludeAssets="runtime" />
+    </ItemGroup>
+</Project>

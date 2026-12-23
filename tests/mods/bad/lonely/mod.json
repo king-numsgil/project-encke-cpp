@@ -1,0 +1,7 @@
+{
+    "id": "lonely",
+    "name": "Wants a mod that is not there",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "dependencies": { "nobody": "1.0.0" }
+}

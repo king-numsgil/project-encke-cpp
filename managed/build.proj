@@ -1,0 +1,52 @@
+<!--
+    Everything in C#, built at once: `dotnet build managed/build.proj
+    -p:EnckeOutDir=<build directory>`, which is what CMake runs. Mods are found
+    by their folders, so a new one is built without being listed anywhere.
+
+        managed/                      Encke.Api, ModHost
+        managed-tests/                their xUnit tests
+        mods/<id>/                    the game's mods
+        test-mods/<set>/<id>/         mods the Catch2 tests load
+-->
+<Project DefaultTargets="Build">
+    <ItemGroup>
+        <EnckeProject Include="Encke.Api/Encke.Api.csproj;ModHost/ModHost.csproj;Tests/Encke.Tests.csproj" />
+        <EnckeProject Include="../mods/*/*.csproj" />
+        <EnckeProject Include="../docs/modding/examples/*/*.csproj" />
+        <EnckeProject Include="../tests/mods/*/*/*.csproj" />
+    </ItemGroup>
+
+    <Target Name="Restore">
+        <!-- One at a time: they share Encke.Api, and would write its files together. -->
+        <MSBuild Projects="@(EnckeProject)" Targets="Restore" BuildInParallel="false"
+                 Properties="MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    </Target>
+
+    <Target Name="Build" DependsOnTargets="CopyModFiles">
+        <MSBuild Projects="@(EnckeProject)" Targets="Build" BuildInParallel="true" />
+    </Target>
+
+    <!--
+        Everything in a mod's folder but its source goes with it: mod.json, and
+        its content. A mod deleted from the source goes from the build too, or
+        the game would go on loading it.
+    -->
+    <Target Name="CopyModFiles">
+        <Error Condition="'$(EnckeOutDir)' == ''" Text="build.proj wants -p:EnckeOutDir=&lt;build directory&gt;" />
+
+        <ItemGroup>
+            <GameModFile Include="../mods/**/*" Exclude="../mods/**/*.cs;../mods/**/*.csproj;../mods/**/*.props;../mods/**/*.user;../mods/*/bin/**;../mods/*/obj/**" />
+            <ExampleFile Include="../docs/modding/examples/**/*" Exclude="../docs/modding/examples/**/*.cs;../docs/modding/examples/**/*.csproj;../docs/modding/examples/**/*.props;../docs/modding/examples/**/*.user;../docs/modding/examples/*/bin/**;../docs/modding/examples/*/obj/**" />
+            <TestModFile Include="../tests/mods/**/*" Exclude="../tests/mods/*.cpp;../tests/mods/**/*.cs;../tests/mods/**/*.csproj;../tests/mods/**/*.props;../tests/mods/**/*.user;../tests/mods/*/*/bin/**;../tests/mods/*/*/obj/**" />
+
+            <!-- RecursiveDir is what ** stood for: the mod's folder. -->
+            <BuiltMod Include="$(EnckeOutDir)/mods/**/mod.json" />
+            <StaleMod Include="@(BuiltMod->'%(RootDir)%(Directory)')" Condition="!Exists('../mods/%(RecursiveDir)mod.json')" />
+        </ItemGroup>
+
+        <RemoveDir Directories="@(StaleMod)" />
+        <Copy SourceFiles="@(GameModFile)" DestinationFiles="@(GameModFile->'$(EnckeOutDir)/mods/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(ExampleFile)" DestinationFiles="@(ExampleFile->'$(EnckeOutDir)/test-mods/good/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(TestModFile)" DestinationFiles="@(TestModFile->'$(EnckeOutDir)/test-mods/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    </Target>
+</Project>

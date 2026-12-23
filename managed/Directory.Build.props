@@ -1,0 +1,10 @@
+<Project>
+    <Import Project="Encke.Common.props" />
+
+    <!-- managed/ is what the engine loads; the tools and tests stay out of it. -->
+    <PropertyGroup Condition="'$(EnckeOutDir)' != ''">
+        <OutDir>$(EnckeOutDir)/managed/</OutDir>
+        <OutDir Condition="'$(MSBuildProjectName)' == 'WireGen'">$(EnckeOutDir)/wire-gen/</OutDir>
+        <OutDir Condition="'$(MSBuildProjectName)' == 'Encke.Tests'">$(EnckeOutDir)/managed-tests/</OutDir>
+    </PropertyGroup>
+</Project>

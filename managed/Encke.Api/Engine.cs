@@ -1,0 +1,61 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using Encke.Wire;
+
+// Calls through the wire's function pointers pass values as they lie in
+// memory: bool is one byte, and nothing is converted or copied. ModHost, which
+// has the entry points, says the same.
+[assembly: DisableRuntimeMarshalling]
+
+namespace Encke;
+
+/// <summary>The calls into the engine, for the rest of this assembly to wrap.</summary>
+internal static unsafe class Engine
+{
+    private static EngineApi s_api;
+
+    /// <summary>Keeps a copy of the engine's table. ModHost does this before any mod is loaded.</summary>
+    public static void Connect(EngineApi* api) => s_api = *api;
+
+    /// <summary>
+    /// Logs why the game is about to stop, whole, and hands it to the engine
+    /// for the crash report.
+    /// </summary>
+    public static void Fault(string report)
+    {
+        Log(LogLevel.Error, "", report);
+        if (s_api.Fault != null)
+        {
+            byte[] text = Encoding.UTF8.GetBytes(report);
+            fixed (byte* start = text)
+            {
+                s_api.Fault(start, text.Length);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes <paramref name="message"/> a line at a time, each after
+    /// <paramref name="prefix"/>: the engine's log cuts long lines, and a stack
+    /// trace in one of them would lose its end.
+    /// </summary>
+    public static void Log(LogLevel level, string prefix, string message)
+    {
+        foreach (ReadOnlySpan<char> line in message.AsSpan().EnumerateLines())
+        {
+            byte[] text = Encoding.UTF8.GetBytes(string.Concat(prefix, line));
+            fixed (byte* start = text)
+            {
+                if (s_api.Log != null)
+                {
+                    s_api.Log(level, start, text.Length);
+                }
+                else
+                {
+                    // Not connected: in this assembly's own tests.
+                    Console.Error.WriteLine($"{level}: {prefix}{line}");
+                }
+            }
+        }
+    }
+}

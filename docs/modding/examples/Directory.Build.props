@@ -1,0 +1,10 @@
+<!--
+    The guides' examples, built with the tests so that they cannot go stale.
+    They are not part of the game; to try one there, copy its folder to mods/.
+-->
+<Project>
+    <PropertyGroup>
+        <EnckeModSet>test-mods/good</EnckeModSet>
+    </PropertyGroup>
+    <Import Project="../../../managed/Encke.Mod.props" />
+</Project>

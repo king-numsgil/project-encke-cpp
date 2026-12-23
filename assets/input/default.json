@@ -40,7 +40,10 @@
         "toggle_flight_assist": { "description": "Flight assist: the stick sets a turn rate, or, off, torque" },
         "boost": { "description": "The main drive's lever reaches 6 g instead of 3, while held" },
 
-        "zoom": { "description": "Lean in to read the displays, while held" }
+        "zoom": { "description": "Lean in to read the displays, while held" },
+        "next_page_left":   { "description": "The left display's next page" },
+        "next_page_centre": { "description": "The centre display's next page" },
+        "next_page_right":  { "description": "The right display's next page" }
     },
 
     "contexts": {
@@ -142,6 +145,9 @@
                 "toggle_jetpack":       [{ "control": "key:X", "trigger": { "type": "pressed" } }],
                 "toggle_flight_assist": [{ "control": "key:Z", "trigger": { "type": "pressed" } }],
                 "boost": [{ "control": "joy:044f:0447:button:0" }],
+                "next_page_left":   [{ "control": "key:7", "trigger": { "type": "pressed" } }],
+                "next_page_centre": [{ "control": "key:8", "trigger": { "type": "pressed" } }],
+                "next_page_right":  [{ "control": "key:9", "trigger": { "type": "pressed" } }],
                 "attitude": [
                     { "control": "key:D" },
                     { "control": "key:A", "modifiers": [{ "type": "negate" }] },

@@ -2,8 +2,11 @@
 
 #include "app.hpp"
 #include "config/load.hpp"
+#include "core/crash_report.hpp"
 #include "core/log.hpp"
+#include "mods/mod_host.hpp"
 #include "platform/input_probe.hpp"
+#include "platform/user_directory.hpp"
 #include "terrain/benchmark.hpp"
 
 #include <filesystem>
@@ -83,20 +86,55 @@ int main(int argc, char** argv)
         }
     }
 
+    encke::log::init();
+
     // Before the App, whose members are made from it.
     if (!encke::config::load(std::filesystem::path{ENCKE_ASSET_DIR} / "config"))
     {
         return EXIT_FAILURE;
     }
 
-    // Destructors tear down Vulkan then SDL; init failure is handled by the
-    // same path, since every shutdown checks its handle first.
-    encke::App app;
-
-    if (!app.init(options))
+    // Before the App as well, so a mod that cannot load stops the run before
+    // a window opens.
+    encke::mods::ModHost            mods;
+    int                             code = EXIT_FAILURE;
+    optional<std::filesystem::path> crash_report;
+    bool const                      loaded = mods.start(encke::mods::ModPaths::beside_executable());
+    if (loaded)
     {
-        return EXIT_FAILURE;
+        // Destructors tear down Vulkan then SDL; init failure is handled by
+        // the same path, since every shutdown checks its handle first. In a
+        // scope of its own, so all of it is gone before .NET ends the process.
+        encke::App app;
+        if (app.init(options, mods))
+        {
+            code = app.run();
+        }
+        crash_report = app.crash_report();
+
+        // While the engine is still up, for what mods want to save.
+        if (!mods.shutdown())
+        {
+            code = EXIT_FAILURE;
+        }
     }
 
-    return app.run();
+    // A mod stopped the game. Whoever started it by a double click has no log
+    // to look at, so they are told once the window has gone. Nobody is there
+    // to answer under a scenario.
+    if (options.scenarios.empty() && (!loaded || !encke::mods::ModHost::fault().empty()))
+    {
+        // A mistake in a mod.json is no exception, and is in the log alone.
+        string const fault = encke::mods::ModHost::fault().empty()
+                                 ? string{"The mods could not be loaded. The end of the log says why."}
+                                 : encke::mods::ModHost::fault();
+        if (!loaded)
+        {
+            crash_report = encke::write_crash_report(encke::user_directory() / "crashes", fault, {});
+        }
+        encke::show_crash(fault, crash_report);
+    }
+
+    // Not a return: .NET's own shutdown runs only if it ends the process.
+    mods.exit(code);
 }

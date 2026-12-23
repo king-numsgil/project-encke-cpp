@@ -2,9 +2,9 @@
 
 #include "ui/instruments/instruments.hpp"
 
+#include "mods/mod_host.hpp"
 #include "ui/instruments/dome_hud.hpp"
-#include "ui/instruments/pages.hpp"
-#include "ui/instruments/style.hpp"
+#include "ui/instruments/page_painter.hpp"
 
 #include <imgui.h>
 #include <implot.h>
@@ -13,6 +13,25 @@
 
 namespace encke::instruments
 {
+    namespace
+    {
+        mods::wire::ShipData ship_data(FlightData const& data)
+        {
+            return mods::wire::ShipData{
+                .altitude       = data.altitude,
+                .speed          = data.speed,
+                .vertical_speed = data.vertical,
+                .throttle       = data.throttle,
+                .engine_g       = data.engines,
+                .pitch_rate     = data.rates.x,
+                .yaw_rate       = data.rates.y,
+                .roll_rate      = data.rates.z,
+                .boost          = data.boost,
+                .assist         = data.assist,
+            };
+        }
+    }
+
     class Instruments::Current
     {
     public:
@@ -76,24 +95,65 @@ namespace encke::instruments
         }
     }
 
-    bool Instruments::update(Scene const& scene, f64 seconds)
+    array<mods::wire::DisplayInfo, kMfds.size()> Instruments::displays()
+    {
+        array<mods::wire::DisplayInfo, kMfds.size()> infos{};
+        for (size_t slot = 0; slot < kMfds.size(); ++slot)
+        {
+            Mfd const& mfd = kMfds[slot];
+            infos[slot]    = mods::wire::DisplayInfo{
+                   .name        = mfd.screen.data(),
+                   .name_length = static_cast<i32>(mfd.screen.size()),
+                   .width       = static_cast<f32>(mfd.region.width) / display_scale(mfd.region),
+                   .height      = kDisplayUnits,
+            };
+        }
+        return infos;
+    }
+
+    Instruments::Result Instruments::update(Scene const& scene, f64 seconds, mods::ModHost const& mods,
+                                            array<i32, kMfds.size()> const& next_pages)
     {
         optional<FlightData> const data = gather(scene);
         if (context_ == nullptr || !data.has_value())
         {
-            return false;
+            return Result::Nothing;
         }
         readings_.take(*data, seconds);
+
+        array<mods::wire::DisplayFrame, kMfds.size()> pages{};
+        for (size_t slot = 0; slot < pages.size(); ++slot)
+        {
+            pages[slot].next_page = next_pages[slot];
+        }
+        mods::wire::ShipData const live = ship_data(readings_.live);
+        mods::wire::ShipData const held = ship_data(readings_.held);
+        if (!mods.draw_client(mods::wire::ClientFrame{
+                .live          = &live,
+                .held          = &held,
+                .displays      = pages.data(),
+                .display_count = static_cast<i32>(pages.size()),
+            }))
+        {
+            return Result::Faulted;
+        }
 
         Current const current{*this};
         // Nothing here moves by itself, so any step will do; this one keeps
         // captures the same.
         ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
         ImGui::NewFrame();
-        // The pages' first, whether or not the dome is there yet.
-        for (f32 const height : style::kPageHeights)
+        // The pages' first, whether or not the dome is there yet, in the
+        // order the pages use them, which is the same on every run.
+        for (size_t slot = 0; slot < pages.size(); ++slot)
         {
-            bake(height);
+            for (mods::wire::DrawCommand const& command : commands_of(pages[slot]))
+            {
+                if (command.kind == mods::wire::DrawKind::Text)
+                {
+                    bake(command.size * display_scale(kMfds[slot].region));
+                }
+            }
         }
         if (data->dome.has_value())
         {
@@ -106,22 +166,22 @@ namespace encke::instruments
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0.0f, 0.0f});
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, style::kPageBack);
         for (size_t slot = 0; slot < kMfds.size(); ++slot)
         {
             Region const& region = kMfds[slot].region;
             ImGui::SetNextWindowPos(ImVec2{static_cast<f32>(region.x), static_cast<f32>(region.y)});
             ImGui::SetNextWindowSize(ImVec2{static_cast<f32>(region.width), static_cast<f32>(region.height)});
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, pages[slot].back);
             if (ImGui::Begin(string{kMfds[slot].screen}.c_str(), nullptr, kFlags))
             {
-                kPages[slot](readings_);
+                paint_page(*ImGui::GetWindowDrawList(), region, pages[slot]);
             }
             ImGui::End();
+            ImGui::PopStyleColor();
         }
-        ImGui::PopStyleColor();
         ImGui::PopStyleVar(3);
         ImGui::Render();
-        return true;
+        return Result::Drawn;
     }
 
     void Instruments::prepare(VkCommandBuffer command, u32 slot)

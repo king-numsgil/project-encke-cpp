@@ -1,0 +1,7 @@
+{
+    "id": "grumpy",
+    "name": "Throws as the game ends",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Grumpy.dll"
+}

@@ -2,8 +2,8 @@
 
 Where Encke is going: a hardcore-ish ship sim, played alone or by a few
 friends, whose whole game is a C# mod on a native engine. Settled in
-discussion on 2026-12-23; nothing here is built yet. The other files in
-`docs/` describe what exists.
+discussion on 2026-12-23. The steps at the end say which are built; the other
+files in `docs/` describe what exists.
 
 **Decided** is the author's choice or agreement. **Proposed** has not been
 discussed, or not far enough to count as settled; confirm it before building
@@ -69,7 +69,8 @@ Decided there, and still standing:
 - hostfxr is found and loaded by hand, without nethost. One runtime per
   process, for good.
 - One named lookup, `Bootstrap`; everything after crosses in tables of
-  function pointers. The tables start with a version, a hash of the IDL.
+  function pointers. Its arguments start with a version, a hash of the IDL,
+  which covers the tables too.
 - `ModHost` loads mods. `Encke.Api` is what mods compile against: the
   wrappers and the double-precision math, laid out as GLM's.
 - The wire is internal to `Encke.Api` and generated from one IDL, with size
@@ -79,8 +80,8 @@ Decided there, and still standing:
   everything and return a status; native callbacks are `noexcept`.
 - Globalization is invariant, so numbers read and print the same on every
   player's machine.
-- Versions are semver, read from metadata and checked before anything loads,
-  with every refusal reported at once.
+- Versions are semver, checked before anything loads, with every refusal
+  reported at once.
 - Exit order: mods save, native teardown, `_cexit()`, then .NET's
   `Environment.Exit` with the exit code. Scenarios rely on that code.
 
@@ -92,6 +93,9 @@ Changed since:
 - **Mods may reference each other directly**, the game included, which is a
   regular mod. They load in dependency order. A library is then an ordinary
   mod, not a kind of its own.
+- **Each mod has a `mod.json`**: id, name, version, what it depends on, and a
+  DLL if it has code. The plan read all of it from the DLL, which a mod of
+  JSON alone does not have. The loader checks the two against each other.
 - Still one load context per mod, so that two can ship different versions of
   one package.
 
@@ -103,8 +107,9 @@ Watch for:
   scenario's captures differ between runs.
 - C# that runs every frame must not allocate, or the collector shows as
   hitches.
-- A mod that throws is disabled. If it is the game, the engine is left
-  running nothing: go to the menu and show the error.
+- A mod that throws stops the game, while loading or in any frame, with a
+  report of all that is known (`docs/mods.md`). Disabling the mod and playing
+  on was the first idea, and would hide the fault.
 - The CLR has threads of its own. C# is called from the main thread only
   until there is a reason otherwise.
 
@@ -198,9 +203,9 @@ A step is not done until:
 - `docs/modding/` has a page on what the step added, with a small working
   example.
 
-Proposed: the build fails on a public member of `Encke.Api` without a comment
-(CS1591 as an error), and the examples in `docs/modding/` are compiled with
-the tests, so they cannot go stale.
+The build fails on a public member of `Encke.Api` without a comment (CS1591 as
+an error), and the examples in `docs/modding/` are compiled and loaded by the
+tests, so they cannot go stale.
 
 ## The steps
 
@@ -209,10 +214,11 @@ The order is decided. Each ends on something that can be checked.
 ### Foundations
 
 1. **.NET in Encke.** Loader, versions, clean exit, an almost empty game mod.
-   Done when every scenario captures as before.
+   Done when every scenario captures as before. *Built; see `docs/mods.md`.*
 2. **MFD pages in C#.** A small drawing API (text, line, rectangle, arc), not
    ImGui, and the client half of a mod. Done when the flight page matches the
-   C++ one.
+   C++ one. *Built; see `docs/modding/display-pages.md`. The dome's overlay is
+   still C++.*
 3. **Flight control in C#.** The sim half, commands, ids for players and
    ships; `physics::fly` moves over. Done when `flight.json` still matches.
 4. **Ships as data.** Definition, loadout and state, in JSON that mods can

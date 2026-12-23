@@ -9,6 +9,7 @@
 #include "core/log.hpp"
 #include "core/memory.hpp"
 #include "input/sdl_input.hpp"
+#include "mods/mod_host.hpp"
 #include "platform/cpu.hpp"
 
 #include <algorithm>
@@ -49,9 +50,9 @@ namespace encke
         };
     }
 
-    bool App::init(AppOptions const& options)
+    bool App::init(AppOptions const& options, mods::ModHost& mods)
     {
-        log::init();
+        mods_ = &mods;
         log::info("allocator: %s", memory::backend_name());
 
         // First, so a mistake in a file stops the run before a window opens.
@@ -194,6 +195,15 @@ namespace encke
         log::info("mouse: held for looking; Alt frees it for the UI and takes it back");
         log::info("jetpack: WASD move, Space/Ctrl up/down, Q/E roll, Shift fast, C slow, wheel scales speed");
 
+        // Last, so a report of its failing has the whole engine to describe.
+        array<mods::wire::DisplayInfo, instruments::kMfds.size()> const displays =
+            instruments::Instruments::displays();
+        if (!mods_->start_client(displays))
+        {
+            report_crash();
+            return false;
+        }
+
         // Unless a scenario chose already.
         if (!runner_.running())
         {
@@ -235,6 +245,7 @@ namespace encke
     int App::run()
     {
         bool running = true;
+        bool faulted = false;   // a mod threw
 
         while (running)
         {
@@ -410,8 +421,18 @@ namespace encke
             physics_.add_static_colliders(scene_.registry);
 
             draw_ui();
-            bool const instruments = instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta);
-            renderer_.set_instruments(instruments ? &instruments_ : nullptr);
+            using Instruments = instruments::Instruments;
+            Instruments::Result const instruments =
+                instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta, *mods_, next_pages_);
+            next_pages_.fill(0);
+            if (instruments == Instruments::Result::Faulted)
+            {
+                report_crash();
+                faulted = true;
+                running = false;
+                continue;
+            }
+            renderer_.set_instruments(instruments == Instruments::Result::Drawn ? &instruments_ : nullptr);
 
             // After the UI, whose checkboxes may have changed what is shown,
             // and from the world transforms the update just composed.
@@ -488,7 +509,7 @@ namespace encke
         // Everything below unwinds through destructors; they must not run
         // while the GPU is still reading the resources they free.
         device_.wait_idle();
-        if (runner_.report_failures())
+        if (runner_.report_failures() || faulted)
         {
             return EXIT_FAILURE;
         }

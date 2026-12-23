@@ -8,11 +8,13 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 | To change | Edit |
 | --- | --- |
-| a colour, a size, where a tape lies, the arrows' margin | `ui/instruments/style.hpp` |
-| which page a display shows | `kPages` in `ui/instruments/pages.hpp` |
-| what a page says | its own file, such as `ui/instruments/flight_page.cpp` |
-| add a page | a file with a `Page` function, a line in `pages.hpp`, one in `CMakeLists.txt` |
-| add a value for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data` |
+| the dome's colours and sizes, where a tape lies, the arrows' margin | `ui/instruments/style.hpp` |
+| the pages' colours and sizes | `mods/base/Pages/Style.cs` |
+| which page a display starts with | `mods/base/BaseClientMod.cs` |
+| what a page says | its own file, such as `mods/base/Pages/FlightPage.cs` |
+| add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
+| add a value for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `instruments.cpp`, `ShipReadings` in Encke.Api |
+| add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter` |
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
 | add a display, or its resolution | `kMfds` in `render/instrument_atlas.hpp` |
@@ -22,15 +24,25 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 - `Instruments` is a second ImGui context, apart from the overlay's, with an
   ImPlot of its own. It takes no input and keeps no settings. Each frame it
-  gathers `FlightData`, draws the dome's overlay on its background list and
-  each page in a window the size of its display.
+  gathers `FlightData`, has the mods draw their pages (`docs/mods.md`), draws the
+  dome's overlay on its background list and paints each page in a window the
+  size of its display.
+- The pages are C#, the game mod's: `flight`, `drive` and `standby`. The left
+  display starts with `drive`, the centre one with `flight` and the right one with
+  `standby`; the actions `next_page_left`, `next_page_centre` and
+  `next_page_right` step them on. The dome's overlay is still C++.
+- A page's units are 1/512 of its display's height, so a page does not change
+  with a display's resolution. `page_painter` turns its commands into ImGui's
+  shapes and leaves out any with a number that is not finite.
 - Pages and the overlay draw from `Readings`: `live` for what moves, tapes, bars
   and arrows, and `held` for numbers, which follow every `kNumberSeconds`. A
   number that changed every frame could not be read, and TAA smeared it. The
   wait counts from when the ship began to change, so captures repeat.
 - Every character is baked into the font's image up front, in a fixed order
-  (`Instruments::bake`); a new text height on a page goes in
-  `style::kPageHeights`. Baked as first drawn, they lay in one order or another
+  (`Instruments::bake`): the heights in the pages' commands as they come, then the
+  dome's. So a page that brings a new height, or asks for them in another
+  order, moves the dome's characters too and changes a few of their pixels in
+  every capture. Baked as first drawn, they lay in one order or another
   by whether the dome's model had loaded by the first frame. That changed a
   few pixels of text by a rounding, which auto-exposure metered and spread
   as one step of brightness over the picture: runs of `flight.json` came out

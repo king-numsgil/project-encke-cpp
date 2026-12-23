@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mods/wire.generated.hpp"
+#include "render/instrument_atlas.hpp"
 #include "render/overlay.hpp"
 #include "ui/imgui_vulkan.hpp"
 #include "ui/instruments/flight_data.hpp"
@@ -10,6 +12,11 @@ struct ImPlotContext;
 namespace encke
 {
     class Scene;
+
+    namespace mods
+    {
+        class ModHost;
+    }
 }
 
 namespace encke::instruments
@@ -34,9 +41,21 @@ namespace encke::instruments
                   u32 frames_in_flight);
         void shutdown();
 
+        // The displays, for the mods whose pages they show.
+        static array<mods::wire::DisplayInfo, kMfds.size()> displays();
+
+        enum class Result
+        {
+            Nothing,   // the scene has no flown ship
+            Drawn,
+            Faulted,   // a page threw; ModHost::fault() has it
+        };
+
         // Draws this frame's from the scene as last updated, `seconds` after
-        // the last. False, and nothing to show, when it has no flown ship.
-        bool update(Scene const& scene, f64 seconds);
+        // the last, the displays' pages by the mods. `next_pages` is how many
+        // pages on each display goes first.
+        Result update(Scene const& scene, f64 seconds, mods::ModHost const& mods,
+                      array<i32, kMfds.size()> const& next_pages);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;

@@ -4,6 +4,7 @@
 
 #include "config/render.hpp"
 #include "core/log.hpp"
+#include "mods/mod_host.hpp"
 #include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
 #include "render/pixels.hpp"
@@ -172,7 +173,15 @@ namespace encke
         frozen_pose_.reset();
         scene_.registry.get<Transform>(scene_.camera) = start_camera_;
 
+        // This frame has them already, injected before the last step ran. Left
+        // so, a held thrust pushes the ship just put back, which then never
+        // sleeps, and the next scenario's settle waits for good.
+        for (auto const& [action, value] : held_actions_)
+        {
+            input_.inject(action, f32vec3{0.0f});
+        }
         held_actions_.clear();
+        mods_->reset_client();
         renderer_.set_fixed_ev100(nullopt);
         apply_settings(scenario_defaults_);
     }

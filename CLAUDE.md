@@ -83,16 +83,18 @@ design changes: a new decision, a gap closed or found.
 | `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, the shared image, the star angles, the marker arrows |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
+| `docs/mods.md` | .NET in the engine: starting and ending it, the boundary and its generator, loading mods, building the C# |
+| `docs/modding/` | the guides for people writing mods; their `examples/` are built and loaded by the tests |
 | `docs/roadmap.md` | what is planned, not built: the game as a C# mod, the .NET host, ships, saves, multiplayer; decisions and the steps in order. Read it before designing a gameplay feature |
 
 ```
 src/
   main.cpp            entry point; reads the options and the config, runs App
   app.{hpp,cpp}       composition root: owns everything, runs the frame loop;
-                      app_{input,movement,ui,scenario}.cpp have the rest by subject
+                      app_{input,movement,ui,scenario,crash}.cpp have the rest by subject
   config/             tuning values from assets/config/*.json, read once at startup;
                       *_sizes.hpp, the capacities, which stay constexpr
-  core/               pch, types prelude, log, the allocator hook, ASan options
+  core/               pch, types prelude, log, the crash report, the allocator hook, ASan options
   platform/           window and events (SDL3), cpu topology, thread priority/names, worker pool,
                       joysticks, their JSONL log and the probe (--input-probe), the frame limiter
   vulkan/             context, device, VMA allocator, bindless set, buffers, images, textures,
@@ -100,19 +102,24 @@ src/
   input/              the action layer: controls, modifiers, triggers, binding layers, the
                       compiled map, the input system, SDL events as control events
   ui/                 ImGui layer, the forked ImGui Vulkan backend, stats and image windows;
-                      instruments/, the ship's displays and the dome's overlay
+                      instruments/, the dome's overlay, and the displays, whose pages
+                      are C#, in mods/base/Pages
   world/              Transform and WorldTransform; Star, Body, Atmosphere
   assets/             handles, AssetManager, the asset worker, Model
   render/             camera, fly and walk cameras, scene (scene_*.cpp: each scene's builder),
                       components, extract, debug lines, materials, glTF, pixels, meshes,
                       geometry pool, gpu types, pipelines, the renderer (renderer_*.cpp) and
                       its shadow pass, atmosphere pass and asset streamer
+  mods/               .NET in the process, and ModHost, the engine's end of the boundary
   physics/            components (RigidBody, StaticCollider, ShipSpace, ShipShape), PhysicsWorld
                       and what it is made of (docs/physics.md)
   scenario/           scenario files, and the runner that steps through them
   terrain/            noise, macro field, terrain field, modifiers, Surface Nets, ground,
                       surface maps, chunk grid and meshes, octree (octree*.cpp), benchmark
                       (--headless, --sweep)
+managed/              C#: Encke.Api, what mods compile against; ModHost, which loads them;
+                      wire.json and WireGen, the boundary; Tests (xUnit)
+mods/base/            the game, a mod like any other
 shaders/              Slang: one file per pass family; lib/ holds what several share
 tests/                Catch2, mirroring src/
 scenarios/            scenario files, tracked; compare.ps1; out/ and reference/ gitignored
@@ -181,6 +188,13 @@ Each of these has cost a debugging session. They fail without an error.
 - Jolt is deterministic only given the same calls in the same order, body
   creation and removal included: add bodies in registry or grid order,
   never in the order the worker pool finishes.
+- `main` ends through `ModHost::exit`, never by returning once .NET has
+  started: .NET's own shutdown runs only if it ends the process
+  (`docs/mods.md`). What must be destroyed goes in a scope before it.
+- `src/mods/wire.generated.hpp` and `managed/Encke.Api/Wire.generated.cs` are
+  written from `managed/wire.json` by the build. Editing them is lost work.
+- Nothing whose order can reach a capture comes from a C# `HashSet`, or from
+  anything ordered by `string.GetHashCode`: .NET seeds it anew every run.
 - Dynamic rendering and synchronization2 only: no `VkRenderPass`, no
   `VkFramebuffer`, and device selection requires every feature used, so
   nothing needs a fallback.
@@ -300,6 +314,9 @@ build\clang-sanitize\encke_tests.exe "[camera]"    # one test tag
   in `encke_tests`. Every source but `main.cpp` builds into `encke_core`, an
   OBJECT library, so the replacement `operator new` in `core/memory.cpp` is
   always linked. `catch_discover_tests` runs in `PRE_TEST` mode.
+- The .NET 10 SDK builds `managed/` and `mods/` as part of the same build,
+  into the preset's directory. Its xUnit tests are one ctest, `managed`; what
+  needs the real runtime is Catch2, `[mods]`.
 - `compile_commands.json` is exported per preset, for clangd.
 
 ### The PATH trap
@@ -347,5 +364,10 @@ is clang, which compiles in-process.
   One an array or buffer is sized by goes in `config/*_sizes.hpp`.
 - A glaze-reflected type must not be in an anonymous namespace.
 - The one asset worker and the terrain worker pool are the only threads
-  besides the main thread and Jolt's; only the main thread touches the
-  registry and the `AssetManager`.
+  besides the main thread, Jolt's and .NET's own; only the main thread touches
+  the registry and the `AssetManager`, and only it calls C#.
+- **C# is written for people to read**, since they will learn modding from it.
+  Everything public in `Encke.Api` has a doc comment, or the build fails; it
+  gives units, frame of reference, thread and what happens on failure. A new
+  part of the API brings a page in `docs/modding/` with an example the tests
+  build. The game mod's code is commented as the example others copy.

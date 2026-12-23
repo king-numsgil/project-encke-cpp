@@ -2,6 +2,17 @@
 /build/
 /out/
 
+# C#, when an IDE builds it; CMake keeps these under build/
+/managed/**/bin/
+/managed/**/obj/
+/mods/**/bin/
+/mods/**/obj/
+/docs/modding/examples/**/bin/
+/docs/modding/examples/**/obj/
+/tests/mods/**/bin/
+/tests/mods/**/obj/
+*.csproj.user
+
 # vcpkg
 /vcpkg_installed/
 

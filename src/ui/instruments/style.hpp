@@ -2,10 +2,10 @@
 
 #include <imgui.h>
 
-// Every size and colour of the instruments, to be tuned here and nowhere
+// Every size and colour of the dome's overlay, to be tuned here and nowhere
 // else. The crosshair and the heading's markers are the shader's: lib/hud.
-// Where each instrument lies in the image is render/instrument_atlas; which
-// page each display shows is ui/instruments/pages.
+// The displays' pages are the game mod's, mods/base/Pages, and have a style of
+// their own there.
 
 namespace encke::instruments::style
 {
@@ -16,7 +16,6 @@ namespace encke::instruments::style
     inline constexpr ImU32 kGood       = IM_COL32(108, 255, 124, 255);
     inline constexpr ImU32 kPrograde   = kGood;      // as lib/hud's markers
     inline constexpr ImU32 kRetrograde = kWarning;
-    inline constexpr ImU32 kPageBack   = IM_COL32(4, 10, 12, 255);
     inline constexpr ImU32 kBoxBack    = IM_COL32(0, 0, 0, 170);
 
     // How often a changing number is written anew.
@@ -55,14 +54,4 @@ namespace encke::instruments::style
 
     // From this speed, m/s, it reads in km/s.
     inline constexpr f64 kSpeedInKilometres = 10'000.0;
-
-    // -- the displays, texels --------------------------------------------
-    inline constexpr f32 kPageMargin = 28.0f;
-    inline constexpr f32 kPageTitle  = 40.0f;   // text height
-    inline constexpr f32 kPageText   = 38.0f;
-    inline constexpr f32 kPageUnit   = 26.0f;
-    inline constexpr f32 kPageRow    = 49.0f;
-
-    // Every text height a page uses: Instruments bakes them ahead.
-    inline constexpr array<f32, 3> kPageHeights{{kPageTitle, kPageText, kPageUnit}};
 }

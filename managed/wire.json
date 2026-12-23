@@ -1,0 +1,197 @@
+// The boundary between the engine (C++) and .NET. managed/WireGen reads this
+// and writes both sides of it, which are committed and never edited by hand:
+//
+//   src/mods/wire.generated.hpp
+//   managed/Encke.Api/Wire.generated.cs
+//
+// The build runs it when this file changes. docs/mods.md says what the types
+// are and what may cross. Mods never see any of it.
+{
+    "enums": [
+        {
+            "name": "LogLevel",
+            "doc": "How serious a log line is.",
+            "type": "i32",
+            "values": [
+                { "name": "info", "value": 0, "doc": "What happened, for whoever reads the log." },
+                { "name": "warn", "value": 1, "doc": "Something is off, and the game carries on." },
+                { "name": "error", "value": 2, "doc": "Something failed." }
+            ]
+        },
+        {
+            "name": "DrawKind",
+            "doc": "What a DrawCommand draws.",
+            "type": "i32",
+            "values": [
+                { "name": "line", "value": 0, "doc": "From x0, y0 to x1, y1, size wide." },
+                { "name": "rectangle", "value": 1, "doc": "Filled, x0, y0 its top left and x1, y1 its bottom right." },
+                { "name": "outline", "value": 2, "doc": "A rectangle's edge, size wide, all of it inside." },
+                { "name": "arc", "value": 3, "doc": "About x0, y0, of radius x1, size wide, from one angle to another." },
+                { "name": "text", "value": 4, "doc": "One line, size high, its top at y0 and x0 where align says." }
+            ]
+        },
+        {
+            "name": "TextAlign",
+            "doc": "Which part of a line of text its x is.",
+            "type": "i32",
+            "values": [
+                { "name": "left", "value": 0, "doc": "Its left end." },
+                { "name": "centre", "value": 1, "doc": "Its middle." },
+                { "name": "right", "value": 2, "doc": "Its right end." }
+            ]
+        }
+    ],
+    "structs": [
+        {
+            "name": "BootstrapArguments",
+            "doc": "What the engine hands to ModHost's Bootstrap, the one method it looks up by name.",
+            "fields": [
+                {
+                    "name": "version",
+                    "type": "u64",
+                    "doc": "kVersion as the engine was built with it. First, and checked before anything after it is read."
+                },
+                { "name": "engine", "type": "EngineApi const*", "doc": "Copied; it need not outlive the call." },
+                { "name": "managed", "type": "ManagedApi*", "doc": "Filled in before any mod is loaded, even if loading one then fails." },
+                { "name": "mods_path", "type": "utf8 const*", "doc": "The folder with a folder for each mod. UTF-8, not terminated; read during the call." },
+                { "name": "mods_path_length", "type": "i32", "doc": "In bytes." }
+            ]
+        },
+        {
+            "name": "DisplayInfo",
+            "doc": "One of the ship's displays.",
+            "fields": [
+                { "name": "name", "type": "utf8 const*", "doc": "The screen its model names, such as MFD_C. Not terminated; read during the call." },
+                { "name": "name_length", "type": "i32", "doc": "In bytes." },
+                { "name": "width", "type": "f32", "doc": "In a display's units, of which it is 512 high whatever its resolution." },
+                { "name": "height", "type": "f32", "doc": "In the same units: 512." }
+            ]
+        },
+        {
+            "name": "ShipData",
+            "doc": "What a ship's instruments read.",
+            "fields": [
+                { "name": "altitude", "type": "f64", "doc": "Metres above the nearest body's radius." },
+                { "name": "speed", "type": "f64", "doc": "Metres a second." },
+                { "name": "vertical_speed", "type": "f64", "doc": "Metres a second, away from that body." },
+                { "name": "throttle", "type": "f64", "doc": "-1 to 1, astern to ahead." },
+                { "name": "engine_g", "type": "f64", "doc": "What the engines give, in g." },
+                { "name": "pitch_rate", "type": "f64", "doc": "Degrees a second, nose up." },
+                { "name": "yaw_rate", "type": "f64", "doc": "Degrees a second, nose right." },
+                { "name": "roll_rate", "type": "f64", "doc": "Degrees a second, right side down." },
+                { "name": "boost", "type": "bool", "doc": "The main drive may go to its boosted thrust." },
+                { "name": "assist", "type": "bool", "doc": "Flight assist is on." }
+            ]
+        },
+        {
+            "name": "DrawCommand",
+            "doc": "One shape or line of text on a display. Lengths and positions are in the display's units, x to the right and y down from its top left.",
+            "fields": [
+                { "name": "kind", "type": "DrawKind", "doc": "Which says what the rest mean." },
+                { "name": "colour", "type": "u32", "doc": "sRGB, red in the lowest byte, then green, blue and alpha." },
+                { "name": "x0", "type": "f32", "doc": "See DrawKind." },
+                { "name": "y0", "type": "f32", "doc": "See DrawKind." },
+                { "name": "x1", "type": "f32", "doc": "See DrawKind." },
+                { "name": "y1", "type": "f32", "doc": "See DrawKind." },
+                { "name": "size", "type": "f32", "doc": "A line's width, or a text's height." },
+                { "name": "from", "type": "f32", "doc": "An arc's start, degrees clockwise from up." },
+                { "name": "to", "type": "f32", "doc": "An arc's end, likewise." },
+                { "name": "align", "type": "TextAlign", "doc": "Of text." },
+                { "name": "text_start", "type": "i32", "doc": "Where its text starts in the display's text, in bytes." },
+                { "name": "text_length", "type": "i32", "doc": "In bytes." }
+            ]
+        },
+        {
+            "name": "DisplayFrame",
+            "doc": "A display for one frame: what the pilot asked of it, and, filled in by .NET, what to draw.",
+            "fields": [
+                { "name": "commands", "type": "DrawCommand const*", "doc": "In the order to draw them. .NET's, and valid until its next frame." },
+                { "name": "text", "type": "utf8 const*", "doc": "Every text of the display, one after another. As commands." },
+                { "name": "command_count", "type": "i32", "doc": "How many commands." },
+                { "name": "text_length", "type": "i32", "doc": "In bytes." },
+                { "name": "back", "type": "u32", "doc": "The colour behind it all, as DrawCommand's." },
+                { "name": "next_page", "type": "i32", "doc": "From the engine: how many pages on to go before drawing." }
+            ]
+        },
+        {
+            "name": "ClientFrame",
+            "doc": "One frame of the mods' client half.",
+            "fields": [
+                { "name": "live", "type": "ShipData const*", "doc": "The ship as it is now, for what moves." },
+                { "name": "held", "type": "ShipData const*", "doc": "The same a moment ago, for numbers to read." },
+                { "name": "displays", "type": "DisplayFrame*", "doc": "One for each DisplayInfo, in their order." },
+                { "name": "display_count", "type": "i32", "doc": "How many displays." }
+            ]
+        }
+    ],
+    "tables": [
+        {
+            "name": "EngineApi",
+            "doc": "What .NET may call in the engine. Main thread only unless a function says otherwise.",
+            "functions": [
+                {
+                    "name": "log",
+                    "doc": "One line in the engine's log. Any thread.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "level", "type": "LogLevel" },
+                        { "name": "text", "type": "utf8 const*" },
+                        { "name": "length", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "fault",
+                    "doc": "All that .NET knows of an exception that is about to stop the game, for the crash report. It is in the log already.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "text", "type": "utf8 const*" },
+                        { "name": "length", "type": "i32" }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "ManagedApi",
+            "doc": "What the engine may call in .NET, from the main thread.",
+            "functions": [
+                {
+                    "name": "client_start",
+                    "doc": "Starts the mods' client half, once the engine can draw. Never on a server. Returns 0, or -1 if a mod threw, having called fault.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "displays", "type": "DisplayInfo const*" },
+                        { "name": "count", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "client_frame",
+                    "doc": "Draws every display's page. Returns 0, or -1 if one threw, having called fault: the game stops then.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "frame", "type": "ClientFrame const*" }
+                    ]
+                },
+                {
+                    "name": "client_reset",
+                    "doc": "Every display back to the page it started with, between two scenarios.",
+                    "returns": "void",
+                    "parameters": []
+                },
+                {
+                    "name": "shutdown",
+                    "doc": "Tells every mod the game is ending, dependents first. The engine is still up. Returns 0, or -1 if a mod threw, which is logged.",
+                    "returns": "i32",
+                    "parameters": []
+                },
+                {
+                    "name": "exit",
+                    "doc": "Ends the process through .NET's own shutdown. Does not return.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "code", "type": "i32" }
+                    ]
+                }
+            ]
+        }
+    ]
+}

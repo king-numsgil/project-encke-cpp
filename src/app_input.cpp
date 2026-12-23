@@ -4,32 +4,11 @@
 
 #include "core/log.hpp"
 #include "physics/ship_flight.hpp"
+#include "platform/user_directory.hpp"
 
 // The bindings, which contexts are on, and what the engine's actions do.
 namespace encke
 {
-    namespace
-    {
-        // Where the user's own files go: one folder per user, outside any
-        // build, so a clean rebuild or another preset finds them.
-        // %APPDATA%\encke\ on Windows, ~/.local/share/encke/ on Linux. No
-        // organisation folder; SDL makes the folder if it is missing. The
-        // working directory if SDL cannot.
-        std::filesystem::path user_directory()
-        {
-            char* const path = SDL_GetPrefPath("", "encke");
-            if (path == nullptr)
-            {
-                log::sdl_error("SDL_GetPrefPath");
-                return std::filesystem::path{};
-            }
-            // UTF-8, which a narrow string is not on Windows.
-            std::filesystem::path const directory{std::u8string_view{reinterpret_cast<char8_t const*>(path)}};
-            SDL_free(path);
-            return directory;
-        }
-    }
-
     void App::on_debug_key(u32 key)
     {
         if (key < kShadingModeCount)
@@ -193,6 +172,11 @@ namespace encke
                 flight->controls.assist = !flight->controls.assist;
                 log::info("flight assist: %s", flight->controls.assist ? "on" : "off");
             }
+        }
+
+        for (size_t slot = 0; slot < next_pages_.size(); ++slot)
+        {
+            next_pages_[slot] += static_cast<i32>(input_.fired(actions_.next_page[slot]));
         }
 
         if (input_.fired(actions_.cycle_wireframe))

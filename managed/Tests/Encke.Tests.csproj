@@ -1,0 +1,26 @@
+<!--
+    What the C# side decides without the engine: versions, mod.json, load order
+    and the boundary's generator. tests/mods/mod_host_test.cpp has the rest,
+    from the engine's side.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Encke.Tests</RootNamespace>
+        <!-- To read what a canvas hands to the engine. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+        <PackageReference Include="xunit" Version="2.9.3" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../ModHost/ModHost.csproj" />
+        <ProjectReference Include="../WireGen/WireGen.csproj" />
+    </ItemGroup>
+</Project>

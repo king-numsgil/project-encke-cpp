@@ -1,0 +1,29 @@
+# Modding Encke
+
+Encke's game is itself a mod, `mods/base`, written in C# against the same API as
+any other. What it can do, yours can.
+
+Start here:
+
+1. [Your first mod](first-mod.md): from an empty folder to a line in the log.
+2. [mod.json](mod-json.md): every key of the file that describes a mod.
+3. [Using another mod](using-another-mod.md): calling its code, and versions.
+4. [Pages for the ship's displays](display-pages.md): drawing in the cockpit.
+
+The mods these pages build are in [`examples/`](examples/), and are compiled and
+loaded by Encke's own tests.
+
+## What a mod can do today
+
+It is told when the game starts and when it ends, it can write to the log, and it
+can add pages to the ship's displays. The API grows with the game; [`docs/roadmap.md`](../roadmap.md) says in
+which order. Until version 1.0 a new minor version of it, 0.2 after 0.1, may
+break mods made for the last.
+
+Everything you can call is in the `Encke` namespace, and has a comment that your
+editor shows as you type. The sources are in `managed/Encke.Api/`.
+
+## Before you install someone else's
+
+A mod is a program. It can do anything on your computer that you can, and Encke
+does not and cannot restrain it. Install mods from people you trust.

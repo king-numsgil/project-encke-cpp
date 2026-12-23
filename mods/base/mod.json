@@ -1,0 +1,7 @@
+{
+    "id": "base",
+    "name": "Encke",
+    "version": "0.1.0",
+    "encke": "0.1.0",
+    "assembly": "Encke.Base.dll"
+}

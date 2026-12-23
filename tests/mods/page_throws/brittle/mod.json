@@ -1,0 +1,7 @@
+{
+    "id": "brittle",
+    "name": "Has a page that throws when the ship goes fast",
+    "version": "1.2.3",
+    "encke": "0.1.0",
+    "assembly": "Brittle.dll"
+}

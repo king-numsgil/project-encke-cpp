@@ -1,0 +1,10 @@
+<!--
+    Writes both sides of the native boundary from managed/wire.json. A build
+    tool: nothing the game ships.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Encke.WireGen</RootNamespace>
+    </PropertyGroup>
+</Project>

@@ -33,6 +33,11 @@
 
 namespace encke
 {
+    namespace mods
+    {
+        class ModHost;
+    }
+
     struct AppOptions
     {
         // `--scenario path`, once or more: run each file's steps in turn, in
@@ -46,10 +51,11 @@ namespace encke
         SceneKind scene = SceneKind::Space;
     };
 
-    // In five files: app.cpp starts it and runs the frame, app_input.cpp has
+    // In six files: app.cpp starts it and runs the frame, app_input.cpp has
     // the bindings and what the engine's actions do, app_movement.cpp the
-    // camera and flying, app_ui.cpp the overlay and debug lines, and
-    // app_scenario.cpp what a scenario's settings and steps do.
+    // camera and flying, app_ui.cpp the overlay and debug lines,
+    // app_scenario.cpp what a scenario's settings and steps do, and
+    // app_crash.cpp the report of a mod's exception.
     class App
     {
     public:
@@ -61,10 +67,15 @@ namespace encke
         App(App&&)                 = delete;
         App& operator=(App&&)      = delete;
 
-        bool init(AppOptions const& options);
+        // `mods` has loaded, and outlives this.
+        bool init(AppOptions const& options, mods::ModHost& mods);
 
-        // The process's exit code: nonzero if a scenario step failed.
+        // The process's exit code: nonzero if a scenario step failed, or a
+        // mod's exception stopped the game.
         int run();
+
+        // The report of that exception, once written.
+        optional<std::filesystem::path> const& crash_report() const { return crash_report_; }
 
     private:
         // Keys 1 and 2 pick how the frame is shaded; the keys after them
@@ -123,6 +134,16 @@ namespace encke
 
         // Writes the frame the renderer just captured to `path` as a PNG.
         bool save_capture(std::filesystem::path const& path);
+
+        // -- app_crash.cpp --
+
+        // A mod's exception is stopping the game: writes all that is known,
+        // beside the captures under a scenario and in the user's folder
+        // otherwise.
+        void report_crash();
+
+        // What the engine was doing, a line for each thing.
+        string describe_state() const;
 
         // -- app_ui.cpp --
 
@@ -215,8 +236,16 @@ namespace encke
         Renderer        renderer_;
         ImGuiLayer      ui_;
 
-        // The ship's displays and the dome's overlay.
-        instruments::Instruments instruments_;
+        // The game, among others; main's.
+        mods::ModHost*                  mods_ = nullptr;
+        optional<std::filesystem::path> crash_report_;
+
+        // The ship's displays and the dome's overlay, and how many pages on
+        // each display was asked to go this frame.
+        instruments::Instruments                  instruments_;
+        array<i32, instruments::kMfds.size()> next_pages_{};
+        static_assert(std::tuple_size_v<decltype(input::EngineActions::next_page)> == instruments::kMfds.size(),
+                      "one next_page action per display, in input::EngineActions and the bindings");
 
         StatsWindow stats_;
         bool        show_ui_    = true;

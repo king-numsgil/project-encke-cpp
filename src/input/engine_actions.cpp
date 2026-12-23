@@ -50,6 +50,9 @@ namespace encke::input
         need(actions.toggle_flight_assist, "toggle_flight_assist", ActionType::Bool);
         need(actions.boost, "boost", ActionType::Bool);
         need(actions.zoom, "zoom", ActionType::Bool);
+        need(actions.next_page[0], "next_page_left", ActionType::Bool);
+        need(actions.next_page[1], "next_page_centre", ActionType::Bool);
+        need(actions.next_page[2], "next_page_right", ActionType::Bool);
 
         want_context(contexts.engine, "engine");
         want_context(contexts.debug, "debug");
