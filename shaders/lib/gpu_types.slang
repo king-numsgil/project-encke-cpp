@@ -41,6 +41,7 @@ public struct GpuFrame
     public uint4    screen_images;   // x sensor display image (sampled) or ~0, y linear clamped sampler
     public float4   screen_velocity; // xyz the ship's heading in the sensor's frame, unit; w 0 no HUD,
                                      // 1 the crosshair alone, 2 the heading's markers too
+    public float4   cabin;           // linear rgb radiance from every side, for objects flagged 16
 };
 
 // One end of a debug line: view-space position, colour as sRGB bytes, red
@@ -119,7 +120,7 @@ public struct GpuObject
     public float4   morph;             // x start distance, y 1 / (end - start), z extent, w voxel (m)
     public uint4    morph_masks;       // terrain: x coarser neighbours, y finer, z flags (1 morph,
                                        // 2 terrain palette, 4 surface map, none not terrain;
-                                       // 8 a view screen, not terrain),
+                                       // 8 a view screen, 16 indoors, neither terrain),
                                        // w TerrainVertex buffer
     public float4   period_offset;     // terrain: xyz added to mesh positions for triplanar
                                        // and cube-projected UVs, w the cube face (0 x, 1 y, 2 z)
@@ -185,7 +186,7 @@ public struct Push
 };
 
 // Byte strides must match sizeof() on the C++ side.
-public static const uint kFrameStride      = 528;
+public static const uint kFrameStride      = 544;
 public static const uint kLightStride      = 64;
 public static const uint kShadowViewStride = 96;
 public static const uint kObjectStride     = 400;

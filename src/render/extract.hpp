@@ -31,6 +31,9 @@ namespace encke
         optional<Geomorph>   geomorph;
         optional<BodyMap>    body_map;
         optional<ViewScreen> screen;   // when the scene has a sensor to show
+
+        // Indoors, or a body in a ship's space: no light from outside.
+        bool indoors = false;
     };
 
     struct RenderLight

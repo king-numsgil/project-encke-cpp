@@ -107,6 +107,13 @@ namespace encke
         f64 elevation_high = 0.0;
     };
 
+    // Beside a Renderable inside something without windows, such as a ship's
+    // interior: the star, the sky and the ground do not reach it. It takes
+    // config::kCabinAmbient instead, and lamps as anything does.
+    struct Indoors
+    {
+    };
+
     // A point light at the entity's world position, or a spot facing the
     // entity's -Z when cos_outer is above -1. Only spots cast shadows;
     // casts_shadow on a point light is ignored. The entity's scale is not

@@ -84,6 +84,7 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     // only glows, as a view screen does. Its emission is in the target.
     if (all(albedo_ao <= 0.0f) && material.g >= 1.0f)
     {
+        hdr[pixel] = float4(hdr[pixel].rgb, 1.0f);
         return;
     }
 
@@ -102,7 +103,15 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     float3 sun_light  = frame.sun_radiance.rgb;
     float3 env_sky    = frame.env_sky.rgb;
     float3 env_ground = frame.env_ground.rgb;
-    if (atmosphere_present(frame))
+    if (hdr[pixel].a <= 0.0f)
+    {
+        // Indoors: nothing from outside, the sun included, but the cabin's
+        // own light from every side.
+        sun_light  = 0.0f;
+        env_sky    = frame.cabin.rgb;
+        env_ground = frame.cabin.rgb;
+    }
+    else if (atmosphere_present(frame))
     {
         GpuAtmosphere       a       = load_atmosphere(frame);
         RWByteAddressBuffer ambient = g_rw_buffers[NonUniformResourceIndex(a.handles.z)];

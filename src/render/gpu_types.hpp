@@ -82,6 +82,9 @@ namespace encke::gpu
         // ship is heading, in the sensor's frame, unit; w 0 for none of
         // them, 1 for the crosshair alone, 2 for the heading's markers too.
         f32vec4 screen_velocity;
+        // The environment of objects flagged 16, above and below alike:
+        // linear rgb radiance. w unused.
+        f32vec4 cabin;
     };
 
     // One end of a debug line, in view space like everything else. The
@@ -187,7 +190,8 @@ namespace encke::gpu
         // A terrain chunk's: x coarser neighbours, y finer; z flags, 1 to
         // morph, 2 to blend the terrain palette, 4 to shade from its body's
         // surface map instead, none of these for anything not terrain; 8,
-        // not terrain, to show the sensor's view (Frame::screen); w the
+        // not terrain, to show the sensor's view (Frame::screen); 16, not
+        // terrain, indoors, lit by Frame::cabin and lamps alone; w the
         // bindless TerrainVertex buffer.
         u32vec4 morph_masks;
         // Terrain: xyz Geomorph::period_offset, added to mesh positions for
@@ -264,7 +268,7 @@ namespace encke::gpu
         u32 tonemap;
     };
 
-    static_assert(sizeof(Frame) == 528);
+    static_assert(sizeof(Frame) == 544);
     static_assert(sizeof(DebugVertex) == 16);
     static_assert(sizeof(TerrainMaterial) == 48);
     static_assert(sizeof(Atmosphere) == 160);

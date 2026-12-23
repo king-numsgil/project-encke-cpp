@@ -4,6 +4,7 @@
 
 #include "assets/asset_manager.hpp"
 #include "core/log.hpp"
+#include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
 #include "render/config.hpp"
 #include "render/scene.hpp"
@@ -84,6 +85,11 @@ namespace encke
             BodyMap const* const    body_map = registry.try_get<BodyMap>(entity);
             ViewScreen const* const screen   = list.sensor.has_value() ? registry.try_get<ViewScreen>(entity) : nullptr;
 
+            // What moves between a ship and the world is indoors by the space
+            // it is in.
+            physics::RigidBody const* const body = registry.try_get<physics::RigidBody>(entity);
+            bool const indoors = registry.all_of<Indoors>(entity) || (body != nullptr && body->space != entt::null);
+
             list.objects.push_back(RenderObject{
                 .entity        = entity,
                 .model         = model_matrix(world),
@@ -94,6 +100,7 @@ namespace encke
                 .geomorph      = geomorph != nullptr ? optional<Geomorph>{*geomorph} : nullopt,
                 .body_map      = body_map != nullptr ? optional<BodyMap>{*body_map} : nullopt,
                 .screen        = screen != nullptr ? optional<ViewScreen>{*screen} : nullopt,
+                .indoors       = indoors,
             });
         }
 

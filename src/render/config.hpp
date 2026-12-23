@@ -48,6 +48,14 @@ namespace encke::config
     // screens, which are exported at 2.7 times the ship's 500.
     inline constexpr f32 kViewScreenLuminance = 1000.0f;
 
+    // -- indoors --------------------------------------------------------------------
+    // The light of a cabin (render/components.hpp Indoors), from every
+    // side alike, cd/m^2: a stand-in for its panels, which glow at 3000 and
+    // light nothing, until there are lamps aboard. A little warm of white.
+    // Brighter than a room is, so it can be read beside a view dome full of
+    // sunlit Earth, or at a daylight exposure.
+    inline constexpr array<f32, 3> kCabinAmbient{{1000.0f, 950.0f, 875.0f}};
+
     // Slower than this, m/s, a flown ship's view screens mark no heading.
     inline constexpr f64 kHeadingMinSpeed = 0.05;
 

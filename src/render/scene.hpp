@@ -83,6 +83,10 @@ namespace encke
         // inherit it.
         entt::entity shapes_ship = entt::null;
 
+        // Its parts are Indoors: no light from outside. Attachments inherit
+        // it.
+        bool indoors = false;
+
         // Further models spawned at named nodes of this one, at its scale
         // and luminance: a placement node carrying no geometry of its own,
         // such as a ship's seat.

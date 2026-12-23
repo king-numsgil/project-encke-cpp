@@ -1560,6 +1560,8 @@ namespace encke
             .screen_images = u32vec4{screen != nullptr ? sensor_display_handle_ : BindlessSet::kInvalid,
                                      lut_sampler_handle_, 0u, 0u},
             .screen_velocity = screen != nullptr ? screen->velocity : f32vec4{0.0f},
+            .cabin           = f32vec4{config::kCabinAmbient[0], config::kCabinAmbient[1], config::kCabinAmbient[2],
+                                       0.0f},
         };
         std::memcpy(buffers.frame.mapped(), &frame, sizeof(frame));
 
@@ -1691,6 +1693,10 @@ namespace encke
                 view_screen   = f32vec4{static_cast<f32>(angles.azimuth), static_cast<f32>(angles.elevation_high),
                                         static_cast<f32>(angles.elevation_high - angles.elevation_low),
                                         config::kViewScreenLuminance};
+            }
+            if (object.indoors)
+            {
+                morph_masks.z |= 16u;
             }
 
             gpu::Object const gpu_object{

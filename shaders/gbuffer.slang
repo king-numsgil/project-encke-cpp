@@ -5,7 +5,9 @@
 //   1  RG16_UNORM    view-space normal, octahedral
 //   2  RG8_UNORM     roughness | metallic
 //   3  RG16_SFLOAT   motion: uv_previous - uv_current
-//   4  RGBA16_SFLOAT HDR accumulation, seeded with emissive
+//   4  RGBA16_SFLOAT HDR accumulation, seeded with emissive; alpha 0 where
+//                    the surface is indoors, 1 elsewhere, for the lighting
+//                    pass, which leaves it 1
 //
 // The layout is mirrored by the attachment formats in render/renderer.cpp.
 //
@@ -489,7 +491,7 @@ GBuffer fragment_main(VertexOut input)
     output.normal    = encode_normal(normal);
     output.material  = float2(roughness, metallic);
     output.motion    = previous_uv - current_uv;
-    output.emissive  = float4(emissive, 1.0f);
+    output.emissive  = float4(emissive, (object.morph_masks.z & 16u) != 0u ? 0.0f : 1.0f);
     return output;
 }
 

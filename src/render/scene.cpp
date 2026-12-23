@@ -394,6 +394,10 @@ namespace encke
                                                         .emissive  = part.emissive * spawn.luminance,
                                                         .metallic  = part.metallic,
                                                     });
+                if (spawn.indoors)
+                {
+                    registry.emplace<Indoors>(drawn);
+                }
                 if (node.dome.has_value())
                 {
                     registry.emplace<ViewScreen>(drawn, ViewScreen{
@@ -440,6 +444,7 @@ namespace encke
                                                     .collision_space  = spawn.collision_space,
                                                     .collide_in_world = spawn.collide_in_world,
                                                     .shapes_ship      = spawn.shapes_ship,
+                                                    .indoors          = spawn.indoors,
                                                     .attachments      = {},
                                                 });
         }
@@ -535,6 +540,7 @@ namespace encke
                          .collision_space  = entt::null,
                          .collide_in_world = true,
                          .shapes_ship      = entt::null,
+                         .indoors          = false,
                          .attachments      = {},
                      });
         registry.get<ModelSpawn>(ship).shapes_ship = ship;
@@ -553,6 +559,7 @@ namespace encke
                       .collision_space  = ship,
                       .collide_in_world = false,
                       .shapes_ship      = ship,
+                      .indoors          = true,
                       .attachments      = {
                           {.node = "Seat_Pilot", .model = seat, .collision = ModelSpawn::Collision::Hulls},
                           {.node = "Seat_Tactical", .model = seat, .collision = ModelSpawn::Collision::Hulls},
@@ -828,6 +835,7 @@ namespace encke
                       .collision_space  = entt::null,
                       .collide_in_world = true,
                       .shapes_ship      = entt::null,
+                      .indoors          = false,
                       .attachments      = {},
                   });
         }

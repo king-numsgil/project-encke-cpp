@@ -94,6 +94,12 @@ display image in the swapchain's format, which the main G-buffer samples.
   -> sensor clip (`Frame::screen_projection`), unjittered.
 - What is a screen's own goes in its object (`Object::screen`): its angles
   and its white, `kViewScreenLuminance`. A per-screen HUD goes there too.
+- The ship's interior and seats are `Indoors` (`ModelSpawn::indoors`), and
+  a body is while it is in a ship's space. The G-buffer marks their pixels with
+  alpha 0 in the light target, which had no other use, and the lighting pass
+  gives them no sun and `kCabinAmbient` for an environment. The hull stays
+  outdoors. Without it the environment, which knows nothing of the hull,
+  lit the cabin with the planet below.
 - A screen only glows. As dark glass it reflected the environment, which
   knows nothing of the hull: over the sunlit Earth that tinted black space
   blue, a different blue with each attitude. It writes black, all metal and
@@ -345,8 +351,10 @@ agree; only validation checks.
   as the main view at 1080p.
 - No cascades are fitted to the sensor; past what the main camera's
   cascades hold, its view is unshadowed.
-- The cabin is lit by the environment as if the hull were not there, so over
-  the Earth's day side its surfaces are tinted blue.
+- No lamps aboard the ship: its panels and screens glow but light nothing,
+  and `kCabinAmbient` stands in, flat. Lamps are to be placed in an editor.
+- What is `Indoors` is so seen from outside too, through an open door or
+  with the hull culled, and the character is not drawn.
 - No text or gauges on view screens, only the flying symbols, and nothing
   points to a marker that is off the screen. Planned for the rest: a texture per screen in the dome's
   angular UV space (2:1, square angular texels, as `SCREENS.md` suggests),
