@@ -48,6 +48,9 @@ namespace encke::config
     // screens, which are exported at 2.7 times the ship's 500.
     inline constexpr f32 kViewScreenLuminance = 1000.0f;
 
+    // Slower than this, m/s, a flown ship's view screens mark no heading.
+    inline constexpr f64 kHeadingMinSpeed = 0.05;
+
     // -- terrain -------------------------------------------------------------------
     // An implicit octree per body (terrain/planet). LOD n's voxels are
     // 0.25 m * 2^n and its chunks 32 voxels on an edge; the finest LOD is the
@@ -145,6 +148,27 @@ namespace encke::config
 
     // Kilograms, for what it pushes and what pushes it.
     inline constexpr f64 kCharacterMass = 80.0;
+
+    // -- flying a ship ---------------------------------------------------------------------
+    // The torchship's, as accelerations at its wet 270 t (physics/ship_flight).
+    // The main drive with the lever full ahead: 3 g, 7.9 MN.
+    inline constexpr f64 kDriveAcceleration = 3.0 * 9.80665;
+
+    // The RCS along any axis, astern included: a 32 kN station at each end.
+    inline constexpr f64 kRcsAcceleration = 2.0 * 32'000.0 / 270'000.0;
+
+    // The RCS about any axis: half a turn from rest to rest in 20 s, speeding
+    // up all the first half and slowing all the second, 4 pi / t^2.
+    inline constexpr f64 kTurnAcceleration = 4.0 * 3.14159265358979323846 / (20.0 * 20.0);
+
+    // What the stick hard over asks for under flight assist: the rate that
+    // half turn peaks at, 18 degrees a second.
+    inline constexpr f64 kTurnRate = kTurnAcceleration * 10.0;
+
+    // The fastest a flown ship may go, m/s; Jolt clamps a body at 500 by
+    // default. Jolt keeps velocity in f32, whose steps at this speed are
+    // 8 mm/s.
+    inline constexpr f64 kShipMaxSpeed = 100'000.0;
 
     // -- material textures ---------------------------------------------------------
     // Capped further by the device's maxSamplerAnisotropy.

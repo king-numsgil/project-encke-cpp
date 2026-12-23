@@ -39,6 +39,8 @@ public struct GpuFrame
     public uint4    debug;           // x GpuDebugVertex buffer, two per line, or ~0 with none
     public float4x4 screen_projection; // sensor-frame direction -> sensor clip, unjittered
     public uint4    screen_images;   // x sensor display image (sampled) or ~0, y linear clamped sampler
+    public float4   screen_velocity; // xyz the ship's heading in the sensor's frame, unit; w 0 no HUD,
+                                     // 1 the crosshair alone, 2 the heading's markers too
 };
 
 // One end of a debug line: view-space position, colour as sRGB bytes, red
@@ -183,7 +185,7 @@ public struct Push
 };
 
 // Byte strides must match sizeof() on the C++ side.
-public static const uint kFrameStride      = 512;
+public static const uint kFrameStride      = 528;
 public static const uint kLightStride      = 64;
 public static const uint kShadowViewStride = 96;
 public static const uint kObjectStride     = 400;

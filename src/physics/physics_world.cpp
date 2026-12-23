@@ -4,6 +4,7 @@
 
 #include "core/log.hpp"
 #include "physics/components.hpp"
+#include "physics/ship_flight.hpp"
 #include "platform/thread.hpp"
 #include "platform/worker_pool.hpp"
 #include "render/config.hpp"
@@ -451,6 +452,10 @@ namespace encke::physics
         u32 dynamic     = 0;
         u64 steps       = 0;
 
+        // Flown ships that stood dead still, asked nothing, at the last step.
+        // They never sleep, but do not keep the world from being idle.
+        u32 still_ships = 0;
+
         // Steps the last update took, which the ships' poses moved across.
         u32 last_steps = 0;
 
@@ -687,6 +692,16 @@ namespace encke::physics
                 settings.mOverrideMassProperties       = JPH::EOverrideMassProperties::CalculateInertia;
                 settings.mMassPropertiesOverride.mMass = static_cast<f32>(mass);
             }
+            if (registry.all_of<ShipFlight>(space.ship))
+            {
+                // In vacuum it keeps the velocity and spin it has, however
+                // slow: no drag, and no sleep, which would stop a drift under
+                // 3 cm/s dead.
+                settings.mLinearDamping     = 0.0f;
+                settings.mAngularDamping    = 0.0f;
+                settings.mMaxLinearVelocity = static_cast<f32>(config::kShipMaxSpeed);
+                settings.mAllowSleeping     = false;
+            }
             add_body(registry, space.ship, settings, bound);
             space.body = true;
             space.hull.clear();
@@ -722,6 +737,47 @@ namespace encke::physics
                 space.rotation     = from_jolt(rotation);
                 space.placed       = true;
                 space.gravity = space.vector_to_local(gravity_at(registry, space.position) - space.acceleration);
+            }
+        }
+
+        // Every flown ship's engines for this step, from its controls: thrust
+        // as a force through its centre of mass, and its spin set outright,
+        // which the controller has already kept to what the RCS can turn.
+        void fly_ships(entt::registry& registry, f64 dt)
+        {
+            still_ships = 0;
+            for (size_t index = 1; index < spaces.size(); ++index)
+            {
+                Space const&      space  = *spaces[index];
+                ShipFlight* const flight = registry.try_get<ShipFlight>(space.ship);
+                if (!space.body || flight == nullptr)
+                {
+                    continue;
+                }
+                JPH::BodyLockWrite lock{world().system->GetBodyLockInterfaceNoLock(),
+                                        body_id(registry.get<RigidBody>(space.ship))};
+                if (!lock.Succeeded())
+                {
+                    continue;
+                }
+                JPH::Body&         body     = lock.GetBody();
+                f64quat const      rotation = from_jolt(body.GetRotation());
+                f64vec3 const      spin     = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity());
+                FlightDemand const demand   = fly(flight->controls, spin, dt);
+
+                body.AddForce(to_jolt_vector(rotation * demand.acceleration) /
+                              body.GetMotionProperties()->GetInverseMass());
+                body.SetAngularVelocityClamped(to_jolt_vector(rotation * demand.spin));
+
+                flight->velocity     = from_jolt_vector(body.GetLinearVelocity());
+                flight->spin         = pilot_rates(demand.spin);
+                flight->acceleration = demand.acceleration;
+
+                f64vec3 const none{0.0};
+                if (flight->velocity == none && demand.spin == none && demand.acceleration == none)
+                {
+                    ++still_ships;
+                }
             }
         }
 
@@ -819,7 +875,7 @@ namespace encke::physics
             {
                 --awake;
             }
-            return awake;
+            return awake - std::min(awake, still_ships);
         }
 
         // A new character in `space`, feet and up in its frame; the one
@@ -1322,6 +1378,7 @@ namespace encke::physics
 
             follow_ships(registry, static_cast<f64>(dt));
             transfer(registry);
+            fly_ships(registry, static_cast<f64>(dt));
 
             // Each awake body in the world gets its own gravity, as a force
             // for this step.

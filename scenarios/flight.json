@@ -1,0 +1,42 @@
+// The space scene, flown from the pilot's seat by actions, as the stick would.
+// The ship starts at rest 400 km up, nose on the horizon. Only the first
+// settle can pass: once the ship has moved it never stands dead still again.
+// Each action counts frames, and physics steps once a frame, so the captures
+// after it are the same on every run. The camera rides with the ship, and its
+// poses are in the ship's frame, +Y the bow.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false },
+    "steps": [
+        { "op": "settle" },
+        { "op": "capture", "file": "seat.png" },
+
+        // The whole ship and the Earth, from off its right side and above.
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [-35, 0, -40], "target": [0, 16, 0], "up": [0, 0, -1] },
+        { "op": "settle" },
+        { "op": "capture", "file": "outside.png" },
+
+        // Nose up for two seconds, let go and stopped by the assist, then a
+        // roll left turning when it is captured, with the instruments.
+        { "op": "set", "movement": "seat" },
+        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 120 },
+        { "op": "wait", "frames": 150 },
+        { "op": "capture", "file": "pitched.png" },
+        { "op": "action", "action": "attitude", "value": [-1, 0, 0], "frames": 120 },
+        { "op": "set", "ui": true },
+        { "op": "capture", "file": "rolling.png" },
+
+        // Ten seconds on the main drive.
+        { "op": "action", "action": "thrust", "value": [1], "frames": 600 },
+        { "op": "capture", "file": "burned.png" },
+
+        // Nose down 16 degrees off its heading, so the prograde marker stands
+        // over the crosshair; then half round, to the retrograde one.
+        { "op": "action", "action": "attitude", "value": [0, -1, 0], "frames": 180 },
+        { "op": "wait", "frames": 190 },
+        { "op": "capture", "file": "prograde.png" },
+        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 600 },
+        { "op": "wait", "frames": 610 },
+        { "op": "capture", "file": "retrograde.png" }
+    ]
+}

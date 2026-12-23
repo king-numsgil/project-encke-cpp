@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/renderer.hpp"
+#include "render/scene.hpp"
 #include "render/walk_camera.hpp"
 
 #include <filesystem>
@@ -39,9 +40,14 @@ namespace encke::scenario
         optional<bool>      collision;
         optional<bool>      octree;
 
-        // On foot, a character standing where the camera is, or flying. A
-        // scenario starts flying, the engine on foot.
+        // On foot, a character standing where the camera is, flying, or in
+        // the pilot's seat of the space scene's ship. A scenario starts
+        // flying.
         optional<Movement> movement;
+
+        // Startup only: the scene to build. A scenario's is the field unless
+        // this says otherwise.
+        optional<SceneKind> scene;
 
         // Startup only; refused in a `set` step. The UI draws through the
         // sRGB swapchain view as a GPU without the mutable-format extension
@@ -74,7 +80,9 @@ namespace encke::scenario
 
     // Places the camera at `position` looking at `target`, its up toward
     // `up`, all in the test scene's frame: metres from its origin, +Y away
-    // from the ground there.
+    // from the ground there. In the space scene the camera rides with the
+    // ship, and all three are in the ship's frame. Refused in the seat, which
+    // holds the camera.
     struct Camera
     {
         array<f64, 3> position{};

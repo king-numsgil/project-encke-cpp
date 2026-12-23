@@ -107,6 +107,18 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "settings": { "movement": "fly" } })", "test"));
     }
 
+    TEST_CASE("the scene is a startup setting, and the seat a movement", "[scenario]")
+    {
+        optional<Scenario> const scenario =
+            parse(R"({ "settings": { "scene": "space", "movement": "seat" }, "steps": [] })", "test");
+        REQUIRE(scenario.has_value());
+        CHECK(scenario->settings.scene == SceneKind::Space);
+        CHECK(scenario->settings.movement == Movement::Seat);
+
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "scene": "field" }] })", "test"));
+        CHECK_FALSE(parse(R"({ "settings": { "scene": "moon" } })", "test"));
+    }
+
     TEST_CASE("an action step reads its action, value and frames", "[scenario]")
     {
         optional<Scenario> const scenario = parse(R"({ "steps": [

@@ -13,6 +13,7 @@
 #include "render/fly_camera.hpp"
 #include "render/renderer.hpp"
 #include "render/scene.hpp"
+#include "render/seat_camera.hpp"
 #include "render/walk_camera.hpp"
 #include "scenario/scenario.hpp"
 #include "terrain/planet.hpp"
@@ -35,6 +36,8 @@ namespace encke
         // itself; with several, <dir>/<name> for each. By default
         // out/<name> beside each file.
         optional<std::filesystem::path> output;
+        // `--scene`: what to start in. Scenarios name their own.
+        SceneKind scene = SceneKind::Space;
     };
 
     class App
@@ -115,9 +118,19 @@ namespace encke
 
         void fly(f64 seconds);
 
-        // On foot, a character standing where the camera is, or the jetpack,
-        // flying from where the character's eyes were.
-        void set_movement(Movement movement);
+        // On foot, a character standing where the camera is; the jetpack,
+        // flying from where the character's or pilot's eyes were; or the
+        // pilot's seat. False, and nothing changed, for one the scene has
+        // no place for: walking in space, or a seat with no ship to fly.
+        bool set_movement(Movement movement);
+
+        // What the scene starts in and X comes back to from the jetpack: the
+        // seat in space, on foot in the field.
+        Movement home_movement() const;
+
+        // The flight actions into the ship's controls, from the seat; with
+        // nobody in it they are centred, and assist stays as it was.
+        void fly_ship();
 
         // The walking actions into walk_input_: the keys and the mouse while
         // looking, or a scenario's walk and action steps.
@@ -148,6 +161,16 @@ namespace encke
         // The camera at `eye` looking at `target`, metres from the scene's
         // origin, its up toward `up`.
         void place_camera(f64vec3 const& eye, f64vec3 const& target, f64vec3 const& up);
+
+        // The frame scenario poses are in, as the camera's Transform sees
+        // it: the scene's in the world, or, for a camera riding a ship, the
+        // ship's own, which is where its Transform is already.
+        struct Frame
+        {
+            f64vec3 origin{0.0};
+            f64quat rotation{1.0, 0.0, 0.0, 0.0};
+        };
+        Frame camera_frame() const;
 
         // The camera's pose as a scenario step, rounded for reading.
         scenario::Camera camera_step() const;
@@ -203,11 +226,12 @@ namespace encke
             input::ActionId toggle_jetpack, look;
             input::ActionId walk_move, sprint, jump;
             input::ActionId fly_move, fly_roll, fly_speed, fly_fast, fly_slow;
+            input::ActionId attitude, thrust, strafe, toggle_flight_assist;
         };
         Actions actions_{};
         struct Contexts
         {
-            input::ContextId engine, debug, on_foot, jetpack;
+            input::ContextId engine, debug, on_foot, jetpack, ship;
         };
         Contexts contexts_{};
 
@@ -219,14 +243,16 @@ namespace encke
         AssetManager assets_;
 
         Scene     scene_;
+        SceneKind scene_kind_ = SceneKind::Space;
         FlyCamera fly_;
         bool      looking_ = false;
         // Alt let go of the mouse, until Alt again; F7 opening lets go too.
         bool mouse_free_ = false;
 
-        // Walking unless a scenario says otherwise; X takes the jetpack.
-        // walk_input_ is this frame's, from the keys or a walk step.
+        // home_movement() unless a scenario says otherwise; X takes the
+        // jetpack. walk_input_ is this frame's, from the keys or a walk step.
         Movement   movement_ = Movement::Jetpack;
+        SeatCamera seat_;
         WalkCamera walk_;
         WalkInput  walk_input_;
         bool       focused_ = true;

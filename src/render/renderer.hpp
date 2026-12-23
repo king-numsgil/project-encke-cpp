@@ -358,11 +358,13 @@ namespace encke
         gpu::Push view_push(View const& view, Scene const& scene) const;
 
         // What the main view's frame needs to draw the view screens: a
-        // direction in the sensor's frame to its clip space. Each screen's
-        // own angles go with its object.
+        // direction in the sensor's frame to its clip space, and the ship's
+        // heading there for the symbols (gpu::Frame::screen_velocity). Each
+        // screen's own angles go with its object.
         struct ScreenUpload
         {
             f64mat4 projection{1.0};
+            f32vec4 velocity{0.0f};
         };
 
         // Writes `view`'s buffers for this frame from render_list_ as

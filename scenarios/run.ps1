@@ -12,10 +12,11 @@
 
     Files whose startup settings (srgb_ui, collision_lod) differ cannot share
     a process; the engine refuses the run and says which. -Separate runs each
-    file in a process of its own, as before.
+    file in a process of its own, as before. Files of the space scene run in
+    a second process, after the field's.
 
-    The log of each process goes to out/run.log (or out/<name>.log with
-    -Separate). Exits 1 if a scenario failed or a capture differs.
+    The log of each process goes to out/run.log and out/run-space.log (or
+    out/<name>.log with -Separate). Exits 1 if a scenario failed or a capture differs.
 
 .EXAMPLE
     scenarios\run.ps1                       # every non-interactive scenario
@@ -81,12 +82,23 @@ if ($Separate)
 }
 else
 {
-    $arguments = $files | ForEach-Object { "--scenario"; $_ }
-    & $exe @clear @arguments *> (Join-Path $out "run.log")
-    if ($LASTEXITCODE -ne 0)
+    # The scene is built at startup, so each has a process of its own.
+    $space = @($files | Where-Object { Select-String -Path $_ -Pattern '"scene":\s*"space"' -Quiet })
+    $field = @($files | Where-Object { $_ -notin $space })
+    foreach ($run in @{ Files = $field; Log = "run.log" }, @{ Files = $space; Log = "run-space.log" })
     {
-        Write-Host "the run failed (exit $LASTEXITCODE); see out\run.log" -ForegroundColor Red
-        $failed = $true
+        if ($run.Files.Count -eq 0)
+        {
+            continue
+        }
+        $arguments = $run.Files | ForEach-Object { "--scenario"; $_ }
+        & $exe @clear @arguments *> (Join-Path $out $run.Log)
+        $clear = @()
+        if ($LASTEXITCODE -ne 0)
+        {
+            Write-Host "the run failed (exit $LASTEXITCODE); see out\$($run.Log)" -ForegroundColor Red
+            $failed = $true
+        }
     }
 }
 

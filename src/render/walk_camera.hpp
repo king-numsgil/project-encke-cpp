@@ -4,12 +4,15 @@ namespace encke
 {
     struct Transform;
 
-    // How the camera gets about: on foot as a character on the ground, or
-    // flying free (FlyCamera), which X toggles.
+    // How the camera gets about: on foot as a character on the ground, flying
+    // free (FlyCamera), or in the pilot's seat, flying the ship (SeatCamera).
+    // X toggles between the jetpack and whichever of the others the scene
+    // starts in.
     enum class Movement : u32
     {
         Walk    = 0,
         Jetpack = 1,
+        Seat    = 2,
     };
 
     // One frame of walking input, already gathered from the devices.

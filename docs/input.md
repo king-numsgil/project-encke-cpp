@@ -4,8 +4,10 @@ The goal is a flight sim's input: a HOTAS and other many-button devices,
 bound to actions through an editor, with tap, hold, chords, two-stage
 triggers and encoders. What exists: the device layer, the tools for looking
 at devices, and the action layer with plain pressed, released and held
-triggers. The keyboard and mouse drive the engine through it; no default
-binding names a joystick yet.
+triggers. The keyboard and mouse drive the engine through it, the torchship
+included; no default binding names a joystick yet, but the `ship` context's
+actions (`attitude`, `thrust`, `strafe`) carry the names and signs of the
+author's own HOTAS bindings, which replace the keyboard's.
 
 ## Devices
 
@@ -90,7 +92,8 @@ their own `input.json`):
 - Stick axis 5 is the twist: it moves, where the first log never saw it.
   Stick axis 2 is then the base's mini-throttle, a slider, which fits it
   resting at -32768.
-- Throttle axis 2 is the main lever.
+- Throttle axis 2 is the main lever. It reads negative pushed forward, so
+  bound to `thrust` it wants a `negate`.
 - Stick buttons 23 and 24 are the trigger's two stages; pulling through to
   stage 2 holds stage 1 as well.
 - The mini-stick (stick 3 and 4) and the thumb stick (throttle 0 and 1)
@@ -195,7 +198,8 @@ never devices; everything an action is bound to is data.
   starts its bindings from their controls' current values without an edge,
   so a held key does not press. The engine's: `engine` (Escape, F3, Alt),
   always on; `debug` (the other F-keys, T, 1 to 6), off under a scenario;
-  `on_foot` and `jetpack`, while the mouse is held. Contexts change for the
+  `on_foot` and `jetpack`, while the mouse is held; `ship`, in the pilot's
+  seat, held or not. Contexts change for the
   next frame's update.
 - **Focus**: losing it releases every button, key and hat (SDL drops
   joystick events in the background, so their releases never come); axes

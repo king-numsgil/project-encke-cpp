@@ -16,6 +16,7 @@
 
 import lib.bindless;
 import lib.gpu_types;
+import lib.hud;
 import lib.morph;
 import lib.normal;
 import lib.screen;
@@ -394,8 +395,9 @@ GBuffer fragment_main(VertexOut input)
         // angular, so each texel is one direction, taken in the sensor's
         // frame (+Z ahead, +Y up, +X the viewer's left) whichever way the
         // screen is turned. That direction through the sensor's projection
-        // is where its view shows what lies along it. Dark glass under the
-        // glow: the room's lights still reflect in it.
+        // is where its view shows what lies along it, under the flying
+        // symbols. It only glows: no albedo, all metal and occluded is what
+        // the lighting pass leaves unlit.
         GpuFrame frame = load_frame();
         float2   uv    = input.uv;
         float    az    = object.screen.x * (1.0f - 2.0f * uv.x);
@@ -414,8 +416,12 @@ GBuffer fragment_main(VertexOut input)
             }
         }
 
-        albedo   = float3(0.02f);
-        metallic = 0.0f;
+        float pixel = max(length(ddx(d)), length(ddy(d)));
+        shown       = draw_hud(shown, d, frame.screen_velocity, max(pixel, 1e-6f));
+
+        albedo   = 0.0f;
+        metallic = 1.0f;
+        ao       = 0.0f;
         emissive = shown * object.screen.w;
     }
     else if ((object.morph_masks.z & 4u) != 0u)

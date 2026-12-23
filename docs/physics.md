@@ -130,6 +130,38 @@ does.
   character off the floor and out. `scenarios/torchship.json` drops crates on
   D2 and walks out the cargo door, byte-identical across runs.
 
+## Flying a ship
+
+A `ShipFlight` beside a ship's `ShipSpace` makes it flown: the space scene's
+torchship has one, the field's does not. `App::fly_ship` writes its
+`controls` once a frame; before every step `Impl::fly_ships` runs them through
+the controller, `physics/ship_flight`'s `fly`, a pure function with its own
+test. Limits are `kDrive*`, `kRcs*` and `kTurn*` in `render/config.hpp`.
+
+- The pilot's directions are those of the view domes, lying back for a burn:
+  ahead is the ship's +Y, up its -Z, right its -X. `default.json`'s
+  `attitude` and `strafe` are as a stick reports them, back and down
+  positive; `App::fly_ship` turns them to nose up and up.
+- Under flight assist the stick asks for a turn rate and the RCS works toward
+  it, each axis on its own; centred, it stops the turn. Off, the stick is
+  torque. Drift is never cancelled in either.
+- The torch pushes ahead only, 3 g with the lever full. Below the lever's
+  centre the RCS pushes astern, about a hundredth of that. The RCS is sized for
+  a 20 s flip, a 32 kN station at each end; roll is given the same angular
+  acceleration as pitch and yaw, a guess.
+- Thrust is a force through the centre of mass. Spin is set outright, since
+  the controller has kept it to what the RCS can do; so Jolt's inertia for the
+  hull does not enter.
+- **Jolt's defaults stop a spaceship.** A body is clamped at 500 m/s, loses
+  5% of its velocity and spin a second to damping, and is put to sleep, its
+  velocity zeroed, under 3 cm/s. A flown ship's body turns all three off
+  (`make_ship_body`). It never sleeps, so `idle()` leaves out one that is dead
+  still and asked nothing (`still_ships`): a scenario can settle before the
+  ship first moves, and not after.
+- Nothing pulls on the ship: the space scene's bodies have no surface gravity
+  until there are orbits. Aboard it is weightless but for the ship's own
+  acceleration, as any `ShipSpace` is.
+
 ## The walking character
 
 A capsule of `config::kCharacterHeight` standing on its feet, Jolt's
@@ -181,8 +213,17 @@ walking.
 
 ## Camera control
 
-X toggles between on foot, the default outside scenarios, and the jetpack. A
-scenario starts on the jetpack and walks with `"movement": "walk"`.
+X toggles between the jetpack and what the scene starts in outside scenarios:
+the pilot's seat in space, on foot in the field. A scenario starts on the
+jetpack; `"movement"` is `"walk"` in the field and `"seat"` in space, and
+the other is refused.
+
+In the seat (`render/seat_camera`) the camera is a child of the ship at
+`Scene::pilot_eye`, the dome's design eye, and the mouse turns the head. The
+`ship` context stays on when the mouse is let go or focus is lost, so the
+throttle holds; out of the seat the controls are centred. In space the jetpack
+is a child of the ship too, so it flies relative to it, and scenario camera
+poses and F3's are in the ship's frame.
 
 The mouse is held in both movements (`App::capture_mouse`): relative mouse
 mode, and the UI gets `ImGuiConfigFlags_NoMouse | NoKeyboard`. Alt lets go of
@@ -222,7 +263,14 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   pushes back on the ship's body; its door and turret boxes are fixed in the
   compound, doors shut; its centre of mass is the compound's at uniform
   density, where full tanks and the drive would put it lower; a ship whose
-  entity is destroyed keeps its space. Nothing drives the ship yet.
+  entity is destroyed keeps its space.
+- Flying: no gravity or orbits, no propellant, and a constant wet mass. Jolt
+  holds velocity in f32, so past some tens of km/s the drive's steps round
+  coarsely; `kShipMaxSpeed` caps it at 100 km/s, and cruise speeds want an
+  f64 velocity outside Jolt. The seat and its dome do not recline for a burn.
+  The pilot cannot get up and walk in space. The drive has no plume.
+- Sun shadows snap their texels to a grid fixed in the world, so on a ship
+  moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from
   the culler.
 - Near the torchship the collision view passes `kMaxDebugLines` and drops

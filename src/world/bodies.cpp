@@ -43,6 +43,7 @@ namespace encke
                     .up            = glm::normalize(away),
                     .ground_albedo = body.ground_albedo,
                     .sky_fill      = body.sky_fill,
+                    .altitude      = above,
                 };
             }
         }

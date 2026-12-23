@@ -93,8 +93,17 @@ display image in the swapchain's format, which the main G-buffer samples.
   projection over every screen's edges. The main frame carries direction
   -> sensor clip (`Frame::screen_projection`), unjittered.
 - What is a screen's own goes in its object (`Object::screen`): its angles
-  and its white, `kViewScreenLuminance`, emitted over near-black glass so
-  cabin lights still reflect in it. A per-screen HUD goes there too.
+  and its white, `kViewScreenLuminance`. A per-screen HUD goes there too.
+- A screen only glows. As dark glass it reflected the environment, which
+  knows nothing of the hull: over the sunlit Earth that tinted black space
+  blue, a different blue with each attitude. It writes black, all metal and
+  zero occlusion to the G-buffer, which the lighting pass takes as reflecting
+  nothing and leaves alone.
+- A flown ship's screens carry its flying symbols (`lib/hud`): a crosshair on
+  the bow, prograde in green and retrograde in orange, the last two over
+  `kHeadingMinSpeed`. They are drawn from each pixel's direction, so they
+  are sharp whatever the sensor's resolution. The heading is
+  `ShipFlight::velocity`, in the world, which the Earth stands still in.
 - Shadows are planned from the main camera. The sensor's frame sets
   `shadow.w`, which picks a pixel's cascade by which map holds it rather
   than by view depth; outside every cascade it is unshadowed.
@@ -336,7 +345,10 @@ agree; only validation checks.
   as the main view at 1080p.
 - No cascades are fitted to the sensor; past what the main camera's
   cascades hold, its view is unshadowed.
-- No HUD on view screens. Planned: a texture per screen in the dome's
+- The cabin is lit by the environment as if the hull were not there, so over
+  the Earth's day side its surfaces are tinted blue.
+- No text or gauges on view screens, only the flying symbols, and nothing
+  points to a marker that is off the screen. Planned for the rest: a texture per screen in the dome's
   angular UV space (2:1, square angular texels, as `SCREENS.md` suggests),
   added as emission over the sensor's view in the G-buffer shader. Crisp
   whatever the sensor's resolution, its own per screen, and clear of the

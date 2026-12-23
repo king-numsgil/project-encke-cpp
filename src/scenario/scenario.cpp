@@ -44,7 +44,14 @@ template<>
 struct glz::meta<encke::Movement>
 {
     using enum encke::Movement;
-    static constexpr auto value = enumerate("walk", Walk, "jetpack", Jetpack);
+    static constexpr auto value = enumerate("walk", Walk, "jetpack", Jetpack, "seat", Seat);
+};
+
+template<>
+struct glz::meta<encke::SceneKind>
+{
+    using enum encke::SceneKind;
+    static constexpr auto value = enumerate("field", Field, "space", Space);
 };
 
 template<>
@@ -101,7 +108,8 @@ namespace encke::scenario
                 }
                 else if (Settings const* const settings = std::get_if<Settings>(&step))
                 {
-                    for (auto const& [name, set] : {std::pair{"srgb_ui", settings->srgb_ui.has_value()},
+                    for (auto const& [name, set] : {std::pair{"scene", settings->scene.has_value()},
+                                                    std::pair{"srgb_ui", settings->srgb_ui.has_value()},
                                                     std::pair{"collision_lod", settings->collision_lod.has_value()}})
                     {
                         if (set)

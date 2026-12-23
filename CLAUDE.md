@@ -62,7 +62,10 @@ physics on the terrain, with a walking character and ships that carry their
 own physics space aboard; glTF models through fastgltf; a Dear ImGui overlay.
 The test scene is a floor flattened into the ground 930 km from the north
 pole, with props, lamps, the Khronos helmet on a table, and the torchship
-standing on its tail beside the field.
+standing on its tail beside the field. That scene and its terrain are parked
+behind `--scene field`; the engine starts in `--scene space`, the torchship
+floating 400 km over a plain sphere of an Earth, flown from its seat.
+Scenarios get the field unless they set `"scene": "space"`.
 
 ## Where the detail lives
 
@@ -74,7 +77,7 @@ design changes: a new decision, a gap closed or found.
 | --- | --- |
 | `docs/renderer.md` | the passes, geometry pool and indirect draws, frames in flight, staging, colour and the UI fork, clustering, debug views and drawing, shadows, atmosphere, exposure, TAA, shaders, bindless |
 | `docs/terrain.md` | noise and its bit-exactness, the FastNoise2 port, the example planet, the octree, geomorph and seams, modifiers, ground materials, surface maps and impostors |
-| `docs/physics.md` | stepping, determinism, terrain collision, static colliders, ship spaces, the walking character, camera control |
+| `docs/physics.md` | stepping, determinism, terrain collision, static colliders, ship spaces, flying a ship, the walking character, camera control |
 | `docs/scene-and-assets.md` | the registry and the extract, transforms, assets and streaming, textures and UVs, glTF, the test scene |
 | `docs/input.md` | joysticks and the HOTAS, the probe, the device monitor and its JSONL log, the action layer: controls, bindings, modifiers, triggers, contexts, layered binding files; the bindings editor |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
@@ -189,8 +192,9 @@ ships' poses from before the first, destroys spawned bodies and rebuilds
 physics from nothing; the octree and the assets stay. A file's captures
 come out the same merged as alone. `scenarios\run.ps1 [names]` runs every
 non-interactive scenario that way, then compare.ps1; `-Separate` runs one
-process per file. Files whose `srgb_ui` or `collision_lod` differ cannot
-share a process, and an `interactive` one must come last.
+process per file. Files whose `scene`, `srgb_ui` or `collision_lod` differ
+cannot share a process (`run.ps1` splits by scene itself), and an
+`interactive` one must come last.
 
 - **Verify visible changes with a scenario, not by eye.** Run the covering
   scenarios before a change (accepting captures if there is no reference)
@@ -217,7 +221,9 @@ share a process, and an `interactive` one must come last.
   at a value for some frames, in place of the devices; it counts frames,
   so walking by it is not reproducible where `walk` is.
 - Positions are in the test scene's frame: metres from the middle of the
-  floor, +Y its up.
+  floor, +Y its up. In the space scene the camera rides the ship and its
+  poses are in the ship's frame, +Y the bow; `settle` passes there only
+  before the ship first moves.
 - Two runs of a scenario are byte-identical; keep it that way. The one
   known exception is `debug_views/cluster_heat.png`, which shows the frame
   stats, which are timings. A capture that changes with the machine's load

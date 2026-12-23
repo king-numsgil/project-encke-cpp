@@ -110,7 +110,26 @@ parented as in the file under one root, and an entity per primitive with the
 - A part's triangles stay on the CPU as `ModelPart::collision` after its
   vertices go to the GPU.
 
-## The test scene
+## The scenes
+
+`SceneKind`, chosen at startup: `--scene space`, the default, or `--scene
+field`. A scenario's is the field unless its settings say `"scene": "space"`,
+and files of different scenes cannot share a process (`run.ps1` splits them).
+The terrain is parked, not removed: only the field has it, and in space the
+octree is never updated, so nothing is meshed, baked or loaded for it.
+
+### Space
+
+`Scene::build_space`: the torchship at rest 400 km up, nose on the horizon,
+over an Earth that is one finely tessellated sphere of a flat colour under its
+atmosphere, with the Moon and the Sun as the field has them. Nothing pulls on
+anything. `origin()` and `rotation()` are the ship's pose at the start. The
+camera is a child of the ship. `scenarios/flight.json`; flying is in
+`docs/physics.md`.
+
+Bodies a scenario spawns there stand still in the world.
+
+### The field
 
 `Scene::build_test_planet`: the Earth is a terrain body
 (`terrain::example_planet`) whose entity is a radius below `kWorldOrigin`, so

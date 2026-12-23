@@ -26,6 +26,19 @@ int main(int argc, char** argv)
             options.output = std::filesystem::path{argv[++i]};
             continue;
         }
+        // The scene to start in when no scenario says: space, the default,
+        // or the field with its terrain.
+        if (string_view{argv[i]} == "--scene" && i + 1 < argc)
+        {
+            string_view const name{argv[++i]};
+            if (name != "space" && name != "field")
+            {
+                encke::log::error("--scene is space or field, not \"%s\"", argv[i]);
+                return EXIT_FAILURE;
+            }
+            options.scene = name == "field" ? encke::SceneKind::Field : encke::SceneKind::Space;
+            continue;
+        }
         // Before anything reads it: every baked surface map goes, and this
         // run bakes its own.
         if (string_view{argv[i]} == "--clear-cache")

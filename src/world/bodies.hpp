@@ -86,6 +86,7 @@ namespace encke
         f64vec3 up{0.0, 1.0, 0.0};     // away from the body's centre, unit
         f32vec3 ground_albedo{0.0f};
         f32     sky_fill = 0.0f;
+        f64     altitude = 0.0;        // over the body's radius, metres
     };
 
     // The star giving the most illuminance at `point`, or nullopt with no

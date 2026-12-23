@@ -177,7 +177,20 @@ executable; textures and models are read from `assets/` in the source tree,
 whose path is baked in at configure time.
 
 The mouse is captured, as in any first-person game; Alt frees it for the UI and
-Alt again takes it back. Opening F7 frees it too. You start on foot. X switches between walking and the jetpack.
+Alt again takes it back. Opening F7 frees it too. You start in the torchship's
+pilot seat, at rest 400 km over a plain sphere of an Earth. `--scene field`
+starts on foot in the terrain scene instead. X switches between the seat, or
+walking, and the jetpack.
+
+| In the seat | |
+| --- | --- |
+| mouse | look around |
+| W, S | nose down, nose up |
+| A, D | roll |
+| Q, E | yaw |
+| Left Shift, Left Ctrl | main drive ahead, RCS astern |
+| arrows | strafe |
+| Z | flight assist, which stops a turn when you let go |
 
 | Walking | |
 | --- | --- |

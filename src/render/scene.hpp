@@ -95,9 +95,23 @@ namespace encke
         vector<Attachment> attachments;
     };
 
+    // The scenes there are to build, chosen at startup.
+    enum class SceneKind : u32
+    {
+        Field = 0,   // build_test_planet: the terrain, on foot
+        Space = 1,   // build_space: the ship over a plain Earth, in its seat
+    };
+
     class Scene
     {
     public:
+        // The torchship at rest 400 km over an Earth that is a plain sphere
+        // under its air, with no terrain, so nothing is meshed, baked or
+        // waited for. Nothing pulls on it: it stays until flown
+        // (physics::ShipFlight). The scene's frame is the ship's at the
+        // start. The camera rides with the ship, at the pilot's eyes.
+        void build_space(AssetManager& assets);
+
         // An Earth-sized planet with a level floor cut and filled into its
         // ground 930 km from the north pole, strewn with boxes, spheres and
         // pillars, lit by a Sun low on the horizon and a handful of spot and
@@ -154,6 +168,11 @@ namespace encke
         // camera. Null with none.
         entt::entity sensor = entt::null;
 
+        // The torchship's root, and where its pilot's eyes are, a child of
+        // it facing the way the seat does.
+        entt::entity ship = entt::null;
+        Transform    pilot_eye;
+
         // Exposure as EV100: the fixed value when auto-exposure is off, and
         // where it starts when on. The scene is lit by a real-magnitude sun,
         // so it is set for daylight.
@@ -166,6 +185,15 @@ namespace encke
         MaterialHandle crate_material;
 
     private:
+        // An empty scene and the unit meshes, for either builder.
+        void begin(AssetManager& assets);
+
+        // What both scenes have. add_torchship sets `ship`, `sensor` and
+        // `pilot_eye`; `sun_direction` is from the Earth, unit.
+        entt::entity add_moon(f64vec3 const& earth_centre, f64vec3 const& sun_direction);
+        void         add_sun(f64vec3 const& direction);
+        void add_torchship(AssetManager& assets, f64vec3 const& position, f64quat const& orientation);
+
         // A mesh at `position` in the scene's frame, flat material.
         entt::entity add(MeshHandle mesh, f64vec3 position, f64vec3 scale, f32vec3 albedo_srgb,
                          f32 roughness, f32 metallic, f32vec3 emissive = f32vec3{0.0f});

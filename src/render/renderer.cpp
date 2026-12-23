@@ -1367,9 +1367,21 @@ namespace encke
                 }
                 upload_view(sensor_, sensor, scene, assets, nullptr);
 
+                // The symbols are a flown ship's; slower than the least speed
+                // it heads nowhere worth marking.
+                f32vec4 heading{0.0f};
+                if (feed.velocity.has_value())
+                {
+                    f64 const speed = glm::length(*feed.velocity);
+                    heading = speed > config::kHeadingMinSpeed
+                                  ? f32vec4{f32vec3{glm::conjugate(feed.rotation) * (*feed.velocity / speed)}, 2.0f}
+                                  : f32vec4{0.0f, 0.0f, 1.0f, 1.0f};
+                }
+
                 screen = ScreenUpload{
                     .projection = sensor.projection(sensor_aspect) * f64mat4{f64mat3{sensor.view()}} *
                                   f64mat4{glm::mat3_cast(feed.rotation)},
+                    .velocity   = heading,
                 };
                 sensor_drawn_ = true;
             }
@@ -1447,7 +1459,8 @@ namespace encke
         constexpr f64 kPi = 3.14159265358979323846;
 
         Surroundings const surroundings = render_list_.surroundings.value_or(Surroundings{
-            .up = camera.orientation * f64vec3{0.0, 1.0, 0.0}, .ground_albedo = {}, .sky_fill = 0.0f});
+            .up = camera.orientation * f64vec3{0.0, 1.0, 0.0}, .ground_albedo = {}, .sky_fill = 0.0f,
+            .altitude = 0.0});
         f64vec3 const up_world  = surroundings.up;
         f64vec3 const up_view   = glm::normalize(f64vec3{view * f64vec4{up_world, 0.0}});
         f64 const     sun_up    = std::max(glm::dot(up_world, sun_world), 0.0);
@@ -1546,6 +1559,7 @@ namespace encke
             .screen_projection = f32mat4{screen != nullptr ? screen->projection : f64mat4{1.0}},
             .screen_images = u32vec4{screen != nullptr ? sensor_display_handle_ : BindlessSet::kInvalid,
                                      lut_sampler_handle_, 0u, 0u},
+            .screen_velocity = screen != nullptr ? screen->velocity : f32vec4{0.0f},
         };
         std::memcpy(buffers.frame.mapped(), &frame, sizeof(frame));
 

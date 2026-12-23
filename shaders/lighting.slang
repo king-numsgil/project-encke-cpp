@@ -80,8 +80,15 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     float2 encoded   = g_textures[NonUniformResourceIndex(push.gbuffer_normal)].Load(texel).rg;
     float2 material  = g_textures[NonUniformResourceIndex(push.gbuffer_material)].Load(texel).rg;
 
+    // Black, all metal and wholly occluded reflects nothing: a surface that
+    // only glows, as a view screen does. Its emission is in the target.
+    if (all(albedo_ao <= 0.0f) && material.g >= 1.0f)
+    {
+        return;
+    }
+
     Surface surface;
-    surface.albedo    = albedo_ao.rgb;
+    surface.albedo   = albedo_ao.rgb;
     surface.ao        = albedo_ao.a;
     surface.normal    = decode_normal(encoded);
     surface.to_eye    = normalize(-position);

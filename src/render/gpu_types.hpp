@@ -78,6 +78,10 @@ namespace encke::gpu
         // x the sensor's display image, sampled, or ~0 when it was not
         // drawn this frame; y a linear clamped sampler. zw unused.
         u32vec4 screen_images;
+        // The flying symbols on every view screen (lib/hud): xyz where the
+        // ship is heading, in the sensor's frame, unit; w 0 for none of
+        // them, 1 for the crosshair alone, 2 for the heading's markers too.
+        f32vec4 screen_velocity;
     };
 
     // One end of a debug line, in view space like everything else. The
@@ -260,7 +264,7 @@ namespace encke::gpu
         u32 tonemap;
     };
 
-    static_assert(sizeof(Frame) == 512);
+    static_assert(sizeof(Frame) == 528);
     static_assert(sizeof(DebugVertex) == 16);
     static_assert(sizeof(TerrainMaterial) == 48);
     static_assert(sizeof(Atmosphere) == 160);

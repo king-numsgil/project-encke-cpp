@@ -4,6 +4,7 @@
 
 #include "assets/asset_manager.hpp"
 #include "core/log.hpp"
+#include "physics/ship_flight.hpp"
 #include "render/config.hpp"
 #include "render/scene.hpp"
 
@@ -40,11 +41,15 @@ namespace encke
 
         if (registry.valid(scene.sensor) && registry.all_of<WorldTransform, Camera>(scene.sensor))
         {
-            WorldTransform const& sensor = registry.get<WorldTransform>(scene.sensor);
+            WorldTransform const&            sensor = registry.get<WorldTransform>(scene.sensor);
+            physics::ShipFlight const* const flight = registry.valid(scene.ship)
+                                                          ? registry.try_get<physics::ShipFlight>(scene.ship)
+                                                          : nullptr;
             list.sensor = SensorFeed{
                 .position = sensor.position,
                 .rotation = sensor.rotation,
                 .lens     = registry.get<Camera>(scene.sensor),
+                .velocity = flight != nullptr ? optional<f64vec3>{flight->velocity} : nullopt,
             };
         }
 

@@ -48,6 +48,10 @@ namespace encke
         f64vec3 position{0.0};                  // world
         f64quat rotation{1.0, 0.0, 0.0, 0.0};   // world, its frame: +Z ahead, +Y up, +X left
         Camera  lens;                           // its fov is not read
+
+        // The flown ship's, world, m/s, for the symbols on the screens.
+        // Nullopt, and no symbols, when the ship is not one that flies.
+        optional<f64vec3> velocity;
     };
 
     // Everything the renderer reads of a scene in one frame. An object's

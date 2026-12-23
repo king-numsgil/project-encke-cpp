@@ -176,6 +176,7 @@ add_library(encke_core OBJECT
     src/input/sdl_input.cpp
 
     src/physics/physics_world.cpp
+    src/physics/ship_flight.cpp
 
     src/platform/cpu.cpp
     src/platform/input_log.cpp
@@ -197,6 +198,7 @@ add_library(encke_core OBJECT
     src/render/debug_lines.cpp
     src/render/renderer.cpp
     src/render/scene.cpp
+    src/render/seat_camera.cpp
     src/render/walk_camera.cpp
     src/render/shadows.cpp
 
@@ -212,6 +214,7 @@ add_library(encke_core OBJECT
     src/terrain/surface_nets.cpp
     src/terrain/terrain_field.cpp
 
+    src/ui/flight_window.cpp
     src/ui/image_window.cpp
     src/ui/imgui_layer.cpp
     src/ui/imgui_vulkan.cpp
@@ -498,6 +501,7 @@ add_executable(encke_tests
     tests/input/modifiers_test.cpp
     tests/physics/jolt_test.cpp
     tests/physics/physics_world_test.cpp
+    tests/physics/ship_flight_test.cpp
     tests/platform/input_log_test.cpp
     tests/render/camera_test.cpp
     tests/render/walk_camera_test.cpp

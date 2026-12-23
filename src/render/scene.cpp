@@ -5,6 +5,7 @@
 #include "assets/asset_manager.hpp"
 #include "core/log.hpp"
 #include "physics/components.hpp"
+#include "physics/ship_flight.hpp"
 #include "render/mesh.hpp"
 #include "render/pixels.hpp"
 #include "terrain/planet.hpp"
@@ -53,6 +54,9 @@ namespace encke
         constexpr f64 kSunIntensity   = 2.98e27;
         constexpr f64 kSunDeclination = 0.21;   // radians
         constexpr f64 kSunLongitude   = 0.6;
+
+        // Where the space scene's ship floats, over the Earth's radius.
+        constexpr f64 kSpaceAltitude = 400'000.0;
 
         // The ecliptic's tilt to the equator, and the Moon's orbit's to the
         // ecliptic.
@@ -441,30 +445,224 @@ namespace encke
         }
     }
 
-    void Scene::build_test_planet(AssetManager& assets, u32 terrain_lod)
+    void Scene::begin(AssetManager& assets)
     {
         registry.clear();
         ground_.reset();
-        sensor = entt::null;
+        sensor    = entt::null;
+        ship      = entt::null;
+        pilot_eye = {};
 
-        MeshHandle cube;
-        MeshHandle sphere;
-        {
-            MeshData data;
-            build_cube(data.vertices, data.indices);
-            cube = assets.add_mesh("cube", std::move(data));
+        MeshData data;
+        build_cube(data.vertices, data.indices);
+        cube_mesh = assets.add_mesh("cube", std::move(data));
 
-            data = MeshData{};
-            build_sphere(data.vertices, data.indices, kSphereSlices, kSphereStacks);
-            sphere = assets.add_mesh("sphere", std::move(data));
-        }
-
-        Materials const materials = load_materials(assets);
-        cube_mesh      = cube;
-        sphere_mesh    = sphere;
-        crate_material = materials.planks;
+        data = MeshData{};
+        build_sphere(data.vertices, data.indices, kSphereSlices, kSphereStacks);
+        sphere_mesh = assets.add_mesh("sphere", std::move(data));
 
         ev100 = 14.0f;
+    }
+
+    entt::entity Scene::add_moon(f64vec3 const& earth_centre, f64vec3 const& sun_direction)
+    {
+        // At its real distance from the Earth's centre, where moon_direction
+        // puts it. Half a degree across: a few pixels. Its environment is
+        // its own grey regolith, for anyone who flies there.
+        f32vec3 const regolith{0.36f, 0.35f, 0.33f};
+
+        // Not stood on anything.
+        assembly_lift_ = 0.0;
+        entt::entity const moon =
+            add(sphere_mesh, f64vec3{0.0}, f64vec3{2.0 * kMoonRadius}, regolith, 0.95f, 0.0f);
+        assembly_lift_.reset();
+        registry.get<Transform>(moon).position = earth_centre + moon_direction(sun_direction) * kEarthMoonDistance;
+        // A body, not a prop: nothing walks on it from here.
+        registry.remove<physics::StaticCollider>(moon);
+
+        registry.emplace<Body>(moon, Body{
+                                         .radius          = kMoonRadius,
+                                         .centre          = f64vec3{0.0},
+                                         .ground_albedo   = srgb_to_linear(regolith),
+                                         .sky_fill        = 0.1f,
+                                         .surface_gravity = 1.62,
+                                     });
+        return moon;
+    }
+
+    void Scene::add_sun(f64vec3 const& direction)
+    {
+        // Not drawn: only its light is.
+        entt::entity const sun = registry.create();
+        registry.emplace<Transform>(sun, Transform{.position = origin_ + direction * kAstronomicalUnit});
+        registry.emplace<Star>(sun, Star{
+                                        .luminous_intensity = kSunIntensity,
+                                        .colour             = f32vec3{1.0f, 0.97f, 0.93f},
+                                    });
+    }
+
+    void Scene::add_torchship(AssetManager& assets, f64vec3 const& position, f64quat const& orientation)
+    {
+        // 35 m tall, its +Y the bow. The interior hangs under the hull's
+        // root, so it goes wherever the hull does. The bridge's two control
+        // seats are their own asset, placed at nodes.
+        //
+        // The ship is a physics::ShipSpace: in the world it is a dynamic
+        // body of its wet mass, the compound of the exterior's `COL_` convex
+        // slabs and boxes (doors closed, turrets and all). Aboard is its own
+        // space, whose volume is the interior's
+        // `VOL_` pieces: one per deck zone and one through each walkable
+        // door, standing out past the closed leaves so a body walking in
+        // switches spaces before the hull stops it. The decks collide there
+        // as their own triangles, less their doors, hatches, view domes and
+        // ladder, which have joints; the seats as a convex hull per part.
+        constexpr f64 kWetMass = 270'000.0;   // kg, full tanks
+
+        // Emission at a strength of 1; the panels are exported at 6 and
+        // the screens under 3.
+        constexpr f32 kShipLuminance = 500.0f;
+
+        ModelHandle const seat = assets.load_model(asset_path("torchship/seat/control_seat.gltf"));
+        ship = spawn(position, orientation,
+                     ModelSpawn{
+                         .model            = assets.load_model(asset_path("torchship/torchship.gltf")),
+                         .scale            = 1.0,
+                         .fit              = std::nullopt,
+                         .rest_on_root     = false,
+                         .luminance        = kShipLuminance,
+                         .collision        = ModelSpawn::Collision::None,
+                         .no_collision     = {},
+                         .collision_space  = entt::null,
+                         .collide_in_world = true,
+                         .shapes_ship      = entt::null,
+                         .attachments      = {},
+                     });
+        registry.get<ModelSpawn>(ship).shapes_ship = ship;
+        registry.emplace<physics::ShipSpace>(ship, physics::ShipSpace{.mass = kWetMass});
+
+        entt::entity const interior =
+            spawn(f64vec3{0.0}, f64quat{1.0, 0.0, 0.0, 0.0},
+                  ModelSpawn{
+                      .model            = assets.load_model(asset_path("torchship/torchship_interior.gltf")),
+                      .scale            = 1.0,
+                      .fit              = std::nullopt,
+                      .rest_on_root     = false,
+                      .luminance        = kShipLuminance,
+                      .collision        = ModelSpawn::Collision::Mesh,
+                      .no_collision     = {},
+                      .collision_space  = ship,
+                      .collide_in_world = false,
+                      .shapes_ship      = ship,
+                      .attachments      = {
+                          {.node = "Seat_Pilot", .model = seat, .collision = ModelSpawn::Collision::Hulls},
+                          {.node = "Seat_Tactical", .model = seat, .collision = ModelSpawn::Collision::Hulls},
+                      },
+                  });
+        registry.get<Transform>(interior).parent = ship;
+
+        // The sensor the bridge's view domes show, at the bow: 10 cm
+        // past the tip of the spike the hull ends in, 35.3 m up the ship,
+        // clear of the hull. It looks along the direction of travel, the
+        // ship's +Y, with the ship's -Z its up: the pilot's view lying
+        // back in the seat for a burn, head toward -Z, eyes toward the
+        // bow. The dome's middle is then 15 degrees off the bow, toward -Z.
+        constexpr f64 kSensorHeight = 35.4;
+        sensor = registry.create();
+        registry.emplace<Transform>(
+            sensor, Transform{.position = f64vec3{0.0, kSensorHeight, 0.0},
+                              .rotation = glm::angleAxis(-0.5 * kPi, f64vec3{1.0, 0.0, 0.0}),
+                              .parent   = ship});
+        registry.emplace<Camera>(sensor);
+
+        // Dome_Pilot's `eye`, the centre of the dome's sphere, from its
+        // hinge, facing the ship's +Z as the seat does.
+        pilot_eye = Transform{
+            .position = f64vec3{0.0, 26.08, 1.55} + f64vec3{0.0, 0.632, -0.091},
+            .rotation = look_rotation(f64vec3{0.0, 0.0, 1.0}, f64vec3{0.0, 1.0, 0.0}),
+            .parent   = ship,
+        };
+    }
+
+    void Scene::build_space(AssetManager& assets)
+    {
+        begin(assets);
+        assembly_lift_.reset();
+
+        f64vec3 const earth_centre = kWorldOrigin + f64vec3{0.0, -kEarthRadius, 0.0};
+        f64vec3 const sun_direction{std::cos(kSunDeclination) * std::cos(kSunLongitude),
+                                    std::sin(kSunDeclination),
+                                    std::cos(kSunDeclination) * std::sin(kSunLongitude)};
+
+        // Over the ground 50 degrees north of where the Sun is overhead, so
+        // it stands 40 degrees up, and facing east. The Earth turns east, a
+        // positive turn about north.
+        f64vec3 const north{0.0, 1.0, 0.0};
+        f64vec3 const east = glm::normalize(glm::cross(north, sun_direction));
+        f64vec3 const up   = glm::angleAxis(-50.0 * kPi / 180.0, east) * sun_direction;
+
+        // The bow (+Y) ahead, the pilot's up, lying back (-Z), away from the
+        // Earth; then the nose down to the horizon, which from here is 20
+        // degrees under level, so the domes show it.
+        constexpr f64 kNoseDown = 20.0 * kPi / 180.0;
+        f64vec3 const right     = glm::cross(east, up);
+        f64quat const down      = glm::angleAxis(-kNoseDown, right);
+        f64vec3 const bow       = down * east;
+        f64vec3 const back      = down * -up;
+
+        origin_   = earth_centre + up * (kEarthRadius + kSpaceAltitude);
+        rotation_ = glm::normalize(glm::quat_cast(f64mat3{glm::cross(bow, back), bow, back}));
+
+        // The Earth without its terrain: a sphere of one colour under its
+        // air. Finer than the props' sphere, whose facets would cut 14 km
+        // into the horizon; these cut 120 m.
+        {
+            f32vec3 const ocean = srgb_to_linear(f32vec3{0.22f, 0.33f, 0.42f});
+
+            MeshData data;
+            build_sphere(data.vertices, data.indices, 512, 256);
+            entt::entity const earth = registry.create();
+            registry.emplace<Transform>(
+                earth, Transform{.position = earth_centre, .scale = f32vec3{f64vec3{2.0 * kEarthRadius}}});
+            registry.emplace<Renderable>(earth, Renderable{
+                                                    .mesh      = assets.add_mesh("planet", std::move(data)),
+                                                    .material  = MaterialHandle{},
+                                                    .albedo    = ocean,
+                                                    .roughness = 0.9f,
+                                                    .emissive  = f32vec3{0.0f},
+                                                    .metallic  = 0.0f,
+                                                });
+            // It pulls on nothing: the ship floats where it is left until
+            // there are orbits to put it in.
+            registry.emplace<Body>(earth, Body{
+                                              .radius          = kEarthRadius,
+                                              .centre          = f64vec3{0.0},
+                                              .ground_albedo   = ocean,
+                                              .sky_fill        = 0.1f,
+                                              .surface_gravity = 0.0,
+                                          });
+            registry.emplace<Atmosphere>(earth);
+        }
+
+        // Nor does the Moon, which would be the only thing that did.
+        registry.get<Body>(add_moon(earth_centre, sun_direction)).surface_gravity = 0.0;
+        add_sun(sun_direction);
+
+        add_torchship(assets, origin_, rotation_);
+        registry.emplace<physics::ShipFlight>(ship);
+
+        camera = registry.create();
+        registry.emplace<Transform>(camera, pilot_eye);
+        registry.emplace<Camera>(camera);
+    }
+
+    void Scene::build_test_planet(AssetManager& assets, u32 terrain_lod)
+    {
+        begin(assets);
+
+        Materials const  materials = load_materials(assets);
+        MeshHandle const cube      = cube_mesh;
+        MeshHandle const sphere    = sphere_mesh;
+        crate_material             = materials.planks;
 
         // The Earth is terrain, meshed by terrain::TerrainOctree about its
         // entity's origin, so the entity sits at the centre, a radius below
@@ -562,42 +760,11 @@ namespace encke
                                     std::cos(kSunDeclination) * std::sin(kSunLongitude)};
         f64vec3 const up = rotation_ * f64vec3{0.0, 1.0, 0.0};
 
-        // The Moon at its real distance from the Earth's centre, where
-        // moon_direction puts it. Half a degree across: a few pixels. Its
-        // environment is its own grey regolith, for anyone who flies there.
-        {
-            f32vec3 const regolith{0.36f, 0.35f, 0.33f};
-            f64vec3 const at = earth_centre + moon_direction(sun_direction) * kEarthMoonDistance;
-
-            // Not stood on anything.
-            assembly_lift_ = 0.0;
-            entt::entity const moon = add(sphere, f64vec3{0.0}, f64vec3{2.0 * kMoonRadius}, regolith, 0.95f, 0.0f);
-            assembly_lift_.reset();
-            registry.get<Transform>(moon).position = at;
-            // A body, not a prop: nothing walks on it from here.
-            registry.remove<physics::StaticCollider>(moon);
-            log::info("scene: over the floor the Sun stands %.1f degrees up and the Moon %.1f",
-                      elevation_degrees(sun_direction, up), elevation_degrees(at - origin_, up));
-
-            registry.emplace<Body>(moon, Body{
-                                             .radius        = kMoonRadius,
-                                             .centre        = f64vec3{0.0},
-                                             .ground_albedo   = srgb_to_linear(regolith),
-                                             .sky_fill        = 0.1f,
-                                             .surface_gravity = 1.62,
-                                         });
-        }
-
-        // The Sun, not drawn: only its light is.
-        {
-            entt::entity const sun = registry.create();
-            registry.emplace<Transform>(
-                sun, Transform{.position = origin_ + sun_direction * kAstronomicalUnit});
-            registry.emplace<Star>(sun, Star{
-                                            .luminous_intensity = kSunIntensity,
-                                            .colour             = f32vec3{1.0f, 0.97f, 0.93f},
-                                        });
-        }
+        entt::entity const moon = add_moon(earth_centre, sun_direction);
+        log::info("scene: over the floor the Sun stands %.1f degrees up and the Moon %.1f",
+                  elevation_degrees(sun_direction, up),
+                  elevation_degrees(registry.get<Transform>(moon).position - origin_, up));
+        add_sun(sun_direction);
 
         // Textured and flat objects side by side: the colonnade, the spheres
         // but one, the showpiece and the lamps keep flat materials.
@@ -665,81 +832,13 @@ namespace encke
                   });
         }
 
-        // The torchship, standing on its tail at the floor's south side, 35 m
-        // tall, a user's F3 pose where they walked. Its +Y is the bow, so it
-        // stands along the scene's up unturned. The interior hangs under the
-        // hull's root, so it goes wherever the hull does. The bridge's two
-        // control seats are their own asset, placed at nodes.
-        //
-        // The ship is a physics::ShipSpace: in the world it is a dynamic
-        // body of its wet mass, the compound of the exterior's `COL_` convex
-        // slabs and boxes (doors closed, turrets and all), which the root is
-        // lowered onto the floor by the lowest of, kShipKeel above the
-        // origin. Aboard is its own space, whose volume is the interior's
-        // `VOL_` pieces: one per deck zone and one through each walkable
-        // door, standing out past the closed leaves so a body walking in
-        // switches spaces before the hull stops it. The decks collide there
-        // as their own triangles, less their doors, hatches, view domes and
-        // ladder, which have joints; the seats as a convex hull per part.
+        // The torchship, standing on its tail at the floor's south side, a
+        // user's F3 pose where they walked: its bow is up unturned. Its root
+        // is lowered onto the floor by its hull's lowest point, kShipKeel
+        // above the origin.
         {
             constexpr f64 kShipKeel = 0.23;
-            constexpr f64 kWetMass  = 270'000.0;   // kg, full tanks
-
-            // Emission at a strength of 1; the panels are exported at 6 and
-            // the screens under 3.
-            constexpr f32 kShipLuminance = 500.0f;
-
-            ModelHandle const  seat = assets.load_model(asset_path("torchship/seat/control_seat.gltf"));
-            entt::entity const ship = spawn(to_world(grounded(f64vec3{1.3218, -kShipKeel, 43.607})), rotation_,
-                                            ModelSpawn{
-                                                .model        = assets.load_model(asset_path("torchship/torchship.gltf")),
-                                                .scale        = 1.0,
-                                                .fit          = std::nullopt,
-                                                .rest_on_root = false,
-                                                .luminance    = kShipLuminance,
-                                                .collision        = ModelSpawn::Collision::None,
-                                                .no_collision     = {},
-                                                .collision_space  = entt::null,
-                                                .collide_in_world = true,
-                                                .shapes_ship      = entt::null,
-                                                .attachments      = {},
-                                            });
-            registry.get<ModelSpawn>(ship).shapes_ship = ship;
-            registry.emplace<physics::ShipSpace>(ship, physics::ShipSpace{.mass = kWetMass});
-
-            entt::entity const interior =
-                spawn(f64vec3{0.0}, f64quat{1.0, 0.0, 0.0, 0.0},
-                      ModelSpawn{
-                          .model            = assets.load_model(asset_path("torchship/torchship_interior.gltf")),
-                          .scale            = 1.0,
-                          .fit              = std::nullopt,
-                          .rest_on_root     = false,
-                          .luminance        = kShipLuminance,
-                          .collision        = ModelSpawn::Collision::Mesh,
-                          .no_collision     = {},
-                          .collision_space  = ship,
-                          .collide_in_world = false,
-                          .shapes_ship      = ship,
-                          .attachments      = {
-                              {.node = "Seat_Pilot", .model = seat, .collision = ModelSpawn::Collision::Hulls},
-                              {.node = "Seat_Tactical", .model = seat, .collision = ModelSpawn::Collision::Hulls},
-                          },
-                      });
-            registry.get<Transform>(interior).parent = ship;
-
-            // The sensor the bridge's view domes show, at the bow: 10 cm
-            // past the tip of the spike the hull ends in, 35.3 m up the ship,
-            // clear of the hull. It looks along the direction of travel, the
-            // ship's +Y, with the ship's -Z its up: the pilot's view lying
-            // back in the seat for a burn, head toward -Z, eyes toward the
-            // bow. The dome's middle is then 15 degrees off the bow, toward -Z.
-            constexpr f64 kSensorHeight = 35.4;
-            sensor = registry.create();
-            registry.emplace<Transform>(
-                sensor, Transform{.position = f64vec3{0.0, kSensorHeight, 0.0},
-                                  .rotation = glm::angleAxis(-0.5 * kPi, f64vec3{1.0, 0.0, 0.0}),
-                                  .parent   = ship});
-            registry.emplace<Camera>(sensor);
+            add_torchship(assets, to_world(grounded(f64vec3{1.3218, -kShipKeel, 43.607})), rotation_);
         }
 
         // Crates, the small one stacked across the other two.

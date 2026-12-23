@@ -9,6 +9,7 @@
 #include "platform/cpu.hpp"
 #include "render/config.hpp"
 #include "render/pixels.hpp"
+#include "ui/flight_window.hpp"
 #include "ui/image_window.hpp"
 #include "ui/input_window.hpp"
 
@@ -198,9 +199,10 @@ namespace encke
             scenario::Settings const& first = scenarios_.front().settings;
             scenario::Settings const& other = scenarios_[index].settings;
             if (other.srgb_ui.value_or(false) != first.srgb_ui.value_or(false) ||
-                other.collision_lod != first.collision_lod)
+                other.collision_lod != first.collision_lod ||
+                other.scene.value_or(SceneKind::Field) != first.scene.value_or(SceneKind::Field))
             {
-                log::error("scenario \"%s\": srgb_ui and collision_lod differ from \"%s\"'s; run it on its own",
+                log::error("scenario \"%s\": scene, srgb_ui or collision_lod differs from \"%s\"'s; run it on its own",
                            scenarios_[index].name.c_str(), scenarios_.front().name.c_str());
                 return false;
             }
@@ -295,7 +297,16 @@ namespace encke
         }
 
         assets_.start();
-        scene_.build_test_planet(assets_, config::kTerrainFinestLod);
+        scene_kind_ = scenarios_.empty() ? options.scene
+                                         : scenarios_.front().settings.scene.value_or(SceneKind::Field);
+        if (scene_kind_ == SceneKind::Space)
+        {
+            scene_.build_space(assets_);
+        }
+        else
+        {
+            scene_.build_test_planet(assets_, config::kTerrainFinestLod);
+        }
 
         // One core left for this thread and the driver's.
         u32 const workers = std::max(cpu.physical_cores, 2u) - 1;
@@ -351,6 +362,7 @@ namespace encke
                 .collision     = false,
                 .octree        = false,
                 .movement      = Movement::Jetpack,
+                .scene         = nullopt,
                 .srgb_ui       = nullopt,
                 .collision_lod = nullopt,
             };
@@ -363,10 +375,10 @@ namespace encke
         log::info("mouse: held for looking; Alt frees it for the UI and takes it back");
         log::info("jetpack: WASD move, Space/Ctrl up/down, Q/E roll, Shift fast, C slow, wheel scales speed");
 
-        // On foot from the start pose, unless a scenario chose already.
+        // Unless a scenario chose already.
         if (!scenario_.has_value())
         {
-            set_movement(Movement::Walk);
+            set_movement(home_movement());
         }
         enable_contexts(scenario_.has_value());
 
@@ -464,14 +476,35 @@ namespace encke
         }
     }
 
-    void App::set_movement(Movement movement)
+    Movement App::home_movement() const
     {
+        return scene_kind_ == SceneKind::Space ? Movement::Seat : Movement::Walk;
+    }
+
+    bool App::set_movement(Movement movement)
+    {
+        if (movement != Movement::Jetpack && movement != home_movement())
+        {
+            log::error("movement: this scene has no place to %s",
+                       movement == Movement::Walk ? "walk" : "sit and fly from");
+            return false;
+        }
+
         movement_ = movement;
         if (movement == Movement::Jetpack)
         {
             physics_.remove_character();
-            log::info("movement: jetpack (X walks)");
-            return;
+            log::info("movement: jetpack (X goes back)");
+            return true;
+        }
+
+        if (movement == Movement::Seat)
+        {
+            seat_.begin(scene_.pilot_eye);
+            seat_.place(scene_.registry.get<Transform>(scene_.camera));
+            log::info("movement: in the pilot's seat (X takes the jetpack); W/S pitch, A/D roll, Q/E yaw, "
+                      "Shift/Ctrl thrust, arrows strafe, Z flight assist");
+            return true;
         }
 
         // Standing where the camera is, eyes at its height: the character's
@@ -483,6 +516,34 @@ namespace encke
         physics_.add_character(scene_.registry, camera.position - up * config::kEyeHeight);
         walk_.begin(camera, up);
         log::info("movement: walking (X takes the jetpack); WASD, Shift sprints, Space jumps");
+        return true;
+    }
+
+    void App::fly_ship()
+    {
+        physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(scene_.ship);
+        if (flight == nullptr)
+        {
+            return;
+        }
+        physics::FlightControls const centred{.turn = f64vec3{0.0}, .thrust = 0.0, .strafe = f64vec2{0.0},
+                                              .assist = flight->controls.assist};
+        flight->controls = centred;
+        if (movement_ != Movement::Seat)
+        {
+            return;
+        }
+
+        // The actions are as a stick reports them, back and down positive:
+        // back on the stick raises the nose, as strafing up is minus y.
+        f64vec3 const attitude{input_.axis3(actions_.attitude)};
+        f64vec2 const strafe{input_.axis2(actions_.strafe)};
+        flight->controls = physics::FlightControls{
+            .turn   = f64vec3{attitude.y, attitude.z, attitude.x},
+            .thrust = static_cast<f64>(input_.axis1(actions_.thrust)),
+            .strafe = f64vec2{strafe.x, -strafe.y},
+            .assist = centred.assist,
+        };
     }
 
     void App::read_walk_input()
@@ -556,11 +617,16 @@ namespace encke
         need(actions.fly_speed, "fly_speed", ActionType::Axis1D);
         need(actions.fly_fast, "fly_fast", ActionType::Bool);
         need(actions.fly_slow, "fly_slow", ActionType::Bool);
+        need(actions.attitude, "attitude", ActionType::Axis3D);
+        need(actions.thrust, "thrust", ActionType::Axis1D);
+        need(actions.strafe, "strafe", ActionType::Axis2D);
+        need(actions.toggle_flight_assist, "toggle_flight_assist", ActionType::Bool);
 
         want_context(contexts.engine, "engine");
         want_context(contexts.debug, "debug");
         want_context(contexts.on_foot, "on_foot");
         want_context(contexts.jetpack, "jetpack");
+        want_context(contexts.ship, "ship");
 
         if (!ok)
         {
@@ -591,6 +657,9 @@ namespace encke
         wanted[contexts_.debug.index]   = !scripted;
         wanted[contexts_.on_foot.index] = looking_ && movement_ == Movement::Walk;
         wanted[contexts_.jetpack.index] = looking_ && movement_ == Movement::Jetpack;
+        // Whether or not the mouse is held: freeing it for the UI, or losing
+        // focus, must not drop the throttle.
+        wanted[contexts_.ship.index] = !scripted && movement_ == Movement::Seat;
         if (previewed.has_value())
         {
             wanted[previewed->index] = true;
@@ -649,7 +718,16 @@ namespace encke
 
         if (input_.fired(actions_.toggle_jetpack))
         {
-            set_movement(movement_ == Movement::Walk ? Movement::Jetpack : Movement::Walk);
+            set_movement(movement_ == Movement::Jetpack ? home_movement() : Movement::Jetpack);
+        }
+
+        if (input_.fired(actions_.toggle_flight_assist))
+        {
+            if (physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(scene_.ship))
+            {
+                flight->controls.assist = !flight->controls.assist;
+                log::info("flight assist: %s", flight->controls.assist ? "on" : "off");
+            }
         }
 
         if (input_.fired(actions_.cycle_wireframe))
@@ -748,6 +826,14 @@ namespace encke
                              debug_window_position(index), controls);
             }
 
+            if (physics::ShipFlight const* const flight =
+                    scene_.registry.try_get<physics::ShipFlight>(scene_.ship))
+            {
+                f64vec3 const at = scene_.registry.get<WorldTransform>(scene_.ship).position;
+                Surroundings const around = surroundings_at(scene_.registry, at).value_or(Surroundings{});
+                flight_window(*flight, around.up, around.altitude);
+            }
+
             joysticks_.refresh();
             input_window_.draw(show_input_window_, joysticks_, input_log_directory_, input_, bindings_);
         }
@@ -773,11 +859,10 @@ namespace encke
 
     void App::place_camera(f64vec3 const& eye, f64vec3 const& target, f64vec3 const& up)
     {
-        // The test scene's camera is a root, so its local transform is its
-        // world one.
-        Transform& camera = scene_.registry.get<Transform>(scene_.camera);
-        camera.position   = scene_.to_world(eye);
-        fly_.aim(camera, scene_.rotation() * (target - eye), scene_.rotation() * up);
+        Frame const frame  = camera_frame();
+        Transform&  camera = scene_.registry.get<Transform>(scene_.camera);
+        camera.position    = frame.origin + frame.rotation * eye;
+        fly_.aim(camera, frame.rotation * (target - eye), frame.rotation * up);
 
         // Walking, the character is moved under the new eye, still, and
         // looks where the camera was aimed.
@@ -789,13 +874,19 @@ namespace encke
         }
     }
 
+    App::Frame App::camera_frame() const
+    {
+        bool const riding = scene_.registry.get<Transform>(scene_.camera).parent != entt::null;
+        return riding ? Frame{} : Frame{.origin = scene_.origin(), .rotation = scene_.rotation()};
+    }
+
     scenario::Camera App::camera_step() const
     {
-        // A root, so its local transform is its world one, taken into the
-        // scene's frame. The target is 10 m ahead.
+        // The target is 10 m ahead.
+        Frame const      frame  = camera_frame();
         Transform const& camera = scene_.registry.get<Transform>(scene_.camera);
-        f64quat const    into   = glm::inverse(scene_.rotation());
-        f64vec3 const    eye    = into * (camera.position - scene_.origin());
+        f64quat const    into   = glm::inverse(frame.rotation);
+        f64vec3 const    eye    = into * (camera.position - frame.origin);
         f64vec3 const    target = eye + into * forward(camera.rotation) * 10.0;
         f64vec3 const    up     = into * (camera.rotation * f64vec3{0.0, 1.0, 0.0});
 
@@ -889,6 +980,11 @@ namespace encke
         fixed_time_ = 0.0;
         show_ui_    = false;
         apply_settings(scenario_->settings);
+        if (scenario_->settings.movement.value_or(movement_) != movement_)
+        {
+            scenario_failed_ = true;
+            step_index_      = scenario_->steps.size();
+        }
     }
 
     void App::reset_for_next_scenario()
@@ -913,6 +1009,10 @@ namespace encke
         for (auto const& [entity, pose] : start_poses_)
         {
             scene_.registry.get<Transform>(entity) = pose;
+            if (physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(entity))
+            {
+                *flight = {};
+            }
         }
         propagate_transforms(scene_.registry);
         physics_.add_static_colliders(scene_.registry);
@@ -1039,7 +1139,9 @@ namespace encke
                     // Frozen, the octree is not trying to reach what the
                     // camera wants, so it never goes idle; the assets still
                     // must.
-                    bool const idle = (terrain_.frozen() || terrain_.idle()) && assets_.idle() &&
+                    // The space scene has no terrain to settle.
+                    bool const ground = scene_kind_ == SceneKind::Space || terrain_.frozen() || terrain_.idle();
+                    bool const idle   = ground && assets_.idle() &&
                                       renderer_.streaming_idle() && physics_.idle();
                     if (step_frames_ >= s.min_frames && idle)
                     {
@@ -1066,6 +1168,11 @@ namespace encke
                 }
                 else if constexpr (std::is_same_v<S, scenario::Camera>)
                 {
+                    if (movement_ == Movement::Seat)
+                    {
+                        log::error("scenario: the seat holds the camera; set \"movement\": \"jetpack\" first");
+                        return StepResult::Failed;
+                    }
                     place_camera(to_vec(s.position), to_vec(s.target), to_vec(s.up));
                     return StepResult::Done;
                 }
@@ -1076,7 +1183,7 @@ namespace encke
                         return StepResult::Done;
                     }
                     Transform& camera = scene_.registry.get<Transform>(scene_.camera);
-                    camera.position += scene_.rotation() * to_vec(s.velocity) / kScenarioStepHz;
+                    camera.position += camera_frame().rotation * to_vec(s.velocity) / kScenarioStepHz;
                     return StepResult::Running;
                 }
                 else if constexpr (std::is_same_v<S, scenario::Wait>)
@@ -1150,7 +1257,7 @@ namespace encke
                 {
                     static_assert(std::is_same_v<S, scenario::Settings>);
                     apply_settings(s);
-                    return StepResult::Done;
+                    return s.movement.value_or(movement_) == movement_ ? StepResult::Done : StepResult::Failed;
                 }
             },
             step);
@@ -1451,14 +1558,29 @@ namespace encke
             {
                 read_walk_input();
             }
+            if (movement_ == Movement::Seat)
+            {
+                // Under a scenario only its own actions turn the head: the
+                // contexts are off.
+                if (looking_ || scripted)
+                {
+                    seat_.look(input_.axis2(actions_.look));
+                }
+                seat_.place(scene_.registry.get<Transform>(scene_.camera));
+            }
+            fly_ship();
             enable_contexts(scenario_.has_value());
             assets_.update();
             // Finished terrain chunks become meshes here, and the octree picks
             // the chunks this camera wants and swaps them in and out, all
             // before the scene composes world transforms. It reads the
             // camera's world transform from the last update, a frame behind.
+            // In space there is none, and its ground textures are not loaded.
             pool_.drain();
-            terrain_.update(scene_, assets_, pool_);
+            if (scene_kind_ == SceneKind::Field)
+            {
+                terrain_.update(scene_, assets_, pool_);
+            }
 
             // Walking, the mouse turns the character and the keys ask it for
             // a velocity, which the steps below walk.
