@@ -5,12 +5,25 @@
 #include "physics/ship_flight.hpp"
 #include "render/config.hpp"
 #include "render/scene.hpp"
+#include "ui/instruments/style.hpp"
 #include "world/bodies.hpp"
 
 #include <algorithm>
 
 namespace encke::instruments
 {
+    void Readings::take(FlightData const& data, f64 seconds)
+    {
+        live = data;
+        since_ += seconds;
+        // A hair early, or rounding makes it a frame late.
+        if (since_ > style::kNumberSeconds - 1e-6 && !(held == live))
+        {
+            held   = live;
+            since_ = 0.0;
+        }
+    }
+
     optional<FlightData> gather(Scene const& scene)
     {
         constexpr f64 kGravity = 9.80665;
@@ -44,6 +57,7 @@ namespace encke::instruments
             .speed    = speed,
             .vertical = glm::dot(flight->velocity, around.up),
             .throttle = std::clamp(flight->controls.thrust, -1.0, 1.0),
+            .boost    = flight->controls.boost,
             .engines  = glm::length(flight->acceleration) / kGravity,
             .rates    = glm::degrees(flight->spin),
             .assist   = flight->controls.assist,

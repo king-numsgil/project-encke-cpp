@@ -59,20 +59,21 @@ namespace encke::instruments
         return renderer_.init(allocator, device, bindless, Renderer::kInstrumentFormat, frames_in_flight);
     }
 
-    bool Instruments::update(Scene const& scene)
+    bool Instruments::update(Scene const& scene, f64 seconds)
     {
         optional<FlightData> const data = gather(scene);
         if (context_ == nullptr || !data.has_value())
         {
             return false;
         }
+        readings_.take(*data, seconds);
 
         Current const current{*this};
         // Nothing here moves by itself, so any step will do; this one keeps
         // captures the same.
         ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
         ImGui::NewFrame();
-        dome_hud(*ImGui::GetBackgroundDrawList(), kDome, *data);
+        dome_hud(*ImGui::GetBackgroundDrawList(), kDome, readings_);
 
         constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
                                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove;
@@ -87,7 +88,7 @@ namespace encke::instruments
             ImGui::SetNextWindowSize(ImVec2{static_cast<f32>(region.width), static_cast<f32>(region.height)});
             if (ImGui::Begin(string{kMfds[slot].screen}.c_str(), nullptr, kFlags))
             {
-                kPages[slot](*data);
+                kPages[slot](readings_);
             }
             ImGui::End();
         }

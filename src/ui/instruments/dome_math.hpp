@@ -17,6 +17,8 @@ namespace encke::instruments
     {
         f64 heading   = 0.0;
         f64 elevation = 0.0;
+
+        bool operator==(StarAngles const&) const = default;
     };
     StarAngles star_angles(f64vec3 const& world);
 
@@ -33,7 +35,8 @@ namespace encke::instruments
 
     // The arrow to `marker`, `margin` in from the dome's rim, where the
     // shortest turn that brings the bow onto it leaves the dome. Nullopt
-    // while the dome shows the marker. Dead astern every turn is as short:
-    // up.
-    optional<EdgeArrow> edge_arrow(f64vec3 const& marker, ViewScreen const& dome, f64 margin);
+    // while the dome shows the marker, and while it is within `astern` of dead
+    // astern: every turn there is about as short, so that the least noise
+    // would send the arrow round the rim.
+    optional<EdgeArrow> edge_arrow(f64vec3 const& marker, ViewScreen const& dome, f64 margin, f64 astern);
 }

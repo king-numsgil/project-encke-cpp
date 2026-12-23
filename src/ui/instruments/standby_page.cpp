@@ -5,7 +5,7 @@
 
 namespace encke::instruments
 {
-    void standby_page(FlightData const&)
+    void standby_page(Readings const&)
     {
         constexpr char const* kLabel = "STANDBY";
 

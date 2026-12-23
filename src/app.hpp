@@ -230,7 +230,7 @@ namespace encke
             input::ActionId toggle_jetpack, look;
             input::ActionId walk_move, sprint, jump;
             input::ActionId fly_move, fly_roll, fly_speed, fly_fast, fly_slow;
-            input::ActionId attitude, thrust, strafe, toggle_flight_assist, zoom;
+            input::ActionId attitude, thrust, strafe, toggle_flight_assist, boost, zoom;
         };
         Actions actions_{};
         struct Contexts

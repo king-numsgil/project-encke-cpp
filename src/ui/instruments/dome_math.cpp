@@ -35,9 +35,10 @@ namespace encke::instruments
         return f64vec2{std::atan2(-direction.x, direction.z), std::asin(std::clamp(direction.y, -1.0, 1.0))};
     }
 
-    optional<EdgeArrow> edge_arrow(f64vec3 const& marker, ViewScreen const& dome, f64 margin)
+    optional<EdgeArrow> edge_arrow(f64vec3 const& marker, ViewScreen const& dome, f64 margin, f64 astern)
     {
-        if (shown(on_dome(marker), dome, 0.0))
+        f64 const angle = std::acos(std::clamp(marker.z, -1.0, 1.0));
+        if (shown(on_dome(marker), dome, 0.0) || angle > kPi - astern)
         {
             return nullopt;
         }
@@ -46,8 +47,8 @@ namespace encke::instruments
         f64vec2 const sideways{marker.x, marker.y};
         f64 const     length = glm::length(sideways);
         f64vec2 const way    = length > 1e-9 ? sideways / length : f64vec2{0.0, 1.0};
-        auto const    along  = [&way](f64 angle) {
-            return on_dome(f64vec3{way * std::sin(angle), std::cos(angle)});
+        auto const    along  = [&way](f64 turned) {
+            return on_dome(f64vec3{way * std::sin(turned), std::cos(turned)});
         };
 
         // Out in steps to the first beyond the margin, then halved down to it.
@@ -70,7 +71,7 @@ namespace encke::instruments
         return EdgeArrow{
             .at     = at,
             .toward = glm::normalize(f64vec2{change.x * std::cos(at.y), change.y}),
-            .angle  = std::acos(std::clamp(marker.z, -1.0, 1.0)),
+            .angle  = angle,
         };
     }
 }

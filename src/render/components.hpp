@@ -105,6 +105,8 @@ namespace encke
         f64 azimuth        = 0.0;
         f64 elevation_low  = 0.0;
         f64 elevation_high = 0.0;
+
+        bool operator==(ViewScreen const&) const = default;
     };
 
     // Beside a Renderable that is one of the ship's displays: it shows the page

@@ -39,6 +39,10 @@ namespace encke::physics
         CHECK(push({.thrust = 1.0}) == kAhead * config::kDriveAcceleration);
         CHECK(push({.thrust = 5.0}) == kAhead * config::kDriveAcceleration);
         CHECK(push({.thrust = -1.0}) == -kAhead * config::kRcsAcceleration);
+        CHECK(push({.thrust = 1.0, .boost = true}) == kAhead * config::kBoostAcceleration);
+        CHECK(push({.thrust = 0.5, .boost = true}) == kAhead * (0.5 * config::kBoostAcceleration));
+        CHECK(push({.boost = true}) == f64vec3{0.0});
+        CHECK(push({.thrust = -1.0, .boost = true}) == -kAhead * config::kRcsAcceleration);
         CHECK(push({.strafe = f64vec2{1.0, 0.0}}) == kRight * config::kRcsAcceleration);
         CHECK(push({.strafe = f64vec2{0.0, 1.0}}) == kUp * config::kRcsAcceleration);
     }

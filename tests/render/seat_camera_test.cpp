@@ -34,7 +34,7 @@ namespace encke
         CHECK(lens.vertical_fov < Camera{}.vertical_fov);
         CHECK(lens.vertical_fov > config::kSeatZoomFov);
         seat.zoom(true, 10.0);
-        CHECK(turned() < 0.25 * wide);
+        CHECK(turned() < 0.5 * wide);
         CHECK(std::abs(lens.vertical_fov - config::kSeatZoomFov) < 1e-12);
 
         seat.zoom(false, 10.0);

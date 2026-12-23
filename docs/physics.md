@@ -145,7 +145,8 @@ test. Limits are `kDrive*`, `kRcs*` and `kTurn*` in `render/config.hpp`.
 - Under flight assist the stick asks for a turn rate and the RCS works toward
   it, each axis on its own; centred, it stops the turn. Off, the stick is
   torque. Drift is never cancelled in either.
-- The torch pushes ahead only, 3 g with the lever full. Below the lever's
+- The torch pushes ahead only, 3 g with the lever full, 6 g while `boost` is
+  held, which costs nothing yet. Below the lever's
   centre the RCS pushes astern, about a hundredth of that. The RCS is sized for
   a 20 s flip, a 32 kN station at each end; roll is given the same angular
   acceleration as pitch and yaw, a guess.
@@ -271,10 +272,12 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   coarsely; `kShipMaxSpeed` caps it at 100 km/s, and cruise speeds want an
   f64 velocity outside Jolt. The seat and its dome do not recline for a burn.
   The pilot cannot get up and walk in space. The drive has no plume.
-- Of five runs of `flight.json` one came out a rounding apart after the burn,
-  unexplained. A frame that is not presented steps physics without the
-  scenario counting it, which would do that; it now logs a warning, and every
-  capture logs the physics step and the ship's velocity to compare.
+- Runs of `flight.json` in separate processes sometimes differ from the burn
+  on, by one step of brightness over much of the picture and a little more
+  in a few pixels of text. Unexplained. It is in the rendering: the physics
+  steps and velocities each capture logs match to the bit, and no frame went
+  unpresented, which logs a warning. Exposure is the first suspect, being
+  the one thing that touches every lit pixel.
 - Sun shadows snap their texels to a grid fixed in the world, so on a ship
   moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from

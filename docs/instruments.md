@@ -24,6 +24,10 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   ImPlot of its own. It takes no input and keeps no settings. Each frame it
   gathers `FlightData`, draws the dome's overlay on its background list and
   each page in a window the size of its display.
+- Pages and the overlay draw from `Readings`: `live` for what moves, tapes, bars
+  and arrows, and `held` for numbers, which follow every `kNumberSeconds`. A
+  number that changed every frame could not be read, and TAA smeared it. The
+  wait counts from when the ship began to change, so captures repeat.
 - All of it goes into one image, laid out by `render/instrument_atlas`. The
   renderer knows it only as an `Overlay` (`set_instruments`), recorded before
   everything else, since it binds its own buffers. It is cleared to nothing,
@@ -41,14 +45,19 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - The overlay is in the dome's angular UVs, 2:1. Its columns are meridians and
   close in further up, so what is drawn high is widened to match
   (`unsqueezed`).
-- The heading tape across and the elevation tape at the left read where the bow
+- At the left, the throttle as a bar, green for the main drive, orange astern
+  or boosted, and the speed.
+- The heading tape across and the elevation tape at the right read where the bow
   points against axes fixed among the stars: heading from the world's +X,
   growing to the right with north up, elevation toward north, which is the
   Earth's. They say nothing of the horizon below, by choice. Pointing near
   north or south, heading swings fast and means little; a roll does not show.
 - An arrow stands for prograde (green) or retrograde (orange) while the dome
   does not show the marker, `kArrowMargin` in from the rim, where the shortest
-  turn onto it leaves the dome, with the degrees left to turn.
+  turn onto it leaves the dome, with the degrees left to turn. There is none
+  within `kArrowAstern` of dead astern, where retrograde lies through any
+  straight burn: every turn is as short there, and noise sent the arrow
+  round the rim.
 - Every dome shows the same overlay, laid out for the first one's extent.
 
 ## Known gaps

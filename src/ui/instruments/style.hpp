@@ -19,13 +19,18 @@ namespace encke::instruments::style
     inline constexpr ImU32 kPageBack   = IM_COL32(4, 10, 12, 255);
     inline constexpr ImU32 kBoxBack    = IM_COL32(0, 0, 0, 170);
 
+    // How often a changing number is written anew.
+    inline constexpr f64 kNumberSeconds = 0.1;
+
     // -- the dome, degrees of view ---------------------------------------
     inline constexpr f32 kDomeText = 1.3f;     // height
     inline constexpr f32 kDomeLine = 0.12f;    // width
 
     // The arrow toward a marker that is off the dome: how far in from the
-    // rim, its length, and half its width.
+    // rim, how near to dead astern the marker is when there is none, its
+    // length, and half its width.
     inline constexpr f64 kArrowMargin = 4.0;
+    inline constexpr f64 kArrowAstern = 5.0;
     inline constexpr f32 kArrowLength = 1.8f;
     inline constexpr f32 kArrowHalf   = 0.8f;
 
@@ -37,11 +42,19 @@ namespace encke::instruments::style
     inline constexpr f32 kTapeMinorTick = 0.5f;
     inline constexpr f32 kTapeMajorTick = 1.0f;
 
-    // The heading's tape lies at this elevation; the elevation's stands this
-    // far to the left, its middle at this elevation.
-    inline constexpr f64 kHeadingTapeElevation   = 33.0;
-    inline constexpr f64 kElevationTapeLeft      = 24.0;
-    inline constexpr f64 kElevationTapeElevation = 9.0;
+    // The heading's tape lies at this elevation. The elevation's stands this
+    // far to the right and the throttle and speed as far to the left, their
+    // middles at this elevation.
+    inline constexpr f64 kHeadingTapeElevation = 33.0;
+    inline constexpr f64 kSideAzimuth          = 24.0;
+    inline constexpr f64 kSideElevation        = 9.0;
+
+    // The throttle's bar: from its middle to either end, and half its width.
+    inline constexpr f32 kThrottleReach = 8.0f;
+    inline constexpr f32 kThrottleHalf  = 0.5f;
+
+    // From this speed, m/s, it reads in km/s.
+    inline constexpr f64 kSpeedInKilometres = 10'000.0;
 
     // -- the displays, texels --------------------------------------------
     inline constexpr f32 kPageMargin = 28.0f;

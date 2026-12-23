@@ -48,6 +48,11 @@
         { "op": "capture", "file": "prograde.png" },
         { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 600 },
         { "op": "wait", "frames": 610 },
-        { "op": "capture", "file": "retrograde.png" }
+        { "op": "capture", "file": "retrograde.png" },
+
+        // The lever at 60%, boosted, captured while it burns.
+        { "op": "action", "action": "boost", "hold": true },
+        { "op": "action", "action": "thrust", "value": [0.6], "frames": 30, "hold": true },
+        { "op": "capture", "file": "boosted.png" }
     ]
 }

@@ -532,8 +532,8 @@ namespace encke
         {
             return;
         }
-        physics::FlightControls const centred{.turn = f64vec3{0.0}, .thrust = 0.0, .strafe = f64vec2{0.0},
-                                              .assist = flight->controls.assist};
+        physics::FlightControls const centred{.turn = f64vec3{0.0}, .thrust = 0.0, .boost = false,
+                                              .strafe = f64vec2{0.0}, .assist = flight->controls.assist};
         flight->controls = centred;
         if (movement_ != Movement::Seat)
         {
@@ -547,6 +547,7 @@ namespace encke
         flight->controls = physics::FlightControls{
             .turn   = f64vec3{attitude.y, attitude.z, attitude.x},
             .thrust = static_cast<f64>(input_.axis1(actions_.thrust)),
+            .boost  = input_.active(actions_.boost),
             .strafe = f64vec2{strafe.x, -strafe.y},
             .assist = centred.assist,
         };
@@ -627,6 +628,7 @@ namespace encke
         need(actions.thrust, "thrust", ActionType::Axis1D);
         need(actions.strafe, "strafe", ActionType::Axis2D);
         need(actions.toggle_flight_assist, "toggle_flight_assist", ActionType::Bool);
+        need(actions.boost, "boost", ActionType::Bool);
         need(actions.zoom, "zoom", ActionType::Bool);
 
         want_context(contexts.engine, "engine");
@@ -1636,7 +1638,8 @@ namespace encke
             physics_.add_static_colliders(scene_.registry);
 
             draw_ui();
-            renderer_.set_instruments(instruments_.update(scene_) ? &instruments_ : nullptr);
+            bool const instruments = instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta);
+            renderer_.set_instruments(instruments ? &instruments_ : nullptr);
 
             // After the UI, whose checkboxes may have changed what is shown,
             // and from the world transforms the update just composed.

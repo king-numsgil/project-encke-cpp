@@ -190,6 +190,7 @@ walking, and the jetpack.
 | A, D | roll |
 | Q, E | yaw |
 | Left Shift, Left Ctrl | main drive ahead, RCS astern |
+| throttle button 0, held | boost: the main drive up to 6 g instead of 3 |
 | arrows | strafe |
 | Z | flight assist, which stops a turn when you let go |
 

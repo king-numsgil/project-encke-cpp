@@ -61,8 +61,8 @@ namespace encke::config
     inline constexpr f32 kInstrumentLuminance = 1500.0f;
 
     // Zoomed in: the vertical field of view, radians, and how long it takes
-    // to get there, seconds. 15 degrees, about two displays high.
-    inline constexpr f64 kSeatZoomFov     = 15.0 * 3.14159265358979323846 / 180.0;
+    // to get there, seconds. 30 degrees makes things some 2.6 times larger.
+    inline constexpr f64 kSeatZoomFov     = 30.0 * 3.14159265358979323846 / 180.0;
     inline constexpr f64 kSeatZoomSeconds = 0.15;
 
     // Slower than this, m/s, a flown ship's view screens mark no heading.
@@ -170,6 +170,10 @@ namespace encke::config
     // The torchship's, as accelerations at its wet 270 t (physics/ship_flight).
     // The main drive with the lever full ahead: 3 g, 7.9 MN.
     inline constexpr f64 kDriveAcceleration = 3.0 * 9.80665;
+
+    // The same while boosted: 6 g. Free until something keeps count of heat
+    // and propellant.
+    inline constexpr f64 kBoostAcceleration = 6.0 * 9.80665;
 
     // The RCS along any axis, astern included: a 32 kN station at each end.
     inline constexpr f64 kRcsAcceleration = 2.0 * 32'000.0 / 270'000.0;

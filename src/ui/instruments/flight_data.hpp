@@ -19,6 +19,7 @@ namespace encke::instruments
         f64 vertical = 0.0;       // m/s, away from that body
 
         f64     throttle = 0.0;   // -1 to 1
+        bool    boost    = false;
         f64     engines  = 0.0;   // what they give, in g
         f64vec3 rates{0.0};       // pitch, yaw, roll: up, right, right side down; degrees a second
         bool    assist = true;
@@ -30,6 +31,24 @@ namespace encke::instruments
         optional<f64vec3> prograde;
 
         optional<ViewScreen> dome;   // the extent of the view domes
+
+        bool operator==(FlightData const&) const = default;
+    };
+
+    // What the instruments draw from: `live` for whatever moves, `held` for
+    // numbers, which cannot be read if they change every frame.
+    struct Readings
+    {
+        FlightData live;
+        FlightData held;
+
+        // Takes this frame's. `held` follows every style::kNumberSeconds, and
+        // at once after standing still, so that what it shows depends on
+        // how the ship has moved and not on when the engine started.
+        void take(FlightData const& data, f64 seconds);
+
+    private:
+        f64 since_ = 1e9;
     };
 
     // The scene's flown ship, or nullopt with none. World transforms as of the

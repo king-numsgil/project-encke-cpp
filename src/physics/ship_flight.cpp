@@ -32,7 +32,8 @@ namespace encke::physics
         f64vec3 const now    = pilot_rates(spin);
         f64vec3 const change = controls.assist ? glm::clamp(turn * config::kTurnRate - now, -most, most) : turn * most;
 
-        f64 const ahead = thrust * (thrust > 0.0 ? config::kDriveAcceleration : config::kRcsAcceleration);
+        f64 const drive = controls.boost ? config::kBoostAcceleration : config::kDriveAcceleration;
+        f64 const ahead = thrust * (thrust > 0.0 ? drive : config::kRcsAcceleration);
 
         return FlightDemand{
             .acceleration = f64vec3{-strafe.x * config::kRcsAcceleration, ahead,

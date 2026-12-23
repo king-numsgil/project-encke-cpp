@@ -10,10 +10,10 @@
 
 namespace encke::instruments
 {
-    using Page = void (*)(FlightData const& data);
+    using Page = void (*)(Readings const& readings);
 
-    void flight_page(FlightData const& data);
-    void standby_page(FlightData const& data);   // nothing to show yet
+    void flight_page(Readings const& readings);
+    void standby_page(Readings const& readings);   // nothing to show yet
 
     // What each display shows, by slot (kMfds): left, centre, right.
     inline constexpr array<Page, kMfds.size()> kPages{{standby_page, flight_page, standby_page}};

@@ -5,7 +5,8 @@ bound to actions through an editor, with tap, hold, chords, two-stage
 triggers and encoders. What exists: the device layer, the tools for looking
 at devices, and the action layer with plain pressed, released and held
 triggers. The keyboard and mouse drive the engine through it, the torchship
-included; no default binding names a joystick yet, but the `ship` context's
+included; the one default binding on a joystick is `boost`, the throttle's
+button 0, but the `ship` context's
 actions (`attitude`, `thrust`, `strafe`) carry the names and signs of the
 author's own HOTAS bindings, which replace the keyboard's.
 

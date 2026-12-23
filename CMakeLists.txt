@@ -522,6 +522,7 @@ add_executable(encke_tests
     tests/terrain/surface_nets_test.cpp
     tests/terrain/terrain_field_test.cpp
     tests/ui/dome_math_test.cpp
+    tests/ui/readings_test.cpp
     tests/world/bodies_test.cpp
     tests/world/transform_test.cpp
 )

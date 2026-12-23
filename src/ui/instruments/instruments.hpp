@@ -2,6 +2,7 @@
 
 #include "render/renderer.hpp"
 #include "ui/imgui_vulkan.hpp"
+#include "ui/instruments/flight_data.hpp"
 
 struct ImGuiContext;
 struct ImPlotContext;
@@ -33,9 +34,9 @@ namespace encke::instruments
                   u32 frames_in_flight);
         void shutdown();
 
-        // Draws this frame's from the scene as last updated. False, and
-        // nothing to show, when it has no flown ship.
-        bool update(Scene const& scene);
+        // Draws this frame's from the scene as last updated, `seconds` after
+        // the last. False, and nothing to show, when it has no flown ship.
+        bool update(Scene const& scene, f64 seconds);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;
@@ -47,5 +48,6 @@ namespace encke::instruments
         ImGuiContext*  context_ = nullptr;
         ImPlotContext* plot_    = nullptr;
         ImGuiVulkan    renderer_;
+        Readings       readings_;
     };
 }

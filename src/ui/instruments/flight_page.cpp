@@ -29,8 +29,10 @@ namespace encke::instruments
         }
     }
 
-    void flight_page(FlightData const& data)
+    void flight_page(Readings const& readings)
     {
+        FlightData const& data = readings.held;
+
         f32 const width = ImGui::GetWindowSize().x;
         f32 const unit  = width - style::kPageMargin - 88.0f;   // where units start
         f32       y     = 0.5f * style::kPageMargin;
