@@ -9,6 +9,8 @@
 #include <imgui.h>
 #include <implot.h>
 
+#include <algorithm>
+
 namespace encke::instruments
 {
     class Instruments::Current
@@ -59,6 +61,21 @@ namespace encke::instruments
         return renderer_.init(allocator, device, bindless, Renderer::kInstrumentFormat, frames_in_flight);
     }
 
+    void Instruments::bake(f32 height)
+    {
+        if (std::ranges::find(baked_, height) != baked_.end())
+        {
+            return;
+        }
+        baked_.push_back(height);
+
+        ImFontBaked* const font = ImGui::GetFont()->GetFontBaked(height);
+        for (ImWchar character = ' '; character <= '~'; ++character)
+        {
+            font->FindGlyph(character);
+        }
+    }
+
     bool Instruments::update(Scene const& scene, f64 seconds)
     {
         optional<FlightData> const data = gather(scene);
@@ -73,6 +90,15 @@ namespace encke::instruments
         // captures the same.
         ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
         ImGui::NewFrame();
+        // The pages' first, whether or not the dome is there yet.
+        for (f32 const height : style::kPageHeights)
+        {
+            bake(height);
+        }
+        if (data->dome.has_value())
+        {
+            bake(dome_text_height(kDome, *data->dome));
+        }
         dome_hud(*ImGui::GetBackgroundDrawList(), kDome, readings_);
 
         constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |

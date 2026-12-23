@@ -272,12 +272,6 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   coarsely; `kShipMaxSpeed` caps it at 100 km/s, and cruise speeds want an
   f64 velocity outside Jolt. The seat and its dome do not recline for a burn.
   The pilot cannot get up and walk in space. The drive has no plume.
-- Runs of `flight.json` in separate processes sometimes differ from the burn
-  on, by one step of brightness over much of the picture and a little more
-  in a few pixels of text. Unexplained. It is in the rendering: the physics
-  steps and velocities each capture logs match to the bit, and no frame went
-  unpresented, which logs a warning. Exposure is the first suspect, being
-  the one thing that touches every lit pixel.
 - Sun shadows snap their texels to a grid fixed in the world, so on a ship
   moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from

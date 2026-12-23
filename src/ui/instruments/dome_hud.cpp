@@ -210,6 +210,12 @@ namespace encke::instruments
         }
     }
 
+    f32 dome_text_height(Region const& region, ViewScreen const& dome)
+    {
+        return style::kDomeText * static_cast<f32>(region.height) /
+               static_cast<f32>(glm::degrees(dome.elevation_high - dome.elevation_low));
+    }
+
     void dome_hud(ImDrawList& list, Region const& region, Readings const& readings)
     {
         FlightData const& data = readings.live;

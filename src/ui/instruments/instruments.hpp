@@ -45,6 +45,14 @@ namespace encke::instruments
         // Makes this ImGui the current one while it lives.
         class Current;
 
+        // Every printable ASCII character at `height`, into the font's image,
+        // once. ImGui would bake each as it is first drawn, so where it lay,
+        // and by a rounding how it looked, depended on whether the dome or a
+        // page drew first, which is a race between their model's loading and
+        // the first frame.
+        void bake(f32 height);
+        vector<f32> baked_;
+
         ImGuiContext*  context_ = nullptr;
         ImPlotContext* plot_    = nullptr;
         ImGuiVulkan    renderer_;

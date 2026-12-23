@@ -62,4 +62,7 @@ namespace encke::instruments::style
     inline constexpr f32 kPageText   = 38.0f;
     inline constexpr f32 kPageUnit   = 26.0f;
     inline constexpr f32 kPageRow    = 49.0f;
+
+    // Every text height a page uses: Instruments bakes them ahead.
+    inline constexpr array<f32, 3> kPageHeights{{kPageTitle, kPageText, kPageUnit}};
 }

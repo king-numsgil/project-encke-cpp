@@ -28,6 +28,13 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   and arrows, and `held` for numbers, which follow every `kNumberSeconds`. A
   number that changed every frame could not be read, and TAA smeared it. The
   wait counts from when the ship began to change, so captures repeat.
+- Every character is baked into the font's image up front, in a fixed order
+  (`Instruments::bake`); a new text height on a page goes in
+  `style::kPageHeights`. Baked as first drawn, they lay in one order or another
+  by whether the dome's model had loaded by the first frame. That changed a
+  few pixels of text by a rounding, which auto-exposure metered and spread
+  as one step of brightness over the picture: runs of `flight.json` came out
+  one of two ways. Pinning `ev100` is what showed the few pixels at fault.
 - All of it goes into one image, laid out by `render/instrument_atlas`. The
   renderer knows it only as an `Overlay` (`set_instruments`), recorded before
   everything else, since it binds its own buffers. It is cleared to nothing,
