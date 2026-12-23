@@ -5,7 +5,8 @@
 // after it are the same on every run. The camera rides with the ship, and its
 // poses are in the ship's frame, +Y the bow.
 {
-    "settings": { "scene": "space", "movement": "seat", "stats": false },
+    // Physics steps once a frame, so the limiter would hold it to real time.
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
     "steps": [
         { "op": "settle" },
         { "op": "capture", "file": "seat.png" },

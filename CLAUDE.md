@@ -306,6 +306,11 @@ build\clang-sanitize\encke_tests.exe "[camera]"    # one test tag
   `CMakeLists.txt` changes. Changing a preset's cache variables, or editing
   an overlay port (bump its `port-version`), does need it. Prefer
   incremental builds over `-Clean`.
+- `clang-sanitize` is built at `-O2`, `gcc-debug` at `-Og` for the debugger
+  (`ENCKE_DEBUG_OPTIMIZATION`). Outside the terrain and Jolt sources the
+  compiler may fuse multiply-adds, and which ones depends on the optimisation
+  level, so captures compare only within one preset. The references are
+  clang-sanitize's; changing its flags or compiler can call for new ones.
 - `.claude/` is gitignored; the script hardcodes MSYS2 paths.
 - `clang-sanitize` lives in the gitignored `CMakeUserPresets.json`;
   `clang-sanitize-base` in `CMakePresets.json` supplies the flags. Presets

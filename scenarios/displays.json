@@ -2,7 +2,8 @@
 // each display stepped on through the pages. The pages are the game mod's,
 // mods/base/Pages. Positions are in the ship's frame, +Y the bow.
 {
-    "settings": { "scene": "space", "movement": "seat", "stats": false },
+    // Physics steps once a frame, so the limiter would hold it to real time.
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
     "steps": [
         { "op": "settle" },
         { "op": "action", "action": "look", "value": [0, 4.6], "frames": 60 },

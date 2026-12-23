@@ -11,6 +11,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # for allocator throughput, which is the wrong way round in a debug build.
 option(ENCKE_USE_MIMALLOC "Route allocations through mimalloc" ON)
 
+# How far a Debug build is optimised, with GCC and Clang. -Og keeps variables
+# and steps readable in a debugger; clang-sanitize, which runs the scenarios,
+# asks for -O2.
+set(ENCKE_DEBUG_OPTIMIZATION "-Og" CACHE STRING "Optimization flag of Debug builds (GCC and Clang)")
+
 # Shaders are Slang, compiled to SPIR-V at build time. slangc ships with the
 # Vulkan SDK, so it costs no extra dependency -- but it does mean the build
 # needs the SDK, where everything else comes from the vcpkg manifest. That is a
@@ -603,7 +608,8 @@ target_compile_options(encke_core PUBLIC
     >
 
     # --- optimization level override in Debug (GCC/Clang default to -O0) ---
-    $<$<AND:$<CXX_COMPILER_ID:GNU,Clang>,$<CONFIG:Debug>>:-Og>
+    # Here and not in a preset's CMAKE_CXX_FLAGS, which this comes after.
+    $<$<AND:$<CXX_COMPILER_ID:GNU,Clang>,$<CONFIG:Debug>>:${ENCKE_DEBUG_OPTIMIZATION}>
 
     # --- warnings: MSVC ---
     $<$<CXX_COMPILER_ID:MSVC>:
