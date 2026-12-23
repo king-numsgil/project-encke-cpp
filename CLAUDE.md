@@ -85,6 +85,7 @@ design changes: a new decision, a gap closed or found.
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
 | `docs/mods.md` | .NET in the engine: starting and ending it, the boundary and its generator, loading mods, building the C# |
 | `docs/modding/` | the guides for people writing mods; their `examples/` are built and loaded by the tests |
+| `docs/next-ship.md` | a wishlist for the ship after the torchship prototype: proposals, not decisions |
 | `docs/roadmap.md` | what is planned, not built: the game as a C# mod, the .NET host, ships, saves, multiplayer; decisions and the steps in order. Read it before designing a gameplay feature |
 
 ```
