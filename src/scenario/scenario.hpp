@@ -1,8 +1,8 @@
 #pragma once
 
-#include "render/renderer.hpp"
-#include "render/scene.hpp"
-#include "render/walk_camera.hpp"
+#include "render/movement.hpp"
+#include "render/scene_kind.hpp"
+#include "render/view_options.hpp"
 
 #include <filesystem>
 #include <variant>
@@ -55,7 +55,7 @@ namespace encke::scenario
         optional<bool> srgb_ui;
 
         // Startup only: the terrain LOD rigid bodies collide with, in place
-        // of config::kCollisionLod.
+        // of physics.json's collision_lod.
         optional<u32> collision_lod;
     };
 

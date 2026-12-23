@@ -2,6 +2,8 @@
 
 #include "render/shadows.hpp"
 
+#include "config/render.hpp"
+
 #include "render/scene.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -64,8 +66,10 @@ namespace encke
             f64 const k2 = tx * tx + ty * ty;
 
             f64 const near     = camera.lens.near_plane;
-            f64 const far      = static_cast<f64>(config::kShadowDistance);
-            f64 const lambda   = static_cast<f64>(config::kCascadeSplitLambda);
+            config::Render::Shadows const& tuning = config::render().shadows;
+
+            f64 const far      = static_cast<f64>(tuning.distance);
+            f64 const lambda   = static_cast<f64>(tuning.split_lambda);
             f64 const count    = static_cast<f64>(config::kCascadeCount);
             f64 const resolution = static_cast<f64>(config::kCascadeResolution);
 
@@ -102,7 +106,7 @@ namespace encke
                 f64vec3 const snapped = centre + right * (std::floor(cx / texel) * texel - cx) +
                                         up * (std::floor(cy / texel) * texel - cy);
 
-                f64 const back  = radius + config::kCascadeCasterMargin;
+                f64 const back  = radius + tuning.caster_margin;
                 f64 const depth = back + radius;
 
                 ShadowMapView& view = plan.views[cascade];
@@ -164,7 +168,7 @@ namespace encke
                 static_cast<u32>(std::min<size_t>(candidates.size(), config::kMaxShadowedSpots));
 
             f64 const resolution = static_cast<f64>(config::kSpotShadowResolution);
-            f64 const fade       = static_cast<f64>(config::kShadowFadeFraction);
+            f64 const fade       = static_cast<f64>(config::render().shadows.fade_fraction);
 
             for (u32 slot = 0; slot < chosen; ++slot)
             {
@@ -186,7 +190,7 @@ namespace encke
                 ShadowMapView& map = plan.views[config::kCascadeCount + slot];
                 map.light_view = glm::lookAt(spot.position, spot.position + spot.direction, up);
                 // Near and far swapped: reversed-Z, 1.0 at the near plane.
-                map.projection   = glm::perspectiveRH_ZO(fov, 1.0, range, config::kSpotShadowNear);
+                map.projection   = glm::perspectiveRH_ZO(fov, 1.0, range, config::render().shadows.spot_near);
                 map.extent       = range;
                 map.far_distance = 0.0;
                 map.texel        = 2.0 * std::tan(fov * 0.5) / resolution;

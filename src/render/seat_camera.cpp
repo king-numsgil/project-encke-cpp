@@ -2,7 +2,7 @@
 
 #include "render/seat_camera.hpp"
 
-#include "render/config.hpp"
+#include "config/render.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -37,13 +37,13 @@ namespace encke
 
     void SeatCamera::zoom(bool in, f64 seconds)
     {
-        f64 const step = seconds / config::kSeatZoomSeconds;
+        f64 const step = seconds / config::render().seat.zoom_seconds;
         zoom_          = std::clamp(zoom_ + (in ? step : -step), 0.0, 1.0);
     }
 
     f64 SeatCamera::field_of_view() const
     {
-        return glm::mix(Camera{}.vertical_fov, config::kSeatZoomFov, glm::smoothstep(0.0, 1.0, zoom_));
+        return glm::mix(Camera{}.vertical_fov, config::render().seat.zoom_fov(), glm::smoothstep(0.0, 1.0, zoom_));
     }
 
     void SeatCamera::place(Transform& camera, Camera& lens) const

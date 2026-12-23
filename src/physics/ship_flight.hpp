@@ -15,8 +15,8 @@ namespace encke::physics
         // reverse.
         f64 thrust = 0.0;
 
-        // The main drive's full thrust is config's kBoostAcceleration, not
-        // kDriveAcceleration. Nothing without thrust, and nothing astern.
+        // The main drive's full thrust is physics.json's flight.boost_g, not
+        // drive_g. Nothing without thrust, and nothing astern.
         bool boost = false;
 
         // Right and up, on the RCS.
@@ -49,7 +49,7 @@ namespace encke::physics
     };
 
     // The flight controller: `spin` is the ship's now, in its own frame.
-    // Limits are config's kDrive*, kBoost*, kRcs* and kTurn*.
+    // Limits are "flight" in assets/config/physics.json.
     FlightDemand fly(FlightControls const& controls, f64vec3 const& spin, f64 seconds);
 
     // A spin in the ship's frame as pitch, yaw and roll rates.

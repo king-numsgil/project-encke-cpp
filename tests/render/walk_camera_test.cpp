@@ -1,6 +1,6 @@
 #include "core/pch.hpp"
 
-#include "render/config.hpp"
+#include "config/physics.hpp"
 #include "render/walk_camera.hpp"
 #include "world/transform.hpp"
 
@@ -36,7 +36,7 @@ namespace encke
         f64vec3 const   feet{1.0, 2.0, 3.0};
         walk.place(placed, feet, up);
 
-        CHECK(glm::length(placed.position - (feet + up * config::kEyeHeight)) < kClose);
+        CHECK(glm::length(placed.position - (feet + up * config::physics().character.eye_height)) < kClose);
         CHECK(glm::length(forward_of(placed) - forward_of(camera)) < 1e-9);
 
         // No roll: the camera's right lies along the ground.
@@ -57,10 +57,10 @@ namespace encke
         // not faster on the diagonal.
         f64vec3 const velocity = walk.steer(WalkInput{.move = f64vec2{1.0, 1.0}}, up);
         CHECK(std::abs(glm::dot(velocity, up)) < kClose);
-        CHECK(std::abs(glm::length(velocity) - config::kWalkSpeed) < 1e-9);
+        CHECK(std::abs(glm::length(velocity) - config::physics().character.walk_speed) < 1e-9);
 
         f64vec3 const sprint = walk.steer(WalkInput{.move = f64vec2{0.0, 1.0}, .sprint = true}, up);
-        CHECK(std::abs(glm::length(sprint) - config::kSprintSpeed) < 1e-9);
+        CHECK(std::abs(glm::length(sprint) - config::physics().character.sprint_speed) < 1e-9);
         CHECK(glm::dot(sprint, f64vec3{0.0, 0.0, -1.0}) > 0.0);
 
         // Walked a way round the planet: up has turned, and forward still
@@ -68,7 +68,7 @@ namespace encke
         f64vec3 const turned = glm::normalize(f64vec3{0.0, 1.0, 0.3});
         f64vec3 const later  = walk.steer(WalkInput{.move = f64vec2{0.0, 1.0}}, turned);
         CHECK(std::abs(glm::dot(later, turned)) < 1e-9);
-        CHECK(std::abs(glm::length(later) - config::kWalkSpeed) < 1e-9);
+        CHECK(std::abs(glm::length(later) - config::physics().character.walk_speed) < 1e-9);
 
         // The mouse turns the heading about up and tilts the view, which
         // stops short of straight down.

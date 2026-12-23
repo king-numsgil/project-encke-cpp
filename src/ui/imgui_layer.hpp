@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/renderer.hpp"
+#include "render/overlay.hpp"
 #include "ui/imgui_vulkan.hpp"
 
 namespace encke
@@ -15,7 +15,7 @@ namespace encke
     // Vulkan renderer backend (ui/imgui_vulkan). Owns no windows of its own;
     // whoever draws UI does so between begin_frame() and end_frame(), and the
     // renderer records the result through the Overlay interface.
-    class ImGuiLayer final : public Renderer::Overlay
+    class ImGuiLayer final : public Overlay
     {
     public:
         ImGuiLayer() = default;

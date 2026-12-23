@@ -1,0 +1,184 @@
+#pragma once
+
+#include "physics/collider_shapes.hpp"
+#include "physics/collision_ground.hpp"
+#include "physics/components.hpp"
+#include "physics/jolt.hpp"
+#include "physics/physics_world.hpp"
+#include "physics/space.hpp"
+
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Character/CharacterVirtual.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayerInterfaceTable.h>
+#include <Jolt/Physics/Collision/BroadPhase/ObjectVsBroadPhaseLayerFilterTable.h>
+#include <Jolt/Physics/Collision/ObjectLayerPairFilterTable.h>
+
+#include <memory>
+
+namespace encke
+{
+    struct Transform;
+}
+
+namespace encke::physics
+{
+    inline JPH::BodyID body_id(RigidBody const& body)
+    {
+        return JPH::BodyID{body.body};
+    }
+
+    // What PhysicsWorld holds, private to src/physics. Its functions are
+    // spread by subject: physics_world.cpp starts, steps and adds bodies,
+    // ship_spaces.cpp has the ships and what crosses into them, and
+    // character.cpp the walking character.
+    struct PhysicsWorld::Impl
+    {
+        bool live = false;
+
+        // Shared by every space's system: they are fixed tables, and the
+        // spaces step one after another, never at once.
+        JPH::BroadPhaseLayerInterfaceTable                       broad_phase{kLayerCount, kLayerCount};
+        JPH::ObjectLayerPairFilterTable                          object_filter{kLayerCount};
+        std::unique_ptr<JPH::ObjectVsBroadPhaseLayerFilterTable> broad_filter;
+        std::unique_ptr<JPH::TempAllocatorImpl>                  temp;
+        std::unique_ptr<JPH::JobSystemThreadPool>                jobs;
+
+        // The world's first, then ships' in the order they were found, which
+        // is the order they step in.
+        vector<std::unique_ptr<Space>> spaces;
+
+        CollisionGround ground;
+        ColliderShapes  static_shapes;
+
+        u32 threads     = 0;
+        f64 accumulator = 0.0;
+        u32 held        = 0;
+        u32 dynamic     = 0;
+        u64 steps       = 0;
+
+        // Flown ships that stood dead still, asked nothing, at the last step.
+        // They never sleep, but do not keep the world from being idle.
+        u32 still_ships = 0;
+
+        // Steps the last update took, which the ships' poses moved across.
+        u32 last_steps = 0;
+
+        // The walking character, if there is one, in `character_space`: its
+        // up and its velocity along the ground in that space's frame, which
+        // eases toward what is asked, and its feet at the last two steps in
+        // the world, for the camera to go between as bodies' Transforms do.
+        JPH::Ref<JPH::CharacterVirtual> character;
+        Space*                          character_space = nullptr;
+        bool                            character_held  = true;
+        CharacterInput                  character_input;
+        f64vec3                         character_previous{0.0};
+        f64vec3                         character_feet{0.0};
+        f64vec3                         character_up{0.0, 1.0, 0.0};
+        JPH::Vec3                       character_across = JPH::Vec3::sZero();
+        f64                             alpha = 1.0;
+
+        ~Impl();
+
+        Space&       world() { return *spaces.front(); }
+        Space const& world() const { return *spaces.front(); }
+
+        // -- physics_world.cpp --
+
+        std::unique_ptr<JPH::PhysicsSystem> make_system(u32 max_bodies);
+
+        // A dynamic body of `shape` at a Transform's pose.
+        static JPH::BodyCreationSettings dynamic_settings(Transform const& transform, JPH::ShapeRefC const& shape);
+
+        // A dynamic body on `entity` at its Transform's pose, held, in the
+        // world: a root. Once added it moves into a ship whose volume it is
+        // in.
+        void add(entt::registry& registry, entt::entity entity, JPH::ShapeRefC const& shape, f64 bound);
+        void add_body(entt::registry& registry, entt::entity entity, JPH::BodyCreationSettings const& settings,
+                      f64 bound);
+
+        // Awake bodies in every space, the character's inner body left out:
+        // it is kinematic, moved every step, and Jolt keeps it active.
+        u32 awake_bodies() const;
+
+        void step(entt::registry& registry);
+
+        // -- ship_spaces.cpp --
+
+        // The space of a ship, or the world's for null. Null for a ship
+        // that has none.
+        Space* find(entt::entity ship);
+        Space& space_of(entt::entity ship);
+
+        // The space whose volume a sphere at a world point reaches into, or
+        // the world's.
+        Space const& containing(f64vec3 const& point, f64 radius) const;
+        Space&       containing(f64vec3 const& point, f64 radius);
+
+        // Where a sphere at a world point, now in `current`, belongs. It
+        // enters a ship as soon as it reaches into the volume, so a body
+        // pressed against a closed door reaches the door's volume, which
+        // stands out past the leaves, before the hull stops it; and it
+        // leaves only once it is clear of the volume by the margin.
+        Space& destination(f64vec3 const& point, f64 radius, Space& current);
+
+        // A space for every ship not yet given one, and, with `elapsed`, the
+        // simulated time since the last call, every ship's pose, motion and
+        // gravity. The pose is its entity's WorldTransform, so this reads
+        // where the last Scene::update put it.
+        void sync(entt::registry const& registry, optional<f64> elapsed);
+
+        // Every ShipShape not yet taken in, into its ship: a Volume piece as
+        // planes in the ship's frame, a Hull piece as a convex shape placed
+        // in it. Then a body for every ship with hull pieces and none yet.
+        // Poses are in the ship's frame (pose_in_ship), so they hold
+        // wherever the ship is.
+        void take_shapes(entt::registry& registry);
+
+        // The ship's body in the world: its hull pieces as one compound, of
+        // the ship's mass, at its Transform's pose, held like any new body.
+        // The ship's root is then a RigidBody, written by the world.
+        void make_ship_body(entt::registry& registry, Space& space);
+
+        // Before each step, a ship with a body takes its frame from it: its
+        // pose, velocity and spin, and its acceleration from the change in
+        // velocity since the last step, which the gravity aboard subtracts.
+        void follow_ships(entt::registry const& registry, f64 dt);
+
+        // Every flown ship's engines for this step, from its controls: thrust
+        // as a force through its centre of mass, and its spin set outright,
+        // which the controller has already kept to what the RCS can turn.
+        void fly_ships(entt::registry& registry, f64 dt);
+
+        // Everything that has crossed a ship's volume moves to the space it
+        // is now in. Before each step, so every body steps in its own.
+        void transfer(entt::registry& registry);
+
+        // Moves a body into another space: made there with its pose and its
+        // velocity in the world, then removed here. Its Transform is
+        // reparented to the new space's ship, and its last two poses are
+        // carried into its frame, so it draws where it was.
+        static void move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to);
+
+        // -- character.cpp --
+
+        // The character's feet, in the world.
+        f64vec3 feet() const;
+
+        // A new character in `space`, feet and up in its frame; the one
+        // there was goes, and its inner body with it.
+        void make_character(Space& space, f64vec3 const& feet_local, f64vec3 const& up_local);
+
+        // One step of the character, before the bodies': Jolt's
+        // CharacterVirtual sample, generalised to an up that turns with the
+        // ground's body. On walkable ground it takes the ground's velocity
+        // plus its own, easing toward what is asked, and a jump; in the air
+        // it keeps its fall and most of what it had across. All of it in its
+        // space's frame.
+        void step_character(entt::registry const& registry, f32 dt);
+
+        // Moves the character into another space, keeping where it stands,
+        // how it moves in the world and which way is up.
+        void move_character(Space& to);
+    };
+}

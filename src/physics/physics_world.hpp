@@ -9,13 +9,13 @@ namespace encke
 
 namespace encke::physics
 {
-    // Every rigid body in the scene, simulated by Jolt at a fixed 60 steps a
-    // second, in f64 world positions (the library is built double-precision).
+    // Every rigid body in the scene, simulated by Jolt at a fixed rate
+    // (assets/config/physics.json), in f64 world positions (the library is built double-precision).
     // Gravity is each body's own: toward the centre of the nearest Body with
     // a surface gravity, falling off with the square of the distance.
     //
     // The ground is the terrain's, as collision meshes of chunks at one LOD,
-    // config::kCollisionLod by default, built on the worker pool around each moving body
+    // physics.json's collision_lod by default, built on the worker pool around each moving body
     // and kept. A body is held out of the simulation until the chunks around
     // it are built, and while any chunk a moving body needs is still being
     // built the world does not step at all: nothing falls through ground
@@ -107,9 +107,9 @@ namespace encke::physics
         void update(entt::registry& registry, WorkerPool& pool, f64 seconds, bool fixed_frame);
 
         // One walking character, standing with its feet at `feet`: a
-        // capsule of config::kCharacterHeight moved by Jolt's
+        // capsule, sized by "character" in physics.json, moved by Jolt's
         // CharacterVirtual, kinematic, which walks slopes up to
-        // kMaxSlopeDegrees, climbs steps and keeps to the ground going down,
+        // max_slope_degrees, climbs steps and keeps to the ground going down,
         // and pushes bodies. Bodies bump into it through a kinematic capsule
         // inside it. Its up is away from the nearest pulling body, as
         // gravity is. Held, like a body, until the ground around it is

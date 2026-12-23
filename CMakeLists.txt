@@ -158,6 +158,12 @@ target_compile_options(encke_imgui PRIVATE -w)
 # reference it, leaving a binary half on mimalloc.
 add_library(encke_core OBJECT
     src/app.cpp
+    src/app_input.cpp
+    src/app_movement.cpp
+    src/app_scenario.cpp
+    src/app_ui.cpp
+
+    src/config/values.cpp
 
     src/assets/asset_manager.cpp
     src/assets/worker.cpp
@@ -169,16 +175,26 @@ add_library(encke_core OBJECT
     src/input/bindings.cpp
     src/input/capture.cpp
     src/input/control.cpp
+    src/input/engine_actions.cpp
     src/input/input_map.cpp
     src/input/input_system.cpp
     src/input/layer.cpp
+    src/input/layer_json.cpp
     src/input/modifiers.cpp
     src/input/sdl_input.cpp
 
+    src/physics/character.cpp
+    src/physics/collider_shapes.cpp
+    src/physics/collision_ground.cpp
+    src/physics/collision_view.cpp
+    src/physics/gravity.cpp
     src/physics/physics_world.cpp
     src/physics/ship_flight.cpp
+    src/physics/ship_spaces.cpp
+    src/physics/space.cpp
 
     src/platform/cpu.cpp
+    src/platform/frame_limiter.cpp
     src/platform/input_log.cpp
     src/platform/input_probe.cpp
     src/platform/joysticks.cpp
@@ -186,7 +202,11 @@ add_library(encke_core OBJECT
     src/platform/window.cpp
     src/platform/worker_pool.cpp
 
+    src/render/asset_streamer.cpp
+    src/render/atmosphere_pass.cpp
     src/render/camera.cpp
+    src/render/commands.cpp
+    src/render/debug_lines.cpp
     src/render/extract.cpp
     src/render/fly_camera.cpp
     src/render/geometry_pool.cpp
@@ -195,21 +215,38 @@ add_library(encke_core OBJECT
     src/render/mesh.cpp
     src/render/pipeline.cpp
     src/render/pixels.cpp
-    src/render/debug_lines.cpp
+    src/render/render_view.cpp
     src/render/renderer.cpp
+    src/render/renderer_output.cpp
+    src/render/renderer_record.cpp
+    src/render/renderer_upload.cpp
     src/render/scene.cpp
+    src/render/scene_bodies.cpp
+    src/render/scene_field.cpp
+    src/render/scene_models.cpp
+    src/render/scene_space.cpp
     src/render/seat_camera.cpp
-    src/render/walk_camera.cpp
+    src/render/shadow_pass.cpp
     src/render/shadows.cpp
+    src/render/view_options.cpp
+    src/render/walk_camera.cpp
 
+    src/scenario/runner.cpp
     src/scenario/scenario.cpp
+    src/scenario/scenario_json.cpp
 
     src/terrain/benchmark.cpp
+    src/terrain/chunk_grid.cpp
+    src/terrain/chunk_mesh.cpp
     src/terrain/detail_noise.cpp
     src/terrain/ground.cpp
+    src/terrain/ground_probe.cpp
     src/terrain/macro_field.cpp
     src/terrain/modifiers.cpp
-    src/terrain/planet.cpp
+    src/terrain/octree.cpp
+    src/terrain/octree_jobs.cpp
+    src/terrain/octree_lod.cpp
+    src/terrain/octree_maps.cpp
     src/terrain/surface_map.cpp
     src/terrain/surface_nets.cpp
     src/terrain/terrain_field.cpp
@@ -511,6 +548,7 @@ add_executable(encke_tests
     tests/render/camera_test.cpp
     tests/render/seat_camera_test.cpp
     tests/render/walk_camera_test.cpp
+    tests/scenario/runner_test.cpp
     tests/scenario/scenario_test.cpp
     tests/terrain/detail_noise_test.cpp
     tests/terrain/fastnoise_allocator_test.cpp
@@ -531,7 +569,14 @@ add_executable(encke_tests
 # the library; its maths is inline in headers, so every source that includes
 # Jolt needs the same flag or clang fuses its multiply-adds here.
 set_source_files_properties(
+    src/physics/character.cpp
+    src/physics/collider_shapes.cpp
+    src/physics/collision_ground.cpp
+    src/physics/collision_view.cpp
+    src/physics/gravity.cpp
     src/physics/physics_world.cpp
+    src/physics/ship_spaces.cpp
+    src/physics/space.cpp
     tests/physics/jolt_test.cpp
     PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU,Clang>:-ffp-contract=off>"
 )

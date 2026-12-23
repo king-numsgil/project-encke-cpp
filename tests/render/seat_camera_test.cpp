@@ -1,6 +1,6 @@
 #include "core/pch.hpp"
 
-#include "render/config.hpp"
+#include "config/render.hpp"
 #include "render/seat_camera.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -29,13 +29,13 @@ namespace encke
         CHECK(camera.position == f64vec3{1.0, 2.0, 3.0});
         CHECK(lens.vertical_fov == Camera{}.vertical_fov);
 
-        seat.zoom(true, 0.5 * config::kSeatZoomSeconds);
+        seat.zoom(true, 0.5 * config::render().seat.zoom_seconds);
         seat.place(camera, lens);
         CHECK(lens.vertical_fov < Camera{}.vertical_fov);
-        CHECK(lens.vertical_fov > config::kSeatZoomFov);
+        CHECK(lens.vertical_fov > config::render().seat.zoom_fov());
         seat.zoom(true, 10.0);
         CHECK(turned() < 0.5 * wide);
-        CHECK(std::abs(lens.vertical_fov - config::kSeatZoomFov) < 1e-12);
+        CHECK(std::abs(lens.vertical_fov - config::render().seat.zoom_fov()) < 1e-12);
 
         seat.zoom(false, 10.0);
         seat.place(camera, lens);

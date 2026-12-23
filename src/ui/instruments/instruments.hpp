@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/renderer.hpp"
+#include "render/overlay.hpp"
 #include "ui/imgui_vulkan.hpp"
 #include "ui/instruments/flight_data.hpp"
 
@@ -18,7 +18,7 @@ namespace encke::instruments
     // that draws the dome's overlay and the displays' pages into the one image
     // the renderer shows on them (render/instrument_atlas). It takes no input
     // and keeps no settings.
-    class Instruments final : public Renderer::Overlay
+    class Instruments final : public Overlay
     {
     public:
         Instruments() = default;

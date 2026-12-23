@@ -1,9 +1,11 @@
 #include "core/pch.hpp"
 
+#include "config/physics.hpp"
 #include "physics/components.hpp"
 #include "physics/physics_world.hpp"
 #include "platform/worker_pool.hpp"
-#include "render/config.hpp"
+#include "terrain/chunk_grid.hpp"
+#include "terrain/ground_probe.hpp"
 #include "terrain/planet.hpp"
 #include "world/bodies.hpp"
 #include "world/transform.hpp"
@@ -42,7 +44,7 @@ namespace encke::physics
             registry.emplace<terrain::PlanetTerrain>(earth, terrain::PlanetTerrain{.terrain = terrain});
             propagate_transforms(registry);
 
-            terrain::GroundProbe const probe{*terrain, config::kCollisionLod};
+            terrain::GroundProbe const probe{*terrain, config::physics().collision_lod};
             optional<f64vec3> const    ground =
                 probe.below(f64vec3{0.0, terrain->radius + terrain::height_bound(*terrain) + 100.0, 0.0});
             REQUIRE(ground.has_value());
@@ -52,7 +54,7 @@ namespace encke::physics
             PhysicsWorld physics;
             WorkerPool   pool;
             pool.start(3, "test");
-            physics.init(0, config::kCollisionLod);
+            physics.init(0, config::physics().collision_lod);
 
             entt::entity const box = registry.create();
             registry.emplace<Transform>(box, Transform{.position = *ground + f64vec3{0.0, 60.0, 0.0},
@@ -65,7 +67,7 @@ namespace encke::physics
             // pool included; bounded by the wall clock, not frames.
             auto const deadline = std::chrono::steady_clock::now() + std::chrono::minutes(2);   // takes seconds
             u32        asleep   = 0;
-            while (asleep <= config::kCollisionKeepSteps + 10 && std::chrono::steady_clock::now() < deadline)
+            while (asleep <= config::physics().collision_keep_steps + 10 && std::chrono::steady_clock::now() < deadline)
             {
                 if (pool.drain() == 0 && pool.outstanding() > 0)
                 {
@@ -95,7 +97,7 @@ namespace encke::physics
         registry.emplace<terrain::PlanetTerrain>(earth, terrain::PlanetTerrain{.terrain = terrain});
         propagate_transforms(registry);
 
-        terrain::GroundProbe const probe{*terrain, config::kCollisionLod};
+        terrain::GroundProbe const probe{*terrain, config::physics().collision_lod};
         f64 const                  above = terrain->radius + terrain::height_bound(*terrain) + 100.0;
         optional<f64vec3> const    ground = probe.below(f64vec3{0.0, above, 0.0});
         REQUIRE(ground.has_value());
@@ -111,7 +113,7 @@ namespace encke::physics
         PhysicsWorld physics;
         WorkerPool   pool;
         pool.start(3, "test");
-        physics.init(0, config::kCollisionLod);
+        physics.init(0, config::physics().collision_lod);
         // Colliders stand at world transforms, which the wall has none of yet.
         propagate_transforms(registry);
         physics.add_static_colliders(registry);
@@ -148,12 +150,12 @@ namespace encke::physics
 
         // Two seconds asked to walk along +x: at walking speed, less the
         // moment it takes to get going, over the pole's gentle ground.
-        physics.set_character_input(CharacterInput{.move = f64vec3{config::kWalkSpeed, 0.0, 0.0}});
+        physics.set_character_input(CharacterInput{.move = f64vec3{config::physics().character.walk_speed, 0.0, 0.0}});
         CharacterState const walked = run(120);
         f64 const            along  = walked.feet.x - landed.feet.x;
         CAPTURE(along);
-        CHECK(along > 0.8 * 2.0 * config::kWalkSpeed);
-        CHECK(along < 2.0 * config::kWalkSpeed + 0.1);
+        CHECK(along > 0.8 * 2.0 * config::physics().character.walk_speed);
+        CHECK(along < 2.0 * config::physics().character.walk_speed + 0.1);
         CHECK(walked.on_ground);
 
         // A jump from standing: up about v^2 / 2g, and down again.
@@ -172,19 +174,20 @@ namespace encke::physics
         {
             highest = std::max(highest, glm::dot(run(1).feet - stood.feet, stood.up));
         }
-        f64 const expected = config::kJumpSpeed * config::kJumpSpeed / (2.0 * 9.81);
+        f64 const takeoff  = config::physics().character.jump_speed;
+        f64 const expected = takeoff * takeoff / (2.0 * 9.81);
         CAPTURE(highest, expected);
         CHECK(std::abs(highest - expected) < 0.15);
         CHECK(run(30).on_ground);
 
         // Walked on into the wall: it stops with its capsule against the
         // wall's near face, where it would have gone twice as far.
-        physics.set_character_input(CharacterInput{.move = f64vec3{config::kWalkSpeed, 0.0, 0.0}});
+        physics.set_character_input(CharacterInput{.move = f64vec3{config::physics().character.walk_speed, 0.0, 0.0}});
         f64 const            face    = ground->x + kWall - 0.5;
         CharacterState const stopped = run(180);
         CAPTURE(stopped.feet.x, face);
-        CHECK(stopped.feet.x < face - config::kCharacterRadius + 0.05);
-        CHECK(stopped.feet.x > face - config::kCharacterRadius - 0.1);
+        CHECK(stopped.feet.x < face - config::physics().character.radius + 0.05);
+        CHECK(stopped.feet.x > face - config::physics().character.radius - 0.1);
     }
 
     TEST_CASE("a ship's space holds what is aboard, and lets go of what leaves", "[physics]")
@@ -197,7 +200,7 @@ namespace encke::physics
         registry.emplace<Body>(earth, Body{.radius = terrain->radius, .surface_gravity = 9.81});
         registry.emplace<terrain::PlanetTerrain>(earth, terrain::PlanetTerrain{.terrain = terrain});
 
-        terrain::GroundProbe const probe{*terrain, config::kCollisionLod};
+        terrain::GroundProbe const probe{*terrain, config::physics().collision_lod};
         optional<f64vec3> const    ground =
             probe.below(f64vec3{0.0, terrain->radius + terrain::height_bound(*terrain) + 100.0, 0.0});
         REQUIRE(ground.has_value());
@@ -234,7 +237,7 @@ namespace encke::physics
         PhysicsWorld physics;
         WorkerPool   pool;
         pool.start(3, "test");
-        physics.init(0, config::kCollisionLod);
+        physics.init(0, config::physics().collision_lod);
         physics.add_static_colliders(registry);
         CHECK(physics.ship_spaces() == 1);
 
@@ -290,7 +293,7 @@ namespace encke::physics
         CHECK(physics.character_aboard());
         CHECK(std::abs(glm::dot(physics.character()->feet - in_ship(f64vec3{0.0, 1.0, 0.0}), turn * f64vec3{0.0, 1.0, 0.0})) < 0.05);
 
-        physics.set_character_input(CharacterInput{.move = turn * f64vec3{config::kWalkSpeed, 0.0, 0.0}});
+        physics.set_character_input(CharacterInput{.move = turn * f64vec3{config::physics().character.walk_speed, 0.0, 0.0}});
         run(180);
         physics.set_character_input({});
         run(180);

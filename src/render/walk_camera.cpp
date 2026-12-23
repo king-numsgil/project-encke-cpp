@@ -2,7 +2,7 @@
 
 #include "render/walk_camera.hpp"
 
-#include "render/config.hpp"
+#include "config/physics.hpp"
 #include "world/transform.hpp"
 
 #include <algorithm>
@@ -66,13 +66,14 @@ namespace encke
 
         // Diagonals are no faster than straight lines.
         direction /= std::max(length, 1.0);
-        return direction * (input.sprint ? config::kSprintSpeed : config::kWalkSpeed);
+        config::Physics::Character const& character = config::physics().character;
+        return direction * (input.sprint ? character.sprint_speed : character.walk_speed);
     }
 
     void WalkCamera::place(Transform& camera, f64vec3 const& feet, f64vec3 const& up)
     {
         level(up);
-        camera.position = feet + up * config::kEyeHeight;
+        camera.position = feet + up * config::physics().character.eye_height;
         camera.rotation = glm::normalize(heading_ * glm::angleAxis(pitch_, f64vec3{1.0, 0.0, 0.0}));
     }
 

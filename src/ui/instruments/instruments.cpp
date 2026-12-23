@@ -58,7 +58,7 @@ namespace encke::instruments
         io.DisplaySize   = ImVec2{static_cast<f32>(kAtlasWidth), static_cast<f32>(kAtlasHeight)};
         io.Fonts->AddFontDefaultVector();
         ImGui::StyleColorsDark();
-        return renderer_.init(allocator, device, bindless, Renderer::kInstrumentFormat, frames_in_flight);
+        return renderer_.init(allocator, device, bindless, kAtlasFormat, frames_in_flight);
     }
 
     void Instruments::bake(f32 height)

@@ -3,6 +3,7 @@
 #include "assets/asset_manager.hpp"
 #include "platform/worker_pool.hpp"
 #include "render/scene.hpp"
+#include "terrain/octree.hpp"
 #include "terrain/planet.hpp"
 #include "world/transform.hpp"
 

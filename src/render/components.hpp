@@ -120,7 +120,7 @@ namespace encke
 
     // Beside a Renderable inside something without windows, such as a ship's
     // interior: the star, the sky and the ground do not reach it. It takes
-    // config::kCabinAmbient instead, and lamps as anything does.
+    // render.json's cabin_ambient instead, and lamps as anything does.
     struct Indoors
     {
     };

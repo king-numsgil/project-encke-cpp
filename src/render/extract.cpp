@@ -6,7 +6,7 @@
 #include "core/log.hpp"
 #include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
-#include "render/config.hpp"
+#include "config/render_sizes.hpp"
 #include "render/scene.hpp"
 
 namespace encke

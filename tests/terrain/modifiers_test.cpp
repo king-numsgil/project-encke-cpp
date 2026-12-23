@@ -1,7 +1,8 @@
 #include "core/pch.hpp"
 
+#include "terrain/chunk_grid.hpp"
+#include "terrain/ground_probe.hpp"
 #include "terrain/modifiers.hpp"
-#include "terrain/planet.hpp"
 #include "terrain/terrain_field.hpp"
 
 #include <catch2/catch_test_macros.hpp>

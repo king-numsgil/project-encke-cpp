@@ -22,7 +22,7 @@ namespace encke
         void look(f32vec2 const& pixels);
 
         // Moves toward zoomed in or out for `seconds`, taking
-        // config::kSeatZoomSeconds from one to the other.
+        // render.json's seat.zoom_seconds from one to the other.
         void zoom(bool in, f64 seconds);
 
         // The camera at the eye, a child of the ship, and its field of view.

@@ -1,0 +1,171 @@
+#include "core/pch.hpp"
+
+#include "render/scene.hpp"
+
+#include "assets/asset_manager.hpp"
+#include "core/log.hpp"
+#include "physics/components.hpp"
+#include "render/instrument_atlas.hpp"
+
+#include <algorithm>
+
+// A loaded model's nodes as entities.
+namespace encke
+{
+    void Scene::instantiate(entt::entity root, Model const& model, ModelSpawn const& spawn)
+    {
+        f64vec3 const extent = model.max - model.min;
+        f64 const     widest = std::max({extent.x, extent.y, extent.z});
+        f64 const     scale  = spawn.fit.has_value() && widest > 0.0 ? *spawn.fit / widest
+                                                                     : spawn.scale;
+
+        // In the root's frame, so it is along the root's +Y whatever the
+        // root's orientation.
+        f64vec3 const lift = spawn.rest_on_root ? f64vec3{0.0, -model.min.y * scale, 0.0}
+                                                : f64vec3{0.0};
+
+        using Collision = ModelSpawn::Collision;
+
+        // Parents precede children, so each node's parent entity exists by
+        // the time it is reached, and whether its parent collides.
+        vector<entt::entity> nodes(model.nodes.size(), entt::entity{entt::null});
+        vector<u8>           solid(model.nodes.size(), 0);
+        for (size_t index = 0; index < model.nodes.size(); ++index)
+        {
+            ModelNode const& node = model.nodes[index];
+
+            bool const excluded = (spawn.collision == Collision::Mesh && node.moving) ||
+                                  std::ranges::any_of(spawn.no_collision, [&](string const& prefix) {
+                                      return node.name.starts_with(prefix);
+                                  });
+            solid[index] = spawn.collision != Collision::None && !excluded &&
+                           (!node.parent.has_value() || solid[*node.parent] != 0);
+
+            // Uniform, so it commutes with every rotation above: scaling each
+            // offset and size is exactly scaling the whole model.
+            f32vec3 const size{node.scale * scale};
+
+            bool const top = !node.parent.has_value();
+
+            entt::entity const entity = registry.create();
+            registry.emplace<Transform>(entity, Transform{
+                                                    .position = node.position * scale +
+                                                                (top ? lift : f64vec3{0.0}),
+                                                    .rotation = node.rotation,
+                                                    .scale    = size,
+                                                    .parent   = top ? root : nodes[*node.parent],
+                                                });
+            nodes[index] = entity;
+
+            // A physics shape is never drawn. A box is the node's own; a hull
+            // is each part's, on an entity of its own like a drawn part.
+            if (node.shape.kind != NodeShape::Kind::None)
+            {
+                if (spawn.shapes_ship == entt::null)
+                {
+                    continue;
+                }
+                physics::ShipShape const piece{
+                    .role  = node.name.starts_with("VOL_") ? physics::ShipShape::Role::Volume
+                                                           : physics::ShipShape::Role::Hull,
+                    .ship  = spawn.shapes_ship,
+                    .shape = node.shape,
+                    .mesh  = nullptr,
+                };
+                if (node.shape.kind == NodeShape::Kind::Box)
+                {
+                    registry.emplace<physics::ShipShape>(entity, piece);
+                }
+                else if (node.mesh.has_value())
+                {
+                    for (ModelPart const& part : model.meshes[*node.mesh].parts)
+                    {
+                        entt::entity const hull = registry.create();
+                        registry.emplace<Transform>(hull, Transform{.scale = size, .parent = entity});
+                        physics::ShipShape with_mesh = piece;
+                        with_mesh.mesh               = part.collision;
+                        registry.emplace<physics::ShipShape>(hull, std::move(with_mesh));
+                    }
+                }
+                continue;
+            }
+
+            if (!node.mesh.has_value())
+            {
+                continue;
+            }
+
+            // One entity per part, as an entity draws one mesh. Scale is not
+            // inherited, so each repeats the node's.
+            for (ModelPart const& part : model.meshes[*node.mesh].parts)
+            {
+                entt::entity const drawn = registry.create();
+                registry.emplace<Transform>(drawn, Transform{.scale = size, .parent = entity});
+                registry.emplace<Renderable>(drawn, Renderable{
+                                                        .mesh      = part.mesh,
+                                                        .material  = part.material,
+                                                        .albedo    = part.albedo,
+                                                        .roughness = part.roughness,
+                                                        .emissive  = part.emissive * spawn.luminance,
+                                                        .metallic  = part.metallic,
+                                                    });
+                if (spawn.indoors)
+                {
+                    registry.emplace<Indoors>(drawn);
+                }
+                if (node.dome.has_value())
+                {
+                    registry.emplace<ViewScreen>(drawn, ViewScreen{
+                                                            .azimuth        = node.dome->azimuth,
+                                                            .elevation_low  = node.dome->elevation_low,
+                                                            .elevation_high = node.dome->elevation_high,
+                                                        });
+                }
+                if (optional<u32> const slot = instruments::mfd_named(node.screen))
+                {
+                    registry.emplace<InstrumentScreen>(drawn, InstrumentScreen{.slot = *slot});
+                }
+                if (solid[index] != 0 && part.collision != nullptr)
+                {
+                    registry.emplace<physics::StaticCollider>(
+                        drawn, physics::StaticCollider{
+                                   .shape = spawn.collision == Collision::Mesh ? physics::StaticCollider::Shape::Mesh
+                                                                               : physics::StaticCollider::Shape::Hull,
+                                   .mesh  = part.collision,
+                                   .space = spawn.collision_space,
+                                   .world = spawn.collide_in_world,
+                               });
+                }
+            }
+        }
+
+        // Spawned by the next update, under the node, which may be before
+        // their model is Ready.
+        for (ModelSpawn::Attachment const& attachment : spawn.attachments)
+        {
+            auto const found = std::ranges::find(model.nodes, attachment.node, &ModelNode::name);
+            if (found == model.nodes.end())
+            {
+                log::warn("scene: no node %s to attach a model to", attachment.node.c_str());
+                continue;
+            }
+            entt::entity const child = registry.create();
+            registry.emplace<Transform>(
+                child, Transform{.parent = nodes[static_cast<size_t>(found - model.nodes.begin())]});
+            registry.emplace<ModelSpawn>(child, ModelSpawn{
+                                                    .model        = attachment.model,
+                                                    .scale        = scale,
+                                                    .fit          = std::nullopt,
+                                                    .rest_on_root = false,
+                                                    .luminance    = spawn.luminance,
+                                                    .collision        = attachment.collision,
+                                                    .no_collision     = {},
+                                                    .collision_space  = spawn.collision_space,
+                                                    .collide_in_world = spawn.collide_in_world,
+                                                    .shapes_ship      = spawn.shapes_ship,
+                                                    .indoors          = spawn.indoors,
+                                                    .attachments      = {},
+                                                });
+        }
+    }
+}

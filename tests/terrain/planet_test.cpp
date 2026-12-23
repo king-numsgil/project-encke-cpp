@@ -1,7 +1,8 @@
 #include "core/pch.hpp"
 
-#include "render/config.hpp"
-#include "terrain/planet.hpp"
+#include "config/terrain.hpp"
+#include "terrain/chunk_grid.hpp"
+#include "terrain/ground_probe.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -68,7 +69,7 @@ namespace encke::terrain
         }
         REQUIRE(with_surface > 20);
 
-        for (f64 const factor : {config::kTerrainCullFactor, 0.3})
+        for (f64 const factor : {config::terrain().cull_factor, 0.3})
         {
             ChunkPlan const plan = plan_chunks(sampler, kLod, factor);
 
@@ -85,7 +86,7 @@ namespace encke::terrain
 
             CAPTURE(factor, plan.kept.size(), plan.culled.size(), plan.culled_frontier.size(),
                     culled_with_surface, frontier_with_surface);
-            if (factor == config::kTerrainCullFactor)
+            if (factor == config::terrain().cull_factor)
             {
                 // The factor the app uses.
                 CHECK(culled_with_surface == 0);
@@ -103,7 +104,7 @@ namespace encke::terrain
     TEST_CASE("the example planet's field stays as steep as the cull factor trusts", "[terrain][planet]")
     {
         // The cull takes |SDF| at a chunk's centre over
-        // config::kTerrainCullFactor as a distance no surface is nearer than,
+        // terrain.json's cull_factor as a distance no surface is nearer than,
         // across the half-diagonal of a chunk. What it trusts is the field's
         // slope over that distance, not over one voxel, where the detail
         // octaves are far steeper. Measured at the surface, where it is
@@ -155,7 +156,7 @@ namespace encke::terrain
             // as terrain.
             if (lod > 0)
             {
-                CHECK(steepest < config::kTerrainCullFactor);
+                CHECK(steepest < config::terrain().cull_factor);
             }
         }
     }

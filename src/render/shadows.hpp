@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/config.hpp"
+#include "config/shadow_sizes.hpp"
 #include "render/extract.hpp"
 
 namespace encke

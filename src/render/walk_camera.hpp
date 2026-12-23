@@ -4,17 +4,6 @@ namespace encke
 {
     struct Transform;
 
-    // How the camera gets about: on foot as a character on the ground, flying
-    // free (FlyCamera), or in the pilot's seat, flying the ship (SeatCamera).
-    // X toggles between the jetpack and whichever of the others the scene
-    // starts in.
-    enum class Movement : u32
-    {
-        Walk    = 0,
-        Jetpack = 1,
-        Seat    = 2,
-    };
-
     // One frame of walking input, already gathered from the devices.
     struct WalkInput
     {
@@ -44,7 +33,7 @@ namespace encke
         // along the ground, world space, m/s.
         f64vec3 steer(WalkInput const& input, f64vec3 const& up);
 
-        // The camera at config::kEyeHeight above `feet`, looking where the
+        // The camera at physics.json's eye_height above `feet`, looking where the
         // character looks. The camera must be a root.
         void place(Transform& camera, f64vec3 const& feet, f64vec3 const& up);
 

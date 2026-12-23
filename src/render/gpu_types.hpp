@@ -34,7 +34,7 @@ namespace encke::gpu
                                      // w 1 to take a pixel's cascade as the first whose map holds
                                      // it, 0 by its view depth against each cascade's far
 
-        // Auto-exposure; see render/config.hpp for what each one means.
+        // Auto-exposure; see assets/config/render.json for what each one means.
         f32vec4 exposure_range;      // x log2 min luminance, y log2 range, z low, w high percentile
         f32vec4 exposure_adapt;      // x frame seconds, y speed brighter, z darker, w compensation EV
         f32vec4 exposure_limits;     // x min EV100, y max EV100, z 1 = jump to target,

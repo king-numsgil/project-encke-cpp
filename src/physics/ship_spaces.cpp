@@ -1,0 +1,351 @@
+#include "core/pch.hpp"
+
+#include "physics/world_impl.hpp"
+
+#include "config/physics.hpp"
+#include "config/physics_sizes.hpp"
+#include "core/log.hpp"
+#include "physics/components.hpp"
+#include "physics/gravity.hpp"
+#include "physics/ship_flight.hpp"
+#include "world/transform.hpp"
+
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
+
+#include <algorithm>
+#include <utility>
+
+// The ships: a space for each, their hulls and volumes, their flight, and what
+// moves between them and the world.
+namespace encke::physics
+{
+    Space* PhysicsWorld::Impl::find(entt::entity ship)
+    {
+        for (std::unique_ptr<Space>& space : spaces)
+        {
+            if (space->ship == ship)
+            {
+                return space.get();
+            }
+        }
+        return nullptr;
+    }
+
+    Space& PhysicsWorld::Impl::space_of(entt::entity ship)
+    {
+        Space* const space = find(ship);
+        return space != nullptr ? *space : world();
+    }
+
+    Space const& PhysicsWorld::Impl::containing(f64vec3 const& point, f64 radius) const
+    {
+        for (size_t index = 1; index < spaces.size(); ++index)
+        {
+            if (spaces[index]->distance(spaces[index]->to_local(point)) < radius)
+            {
+                return *spaces[index];
+            }
+        }
+        return world();
+    }
+
+    Space& PhysicsWorld::Impl::containing(f64vec3 const& point, f64 radius)
+    {
+        return const_cast<Space&>(std::as_const(*this).containing(point, radius));
+    }
+
+    Space& PhysicsWorld::Impl::destination(f64vec3 const& point, f64 radius, Space& current)
+    {
+        if (!current.world() &&
+            current.distance(current.to_local(point)) < radius + config::physics().ship_space_hysteresis)
+        {
+            return current;
+        }
+        for (size_t index = 1; index < spaces.size(); ++index)
+        {
+            Space& space = *spaces[index];
+            if (&space != &current && space.distance(space.to_local(point)) < radius)
+            {
+                return space;
+            }
+        }
+        return world();
+    }
+
+    void PhysicsWorld::Impl::sync(entt::registry const& registry, optional<f64> elapsed)
+    {
+        for (auto const [entity, ship, world_transform] : registry.view<ShipSpace const, WorldTransform const>().each())
+        {
+            Space* space = find(entity);
+            if (space == nullptr)
+            {
+                auto made    = std::make_unique<Space>();
+                made->ship   = entity;
+                made->system = make_system(config::kShipMaxBodies);
+                space        = made.get();
+                spaces.push_back(std::move(made));
+                log::info("physics: a ship's space, %.0f t", ship.mass / 1000.0);
+            }
+
+            // A ship with a body follows it step by step instead.
+            if (space->body || (space->placed && !elapsed.has_value()))
+            {
+                continue;
+            }
+            if (space->placed && *elapsed > 0.0)
+            {
+                f64 const     dt       = *elapsed;
+                f64vec3 const velocity = (world_transform.position - space->position) / dt;
+                space->acceleration    = (velocity - space->velocity) / dt;
+                space->velocity        = velocity;
+
+                f64quat turn = world_transform.rotation * glm::conjugate(space->rotation);
+                if (turn.w < 0.0)
+                {
+                    turn = -turn;
+                }
+                f64 const angle = glm::angle(turn);
+                space->spin     = angle > 1.0e-12 ? glm::axis(turn) * (angle / dt) : f64vec3{0.0};
+            }
+            space->position = world_transform.position;
+            space->rotation = world_transform.rotation;
+            space->placed   = true;
+            space->gravity  = space->vector_to_local(gravity_at(registry, space->position) - space->acceleration);
+        }
+    }
+
+    void PhysicsWorld::Impl::take_shapes(entt::registry& registry)
+    {
+        vector<entt::entity> taken;
+        for (entt::entity const entity :
+             in_entity_order(registry.view<ShipShape const, WorldTransform const>(entt::exclude<ShipShapeTaken>)))
+        {
+            ShipShape const&      piece           = registry.get<ShipShape>(entity);
+            WorldTransform const& world_transform = registry.get<WorldTransform>(entity);
+            Space* const          space           = find(piece.ship);
+            if (space == nullptr || piece.ship == entt::null)
+            {
+                continue;
+            }
+            taken.push_back(entity);
+
+            auto const [position, rotation] = pose_in_ship(registry, entity, piece.ship);
+            f64vec3 const scale{world_transform.scale};
+
+            if (piece.role == ShipShape::Role::Volume)
+            {
+                space->volumes.push_back(volume_from(piece.shape, piece.mesh.get(), position, rotation, scale));
+                continue;
+            }
+
+            if (JPH::ShapeRefC const shape = hull_piece_shape(piece, scale); shape != nullptr)
+            {
+                space->hull.push_back(HullPiece{shape, position, rotation});
+            }
+        }
+        for (entt::entity const entity : taken)
+        {
+            registry.emplace<ShipShapeTaken>(entity);
+        }
+
+        for (size_t index = 1; index < spaces.size(); ++index)
+        {
+            Space& space = *spaces[index];
+            if (!space.body && !space.hull.empty())
+            {
+                make_ship_body(registry, space);
+            }
+        }
+    }
+
+    void PhysicsWorld::Impl::make_ship_body(entt::registry& registry, Space& space)
+    {
+        JPH::StaticCompoundShapeSettings compound;
+        for (HullPiece const& piece : space.hull)
+        {
+            compound.AddShape(to_jolt_vector(piece.position), to_jolt(piece.rotation), piece.shape);
+        }
+        JPH::ShapeSettings::ShapeResult const result = compound.Create();
+        if (!result.IsValid())
+        {
+            log::error("physics: a ship's hull was not made: %s", result.GetError().c_str());
+            space.hull.clear();
+            return;
+        }
+
+        f64 const          mass  = registry.get<ShipSpace>(space.ship).mass;
+        JPH::AABox const   box   = result.Get()->GetLocalBounds();
+        f64 const          bound = std::max(glm::length(from_jolt_vector(box.mMin)),
+                                            glm::length(from_jolt_vector(box.mMax)));
+        JPH::BodyCreationSettings settings = dynamic_settings(registry.get<Transform>(space.ship), result.Get());
+        if (mass > 0.0)
+        {
+            settings.mOverrideMassProperties       = JPH::EOverrideMassProperties::CalculateInertia;
+            settings.mMassPropertiesOverride.mMass = static_cast<f32>(mass);
+        }
+        if (registry.all_of<ShipFlight>(space.ship))
+        {
+            // In vacuum it keeps the velocity and spin it has, however
+            // slow: no drag, and no sleep, which would stop a drift under
+            // 3 cm/s dead.
+            settings.mLinearDamping     = 0.0f;
+            settings.mAngularDamping    = 0.0f;
+            settings.mMaxLinearVelocity = static_cast<f32>(config::physics().flight.max_speed);
+            settings.mAllowSleeping     = false;
+        }
+        add_body(registry, space.ship, settings, bound);
+        space.body = true;
+        space.hull.clear();
+        log::info("physics: a ship's hull of %zu pieces, %.0f t, %.1f m from its origin at most",
+                  compound.mSubShapes.size(), mass / 1000.0, bound);
+    }
+
+    void PhysicsWorld::Impl::follow_ships(entt::registry const& registry, f64 dt)
+    {
+        JPH::BodyInterface const& bodies = world().system->GetBodyInterfaceNoLock();
+        for (size_t index = 1; index < spaces.size(); ++index)
+        {
+            Space& space = *spaces[index];
+            if (!space.body)
+            {
+                continue;
+            }
+            RigidBody const& rigid = registry.get<RigidBody>(space.ship);
+            JPH::BodyID const id   = body_id(rigid);
+
+            JPH::RVec3 position;
+            JPH::Quat  rotation;
+            bodies.GetPositionAndRotation(id, position, rotation);
+            f64vec3 const velocity = from_jolt_vector(bodies.GetLinearVelocity(id));
+
+            space.acceleration = space.placed ? (velocity - space.velocity) / dt : f64vec3{0.0};
+            space.velocity     = velocity;
+            space.spin         = from_jolt_vector(bodies.GetAngularVelocity(id));
+            space.position     = from_jolt(position);
+            space.rotation     = from_jolt(rotation);
+            space.placed       = true;
+            space.gravity = space.vector_to_local(gravity_at(registry, space.position) - space.acceleration);
+        }
+    }
+
+    void PhysicsWorld::Impl::fly_ships(entt::registry& registry, f64 dt)
+    {
+        still_ships = 0;
+        for (size_t index = 1; index < spaces.size(); ++index)
+        {
+            Space const&      space  = *spaces[index];
+            ShipFlight* const flight = registry.try_get<ShipFlight>(space.ship);
+            if (!space.body || flight == nullptr)
+            {
+                continue;
+            }
+            JPH::BodyLockWrite lock{world().system->GetBodyLockInterfaceNoLock(),
+                                    body_id(registry.get<RigidBody>(space.ship))};
+            if (!lock.Succeeded())
+            {
+                continue;
+            }
+            JPH::Body&         body     = lock.GetBody();
+            f64quat const      rotation = from_jolt(body.GetRotation());
+            f64vec3 const      spin     = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity());
+            FlightDemand const demand   = fly(flight->controls, spin, dt);
+
+            body.AddForce(to_jolt_vector(rotation * demand.acceleration) /
+                          body.GetMotionProperties()->GetInverseMass());
+            body.SetAngularVelocityClamped(to_jolt_vector(rotation * demand.spin));
+
+            flight->velocity     = from_jolt_vector(body.GetLinearVelocity());
+            flight->spin         = pilot_rates(demand.spin);
+            flight->acceleration = demand.acceleration;
+
+            f64vec3 const none{0.0};
+            if (flight->velocity == none && demand.spin == none && demand.acceleration == none)
+            {
+                ++still_ships;
+            }
+        }
+    }
+
+    void PhysicsWorld::Impl::move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to)
+    {
+        JPH::BodyID const         id = body_id(rigid);
+        JPH::BodyCreationSettings settings;
+        {
+            JPH::BodyLockRead const lock{from.system->GetBodyLockInterfaceNoLock(), id};
+            if (!lock.Succeeded())
+            {
+                return;
+            }
+            settings = lock.GetBody().GetBodyCreationSettings();
+        }
+
+        f64vec3 const point = from.to_world(from_jolt(settings.mPosition));
+        f64quat const turn  = from.rotation * from_jolt(settings.mRotation);
+        f64vec3 const velocity =
+            from.vector_to_world(from_jolt_vector(settings.mLinearVelocity)) + from.carried(point);
+        f64vec3 const spin = from.vector_to_world(from_jolt_vector(settings.mAngularVelocity)) + from.spin;
+
+        settings.mPosition        = to_jolt(to.to_local(point));
+        settings.mRotation        = to_jolt(glm::conjugate(to.rotation) * turn);
+        settings.mLinearVelocity  = to_jolt_vector(to.vector_to_local(velocity - to.carried(point)));
+        settings.mAngularVelocity = to_jolt_vector(to.vector_to_local(spin - to.spin));
+
+        JPH::BodyID const moved = to.system->GetBodyInterface().CreateAndAddBody(settings, JPH::EActivation::Activate);
+        if (moved.IsInvalid())
+        {
+            log::error("physics: out of bodies; one stays where it was");
+            return;
+        }
+        JPH::BodyInterface& source = from.system->GetBodyInterface();
+        source.RemoveBody(id);
+        source.DestroyBody(id);
+
+        auto const carry  = [&](f64vec3 const& p) { return to.to_local(from.to_world(p)); };
+        auto const rotate = [&](f64quat const& q) { return glm::conjugate(to.rotation) * (from.rotation * q); };
+        rigid.previous_position = carry(rigid.previous_position);
+        rigid.position          = carry(rigid.position);
+        rigid.previous_rotation = rotate(rigid.previous_rotation);
+        rigid.rotation          = rotate(rigid.rotation);
+        rigid.body              = moved.GetIndexAndSequenceNumber();
+        rigid.space             = to.ship;
+        transform.parent        = to.ship;
+
+        log::info("physics: a body moved into %s", to.world() ? "the world" : "a ship");
+    }
+
+    void PhysicsWorld::Impl::transfer(entt::registry& registry)
+    {
+        if (spaces.size() < 2)
+        {
+            return;
+        }
+        // Bodies by their bounding sphere; a ship itself stays in the world.
+        for (auto const [entity, rigid, transform] :
+             registry.view<RigidBody, Transform>(entt::exclude<ShipSpace>).each())
+        {
+            if (!rigid.added)
+            {
+                continue;
+            }
+            Space& from = space_of(rigid.space);
+            Space& to   = destination(from.to_world(rigid.position), rigid.bound, from);
+            if (&to != &from)
+            {
+                move_body(rigid, transform, from, to);
+            }
+        }
+
+        // The character by its capsule's middle and radius.
+        if (character && !character_held)
+        {
+            config::Physics::Character const& body = config::physics().character;
+
+            f64vec3 const middle = feet() + character_space->vector_to_world(character_up) * (0.5 * body.height);
+            Space& to = destination(middle, body.radius, *character_space);
+            if (&to != character_space)
+            {
+                move_character(to);
+            }
+        }
+    }
+}

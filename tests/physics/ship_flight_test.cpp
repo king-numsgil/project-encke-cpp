@@ -1,10 +1,10 @@
 #include "core/pch.hpp"
 
+#include "config/physics.hpp"
 #include "physics/components.hpp"
 #include "physics/physics_world.hpp"
 #include "physics/ship_flight.hpp"
 #include "platform/worker_pool.hpp"
-#include "render/config.hpp"
 #include "world/transform.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -13,7 +13,8 @@ namespace encke::physics
 {
     namespace
     {
-        constexpr f64 kStep = 1.0 / config::kPhysicsHz;
+        // The controller's alone; any step would do.
+        constexpr f64 kStep = 1.0 / 60.0;
 
         // The pilot's directions in the ship's frame.
         f64vec3 const kAhead{0.0, 1.0, 0.0};
@@ -36,15 +37,18 @@ namespace encke::physics
         auto const push = [](FlightControls const& controls) {
             return fly(controls, f64vec3{0.0}, kStep).acceleration;
         };
-        CHECK(push({.thrust = 1.0}) == kAhead * config::kDriveAcceleration);
-        CHECK(push({.thrust = 5.0}) == kAhead * config::kDriveAcceleration);
-        CHECK(push({.thrust = -1.0}) == -kAhead * config::kRcsAcceleration);
-        CHECK(push({.thrust = 1.0, .boost = true}) == kAhead * config::kBoostAcceleration);
-        CHECK(push({.thrust = 0.5, .boost = true}) == kAhead * (0.5 * config::kBoostAcceleration));
+        f64 const drive = config::physics().flight.drive_acceleration();
+        f64 const boost = config::physics().flight.boost_acceleration();
+        f64 const rcs   = config::physics().flight.rcs_acceleration();
+        CHECK(push({.thrust = 1.0}) == kAhead * drive);
+        CHECK(push({.thrust = 5.0}) == kAhead * drive);
+        CHECK(push({.thrust = -1.0}) == -kAhead * rcs);
+        CHECK(push({.thrust = 1.0, .boost = true}) == kAhead * boost);
+        CHECK(push({.thrust = 0.5, .boost = true}) == kAhead * (0.5 * boost));
         CHECK(push({.boost = true}) == f64vec3{0.0});
-        CHECK(push({.thrust = -1.0, .boost = true}) == -kAhead * config::kRcsAcceleration);
-        CHECK(push({.strafe = f64vec2{1.0, 0.0}}) == kRight * config::kRcsAcceleration);
-        CHECK(push({.strafe = f64vec2{0.0, 1.0}}) == kUp * config::kRcsAcceleration);
+        CHECK(push({.thrust = -1.0, .boost = true}) == -kAhead * rcs);
+        CHECK(push({.strafe = f64vec2{1.0, 0.0}}) == kRight * rcs);
+        CHECK(push({.strafe = f64vec2{0.0, 1.0}}) == kUp * rcs);
     }
 
     TEST_CASE("assist reaches the rate asked and stops dead; raw keeps its spin", "[flight]")
@@ -60,9 +64,9 @@ namespace encke::physics
         // Half a stick, half the rate, which takes 5 s to reach.
         FlightControls const half{.turn = f64vec3{0.5, 0.0, 0.0}};
         run(half, 2.5);
-        CHECK(std::abs(pilot_rates(spin).x - 0.25 * config::kTurnRate) < 1e-2);
+        CHECK(std::abs(pilot_rates(spin).x - 0.25 * config::physics().flight.turn_rate()) < 1e-2);
         run(half, 5.0);
-        CHECK(std::abs(pilot_rates(spin).x - 0.5 * config::kTurnRate) < 1e-12);
+        CHECK(std::abs(pilot_rates(spin).x - 0.5 * config::physics().flight.turn_rate()) < 1e-12);
         run({}, 6.0);
         CHECK(spin == f64vec3{0.0});
 
@@ -96,7 +100,7 @@ namespace encke::physics
         PhysicsWorld physics;
         WorkerPool   pool;
         pool.start(1, "test");
-        physics.init(0, config::kCollisionLod);
+        physics.init(0, config::physics().collision_lod);
         physics.add_static_colliders(registry);
 
         auto const run = [&](FlightControls const& controls, u32 steps) {
@@ -119,7 +123,7 @@ namespace encke::physics
         run({}, 1);
         f64vec3 const fast = velocity();
         CAPTURE(glm::length(fast));
-        CHECK(glm::length(fast - facing * kAhead * config::kDriveAcceleration * 60.0) < 0.1);
+        CHECK(glm::length(fast - facing * kAhead * config::physics().flight.drive_acceleration() * 60.0) < 0.1);
 
         // Coasting keeps it, and is not idle.
         run({}, 600);

@@ -24,6 +24,8 @@ namespace encke::instruments
     inline constexpr u32 kAtlasWidth  = 2048;
     inline constexpr u32 kAtlasHeight = 1536;
 
+    inline constexpr VkFormat kAtlasFormat = VK_FORMAT_R8G8B8A8_SRGB;
+
     // 120 by 60 degrees, so texels are square in angle.
     inline constexpr Region kDome{0, 0, 2048, 1024};
 

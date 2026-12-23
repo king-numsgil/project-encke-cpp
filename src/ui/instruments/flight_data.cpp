@@ -3,7 +3,7 @@
 #include "ui/instruments/flight_data.hpp"
 
 #include "physics/ship_flight.hpp"
-#include "render/config.hpp"
+#include "config/render.hpp"
 #include "render/scene.hpp"
 #include "ui/instruments/style.hpp"
 #include "world/bodies.hpp"
@@ -62,7 +62,7 @@ namespace encke::instruments
             .rates    = glm::degrees(flight->spin),
             .assist   = flight->controls.assist,
             .bow      = star_angles(sensor->rotation * f64vec3{0.0, 0.0, 1.0}),
-            .prograde = speed > config::kHeadingMinSpeed
+            .prograde = speed > config::render().instruments.heading_min_speed
                             ? optional<f64vec3>{glm::conjugate(sensor->rotation) * (flight->velocity / speed)}
                             : nullopt,
             .dome     = dome,
