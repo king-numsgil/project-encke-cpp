@@ -86,11 +86,14 @@ design changes: a new decision, a gap closed or found.
 
 ```
 src/
-  main.cpp            entry point; constructs App and nothing else
-  app.{hpp,cpp}       composition root: owns everything, runs the frame loop
+  main.cpp            entry point; reads the options and the config, runs App
+  app.{hpp,cpp}       composition root: owns everything, runs the frame loop;
+                      app_{input,movement,ui,scenario}.cpp have the rest by subject
+  config/             tuning values from assets/config/*.json, read once at startup;
+                      *_sizes.hpp, the capacities, which stay constexpr
   core/               pch, types prelude, log, the allocator hook, ASan options
   platform/           window and events (SDL3), cpu topology, thread priority/names, worker pool,
-                      joysticks, their JSONL log and the probe (--input-probe)
+                      joysticks, their JSONL log and the probe (--input-probe), the frame limiter
   vulkan/             context, device, VMA allocator, bindless set, buffers, images, textures,
                       staging arena, swapchain, timestamps
   input/              the action layer: controls, modifiers, triggers, binding layers, the
@@ -99,20 +102,23 @@ src/
                       instruments/, the ship's displays and the dome's overlay
   world/              Transform and WorldTransform; Star, Body, Atmosphere
   assets/             handles, AssetManager, the asset worker, Model
-  render/             camera, fly and walk cameras, scene, components, extract, debug lines,
-                      materials, glTF, pixels, meshes, geometry pool, config, shadows,
-                      gpu types, pipelines, renderer
+  render/             camera, fly and walk cameras, scene (scene_*.cpp: each scene's builder),
+                      components, extract, debug lines, materials, glTF, pixels, meshes,
+                      geometry pool, gpu types, pipelines, the renderer (renderer_*.cpp) and
+                      its shadow pass, atmosphere pass and asset streamer
   physics/            components (RigidBody, StaticCollider, ShipSpace, ShipShape), PhysicsWorld
-  scenario/           scenario files read with glaze
+                      and what it is made of (docs/physics.md)
+  scenario/           scenario files, and the runner that steps through them
   terrain/            noise, macro field, terrain field, modifiers, Surface Nets, ground,
-                      surface maps, planet and octree, benchmark (--headless, --sweep)
+                      surface maps, chunk grid and meshes, octree (octree*.cpp), benchmark
+                      (--headless, --sweep)
 shaders/              Slang: one file per pass family; lib/ holds what several share
 tests/                Catch2, mirroring src/
 scenarios/            scenario files, tracked; compare.ps1; out/ and reference/ gitignored
 docs/                 subsystem design; see above
 ports/                vcpkg overlay ports: fastnoise2 (three patches), joltphysics
 assets/               textures/ (ambientCG), models/, torchship/, input/ (default bindings);
-                      binaries in Git LFS
+                      config/ (tuning values); binaries in Git LFS
 cache/                baked surface maps, gitignored; `encke --clear-cache` empties it
 ```
 
@@ -138,10 +144,10 @@ Each of these has cost a debugging session. They fail without an error.
   translations, and only the small result is narrowed. Lights and shadow
   maps likewise. A shader that receives a world-space position is a bug. The
   planet's pole is at (1e6, 2.5e5, -7e5) on purpose; set `kWorldOrigin` in
-  `render/scene.cpp` to zero and the render must not change.
+  `render/scene_build.hpp` to zero and the render must not change.
 - Depth is reversed-Z on `D32_SFLOAT`, and four things must agree:
   `glm::perspective` with near and far swapped, clear to `0.0`
-  (`DepthTarget::kClearDepth`), compare `GREATER_OR_EQUAL`, the float
+  (`kClearDepth`, `render/formats.hpp`), compare `GREATER_OR_EQUAL`, the float
   format. Break one and geometry vanishes or z-fights; a normal projection
   with `GREATER` draws far surfaces, which back-face culling can disguise.
   Shadow maps are reversed too, so their bias is negative.
@@ -234,6 +240,9 @@ cannot share a process (`run.ps1` splits by scene itself), and an
   depends on the terrain and asset workers, so anything it lets through
   still in motion lands wherever that count leaves it. A 5 ms sleep a frame
   is a quick way to test for it.
+- **One Encke at a time**, and no build or test run beside it: each field run
+  takes every thread for terrain, so two are slower than one after the other
+  and run the machine hot.
 - **Do not run a scenario ending in `interactive` unattended**: it never
   quits (`boxes.json` is one).
 - Clustered against brute force (`debug_views.json`) is the check for any
@@ -328,6 +337,13 @@ is clang, which compiles in-process.
   - A quaternion constructs `(w, x, y, z)` but stores `x, y, z, w`.
   - `GLM_ENABLE_EXPERIMENTAL` is on for `gtx/`, which has no stability
     promise between releases.
+- **Keep incremental builds cheap.** One subject a file; split one that has
+  grown a second. Glaze goes only in `*_json.cpp`: it is the slowest thing to
+  compile here. A header others name an enum or a small struct from holds
+  only that (`render/view_options.hpp`), and includes no more than it needs.
+- A number to tune goes in `assets/config/*.json`, with its comment, and in
+  the struct in `config/`; every key is required and unknown ones are errors.
+  One an array or buffer is sized by goes in `config/*_sizes.hpp`.
 - A glaze-reflected type must not be in an anonymous namespace.
 - The one asset worker and the terrain worker pool are the only threads
   besides the main thread and Jolt's; only the main thread touches the

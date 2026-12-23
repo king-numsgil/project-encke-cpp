@@ -1,0 +1,107 @@
+// The renderer's tuning values, read once at startup (src/config/render.hpp).
+// Every key must be here and none other. Sizes and capacities, which buffers
+// and arrays are made from, are constants in src/config/*_sizes.hpp.
+{
+    // Logarithmic slices between these distances, metres, spend cluster depth
+    // resolution close to the camera, where local lights are. Past `far`
+    // everything shares the last slice.
+    "clusters": {
+        "near": 0.1,
+        "far":  400.0
+    },
+
+    "sensor": {
+        // Drawn only while its screen is in view and its bounds within this
+        // many metres of the camera: from the bridge, not from the field.
+        "range": 12.0,
+        // A view screen's white, cd/m^2: a bright display, near the ship's
+        // other screens, which are exported at 2.7 times the ship's 500.
+        "luminance": 1000.0
+    },
+
+    // The light of a cabin (render/components.hpp Indoors), from every side
+    // alike, cd/m^2: a stand-in for its panels, which glow at 3000 and light
+    // nothing, until there are lamps aboard. A little warm of white. Brighter
+    // than a room is, so it can be read beside a view dome full of sunlit
+    // Earth, or at a daylight exposure.
+    "cabin_ambient": [1000.0, 950.0, 875.0],
+
+    "instruments": {
+        // The white of the ship's displays (ui/instruments), cd/m^2.
+        "luminance": 1500.0,
+        // Slower than this, m/s, a flown ship's view screens mark no heading.
+        "heading_min_speed": 0.05
+    },
+
+    // Zoomed in from the pilot's seat: the vertical field of view, and how
+    // long it takes to get there. 30 degrees makes things some 2.6 times
+    // larger.
+    "seat": {
+        "zoom_fov_degrees": 30.0,
+        "zoom_seconds":     0.15
+    },
+
+    // Capped further by the device's maxSamplerAnisotropy.
+    "max_anisotropy": 16.0,
+
+    // The sun's angular radius as seen from the Earth, radians, for its disk
+    // in the sky: 0.2666 degrees.
+    "sun_angular_radius": 0.004653,
+
+    "shadows": {
+        // Past `distance`, metres, the sun is unshadowed; the last
+        // `fade_fraction` of it fades out so the edge does not show. Splits
+        // blend logarithmic and uniform by `split_lambda` (1 is fully
+        // logarithmic).
+        "distance":      150.0,
+        "split_lambda":  0.75,
+        "fade_fraction": 0.1,
+        // How far past a cascade's bounding sphere, toward the sun, casters
+        // are still rendered at their true depth. Anything nearer than that is
+        // clamped to the near plane by depth clamp, which keeps it casting.
+        "caster_margin": 200.0,
+        // A spot's near plane, metres.
+        "spot_near": 0.05,
+        // Rasterisation bias is negative because depth is reversed: pushing an
+        // occluder away from the light makes its depth smaller. The normal
+        // offset is in shadow-map texels, applied to the receiver along its
+        // normal.
+        "bias_constant": -2.0,
+        "bias_slope":    -2.5,
+        "normal_offset": 1.5
+    },
+
+    "taa": {
+        // The jitter cycles through this many Halton (2, 3) points, and a
+        // capture waits this many frames after discarding the history, one
+        // whole cycle, so it is the same image whatever ran before.
+        "jitter_count": 16,
+        // Contrast Adaptive Sharpening in tonemap, 0 to 1, to give back what
+        // the history blend softens. Only with TAA on.
+        "sharpness": 0.5
+    },
+
+    "exposure": {
+        // Off: the scene's fixed Scene::ev100 is used instead.
+        "automatic": true,
+        // The luminance histogram covers log2 luminance from `log_min` over
+        // `log_range` stops. Anything darker, such as empty sky, lands in bin
+        // 0 and is ignored, so staring into space does not drag the exposure
+        // up without limit.
+        "log_min":   -8.0,
+        "log_range": 30.0,
+        // The average skips the darkest and brightest pixels, as fractions of
+        // the counted ones, so a lamp or a pool of shade does not swing it.
+        "low_percentile":  0.10,
+        "high_percentile": 0.95,
+        // Limits on the EV100 the camera will adapt to, and a bias applied
+        // after metering: positive brightens the image.
+        "min_ev":       -2.0,
+        "max_ev":       18.0,
+        "compensation": 0.0,
+        // Adaptation rate, per second, toward the metered EV. Like an eye,
+        // faster when the scene gets brighter than when it gets darker.
+        "speed_brighter": 3.0,
+        "speed_darker":   1.0
+    }
+}

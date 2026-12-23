@@ -1,17 +1,37 @@
 # Physics and movement
 
 `physics::PhysicsWorld` runs Jolt, built double precision and deterministic
-(see `docs/dependencies.md`): a fixed `config::kPhysicsHz` (60) steps a
-second, positions in f64 world space end to end. An entity with a
+(see `docs/dependencies.md`): a fixed `step_hz` (60) steps a second,
+positions in f64 world space end to end. An entity with a
 `RigidBody` is a root, or a ship's child while aboard, whose `Transform` the
 world writes after every step, interpolated between the last two steps by
 how far the wall clock is between them. `update` runs after the pool's drain
 and before `Scene::update`.
 
+Every tuning number is in `assets/config/physics.json`, read once at startup;
+names like `max_steps` below are its keys. Capacities are in
+`config/physics_sizes.hpp`.
+
+| Source in `physics/` | Has |
+| --- | --- |
+| `physics_world.cpp` | starting Jolt, adding bodies, `update`, the step |
+| `ship_spaces.cpp` | ships' spaces, hulls and flight, and what crosses into them |
+| `character.cpp` | the walking character |
+| `collision_ground` | `CollisionGround`: terrain chunks as static bodies |
+| `collider_shapes` | Jolt shapes for props, model parts and hull pieces |
+| `space` | `Space`, one Jolt system and its frame, and a ship's volume |
+| `gravity` | which body pulls, and which way is up |
+| `collision_view.cpp` | the debug view's triangles |
+
+`jolt.hpp` is what they share of Jolt, `world_impl.hpp` what `PhysicsWorld`
+holds. No header outside `physics/` includes Jolt. A new source that does
+goes in `CMakeLists.txt`'s `-ffp-contract=off` list, or clang fuses Jolt's
+inline maths there.
+
 ## Stepping
 
 - Live, wall-clock time goes into an accumulator and Jolt always takes fixed
-  1/60 s steps, at most `kPhysicsMaxSteps` a frame; a variable step would
+  1/60 s steps, at most `max_steps` a frame; a variable step would
   break determinism and the solver's stability. Under a scenario it is one
   step a frame, whatever the frame took, so frame N is the same simulated
   instant on every run.
@@ -36,7 +56,7 @@ and before `Scene::update`.
 Jolt is deterministic only given the same calls in the same order, body
 creation and removal included. Collision chunks come back from the pool in
 whatever order they finish, so a built chunk becomes a body only once every
-chunk asked for is back, and then all in grid order (`Impl::add_built`);
+chunk asked for is back, and then all in grid order (`CollisionGround::add_built`);
 eviction is in grid order too. Everything else is created in registry order.
 Static colliders and ship shapes are taken in entity order
 (`in_entity_order`), not the storage's newest-first: a model's parts arrive
@@ -54,11 +74,11 @@ compares to the bit.
 
 ## The ground
 
-The terrain at `config::kCollisionLod` (1: 0.5 m voxels, 16 m chunks):
+The terrain at `collision_lod` (1: 0.5 m voxels, 16 m chunks):
 collision chunks meshed on the worker pool by the same sampler and Surface
 Nets as the drawn chunks, without morph targets or skirts, as static
 `MeshShape` bodies. They are built around each held or awake body, its bound
-plus `kCollisionMargin`, independent of the camera, as a server's would be.
+plus `collision_margin`, independent of the camera, as a server's would be.
 LOD 2 visibly buried crates' edges in the drawn ground; LOD 1 and 0 did not.
 The `collision_lod` scenario setting overrides it.
 
@@ -67,7 +87,7 @@ The `collision_lod` scenario setting overrides it.
   steps at all. So nothing falls through ground on its way, and the
   simulation does not depend on how long the pool took.
 - Every body, asleep or not, keeps the chunks within its bound plus twice the
-  margin; a chunk nobody has kept for `kCollisionKeepSteps` (five seconds) is
+  margin; a chunk nobody has kept for `collision_keep_steps` (five seconds) is
   removed.
 
 ## Static colliders
@@ -113,7 +133,7 @@ does.
 - Crossing is by sphere against the volume (`Impl::transfer`, before every
   step). A body, by its bound, or the character, by its capsule's middle and
   radius, enters a ship as soon as it reaches into the volume, and leaves once
-  clear of it by `kShipSpaceHysteresis`. It is made again in the other space
+  clear of it by `ship_space_hysteresis`. It is made again in the other space
   with its world pose and velocity, its frame's velocity and spin taken off
   or added, and its Transform reparented to the ship or back to the world.
   The ship itself never crosses; terrain is built only for the world's space.
@@ -136,7 +156,7 @@ A `ShipFlight` beside a ship's `ShipSpace` makes it flown: the space scene's
 torchship has one, the field's does not. `App::fly_ship` writes its
 `controls` once a frame; before every step `Impl::fly_ships` runs them through
 the controller, `physics/ship_flight`'s `fly`, a pure function with its own
-test. Limits are `kDrive*`, `kRcs*` and `kTurn*` in `render/config.hpp`.
+test. Limits are `flight` in `physics.json`.
 
 - The pilot's directions are those of the view domes, lying back for a burn:
   ahead is the ship's +Y, up its -Z, right its -X. `default.json`'s
@@ -165,17 +185,17 @@ test. Limits are `kDrive*`, `kRcs*` and `kTurn*` in `render/config.hpp`.
 
 ## The walking character
 
-A capsule of `config::kCharacterHeight` standing on its feet, Jolt's
-`CharacterVirtual` in `PhysicsWorld` (`add_character`), in whichever space it
-stands; `render/walk_camera` puts the camera at `kEyeHeight` above its feet.
-Every tuning number is in `render/config.hpp`.
+A capsule standing on its feet, Jolt's `CharacterVirtual` in `PhysicsWorld`
+(`add_character`), in whichever space it stands; `render/walk_camera` puts
+the camera at `eye_height` above its feet. Its numbers are `character` in
+`physics.json`.
 
 - Kinematic, stepped once per physics step before Jolt's. `step_character`
   follows Jolt's CharacterVirtual sample with the up generalised: on walkable
   ground it takes the ground's velocity plus its own, easing toward what is
-  asked at `kGroundResponse`, and jumps at `kJumpSpeed`; in the air it keeps
-  its fall and eases across at `kAirResponse`. `ExtendedUpdate` climbs
-  `kStepUp` and keeps to the ground `kStepDown` going down.
+  asked at `ground_response`, and jumps at `jump_speed`; in the air it keeps
+  its fall and eases across at `air_response`. `ExtendedUpdate` climbs
+  `step_up` and keeps to the ground `step_down` going down.
 - No gravity while standing on walkable ground. With it, a stopped character
   slid down any slope; with only its part along the normal it still crept a
   centimetre in two seconds. Without it, it holds to a tenth of a millimetre.
@@ -187,11 +207,11 @@ Every tuning number is in `render/config.hpp`.
   frames its settle took.
 - Its ground is built like a body's, and it is held until that is built.
 - Bodies bump into it through a kinematic inner capsule (`mInnerBodyShape`),
-  and it pushes them by its `kCharacterMass`. The inner body is left out of
+  and it pushes them by its `mass`. The inner body is left out of
   the gravity loop (Jolt asserts on a kinematic body's inverse mass) and of
   the awake count; `idle()` asks instead that the character stand still on
   the ground, asked nothing.
-- Standing and asked nothing, it stops dead below `kStopSpeed`. The easing
+- Standing and asked nothing, it stops dead below `stop_speed`. The easing
   alone never reaches zero, and `idle()` once took anything under 1 mm/s
   as still: the character crept on by micrometres a step, and a capture's
   eye moved with how many frames the octree and streaming took to settle,
@@ -269,7 +289,7 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   entity is destroyed keeps its space.
 - Flying: no gravity or orbits, no propellant, and a constant wet mass. Jolt
   holds velocity in f32, so past some tens of km/s the drive's steps round
-  coarsely; `kShipMaxSpeed` caps it at 100 km/s, and cruise speeds want an
+  coarsely; `flight.max_speed` caps it at 100 km/s, and cruise speeds want an
   f64 velocity outside Jolt. The seat and its dome do not recline for a burn.
   The pilot cannot get up and walk in space. The drive has no plume.
 - Sun shadows snap their texels to a grid fixed in the world, so on a ship

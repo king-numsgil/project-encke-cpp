@@ -163,7 +163,8 @@ add_library(encke_core OBJECT
     src/app_scenario.cpp
     src/app_ui.cpp
 
-    src/config/values.cpp
+    src/config/config_json.cpp
+    src/config/load.cpp
 
     src/assets/asset_manager.cpp
     src/assets/worker.cpp
@@ -548,6 +549,7 @@ add_executable(encke_tests
     tests/render/camera_test.cpp
     tests/render/seat_camera_test.cpp
     tests/render/walk_camera_test.cpp
+    tests/config/config_test.cpp
     tests/scenario/runner_test.cpp
     tests/scenario/scenario_test.cpp
     tests/terrain/detail_noise_test.cpp

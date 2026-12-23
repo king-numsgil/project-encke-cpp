@@ -123,17 +123,24 @@ authored graph can replace any of them.
 
 ## The octree
 
+Its factors are keys of `assets/config/terrain.json`. `terrain/octree_lod` is
+the arithmetic (which leaves a camera wants, when one morphs or gives way to
+the impostor), over the chunks of `terrain/chunk_grid`. The class is in three
+files: `octree.cpp` chooses and swaps nodes, `octree_jobs.cpp` meshes one on
+the pool with `terrain/chunk_mesh`, and `octree_maps.cpp` has the surface maps
+and the impostor. `terrain/ground_probe` finds the ground under a point.
+
 `terrain::TerrainOctree` meshes every entity with a `PlanetTerrain` as an
 implicit octree chosen each frame from the camera. Nothing stores the tree:
 a node is a LOD and a grid corner (`NodeKey`).
 
 - Selection (`select_leaves`) descends from eight roots and splits a node
-  while the camera is within `kTerrainSplitFactor` of its edges of it, down
-  to `kTerrainFinestLod`. A node counts as no nearer than
+  while the camera is within `split_factor` of its edges of it, down
+  to `finest_lod`. A node counts as no nearer than
   `surface_clearance`, the camera's field value over the cull's Lipschitz
   bound, so chunks are not meshed only to be morphed away.
 - Culling (`chunk_may_have_surface`) skips a node when |SDF| at its centre is
-  more than `kTerrainCullFactor` half-diagonals plus the most the octaves
+  more than `cull_factor` half-diagonals plus the most the octaves
   its LOD leaves out could move the field. The field's gradient is 1 plus
   the slope, so the factor is the Lipschitz bound the cull trusts; 1 is not
   safe. It is 2.0: the mountain belts reach a slope of about 1.9 at LOD 4.
@@ -318,7 +325,7 @@ until the camera nears one.
   passes, and the old map loads. That is the one change to clear the cache
   for, once, if its captures show no diff. Otherwise leave it from run to
   run: the key and the canaries retire a stale file without help.
-- Chunks from `kSurfaceMapLod` (16) up are shaded from the map once it has
+- Chunks from `surface_map_lod` (16) up are shaded from the map once it has
   landed, so the root chunks and the impostor show the same colour, normal
   and roughness, and the handover changes only geometry.
 - The impostor is an entity under the body with a `BodyMap` whose `impostor`
@@ -329,7 +336,7 @@ until the camera nears one.
   reads the map, lifts to the ground's height, and writes the whole G-buffer,
   motion included. It casts no shadow map.
 - The handover is the octree's swap rule: past `impostor_distance` no root
-  splits; past that times `kImpostorHysteresis` the impostor replaces every
+  splits; past that times `impostor_hysteresis` the impostor replaces every
   chunk; coming back, chunks replace it the frame the last is ready.
   `octree_test` checks that exactly one of the two is on screen.
 

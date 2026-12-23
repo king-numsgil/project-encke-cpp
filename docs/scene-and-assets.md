@@ -120,7 +120,7 @@ octree is never updated, so nothing is meshed, baked or loaded for it.
 
 ### Space
 
-`Scene::build_space`: the torchship at rest 400 km up, nose on the horizon,
+`Scene::build_space` (`render/scene_space.cpp`): the torchship at rest 400 km up, nose on the horizon,
 over an Earth that is one finely tessellated sphere of a flat colour under its
 atmosphere, with the Moon and the Sun as the field has them. Nothing pulls on
 anything. `origin()` and `rotation()` are the ship's pose at the start. The
@@ -131,7 +131,7 @@ Bodies a scenario spawns there stand still in the world.
 
 ### The field
 
-`Scene::build_test_planet`: the Earth is a terrain body
+`Scene::build_test_planet` (`render/scene_field.cpp`): the Earth is a terrain body
 (`terrain::example_planet`) whose entity is a radius below `kWorldOrigin`, so
 `kWorldOrigin` is its north pole. The field stands on a site 930 km from the
 pole in a valley of sand and gravel (`kSiteEye`, `kSiteHeading`).

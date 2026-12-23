@@ -1,6 +1,7 @@
 #include "core/pch.hpp"
 
 #include "app.hpp"
+#include "config/load.hpp"
 #include "core/log.hpp"
 #include "platform/input_probe.hpp"
 #include "terrain/benchmark.hpp"
@@ -80,6 +81,12 @@ int main(int argc, char** argv)
             }
             return encke::terrain::run_sweep(chunks, threads);
         }
+    }
+
+    // Before the App, whose members are made from it.
+    if (!encke::config::load(std::filesystem::path{ENCKE_ASSET_DIR} / "config"))
+    {
+        return EXIT_FAILURE;
     }
 
     // Destructors tear down Vulkan then SDL; init failure is handled by the

@@ -16,7 +16,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
 | add a display, or its resolution | `kMfds` in `render/instrument_atlas.hpp` |
-| brightness, the zoom | `kInstrumentLuminance`, `kSeatZoom*` in `render/config.hpp` |
+| brightness, the zoom | `instruments` and `seat` in `assets/config/render.json` |
 
 ## How it works
 

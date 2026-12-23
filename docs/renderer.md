@@ -16,7 +16,12 @@ analytic UV derivatives and per-material binning.
 
 ## The frame
 
-Orchestrated in `render/renderer.cpp`, then the UI:
+Orchestrated by `Renderer`, then the UI. `renderer.cpp` makes and frees what
+it owns and runs a frame; `renderer_upload.cpp` fills the frame's buffers from
+the scene, `renderer_record.cpp` records the scene passes and
+`renderer_output.cpp` what lands on the swapchain. Shadows
+(`shadow_pass`), the atmosphere (`atmosphere_pass`) and asset uploads
+(`asset_streamer`) are classes of their own.
 
 | Pass | Kind | Does |
 | --- | --- | --- |
@@ -34,8 +39,11 @@ Orchestrated in `render/renderer.cpp`, then the UI:
 | debug draw | raster | when on: wireframe and debug lines, depth-tested |
 | overlay | raster | the UI, its own rendering scope on the UI view, `LOAD` |
 
-Every capacity and tuning constant is in `render/config.hpp`, compile-time;
-shaders read counts from the Frame buffer, so none is duplicated in Slang.
+Tuning values are in `assets/config/render.json`, read once at startup
+(`config/render.hpp`); names like `sensor.range` below are its keys.
+Capacities and image sizes are constants in `config/*_sizes.hpp`. Shaders
+read counts from the Frame buffer, so none is duplicated in Slang but the
+histogram's 256 bins.
 16x9x24 froxels, logarithmic in depth between 10 cm and 400 m, 64 lights a
 froxel: most slices land in the first tens of metres, where a ship interior
 or a landing site has its lights.
@@ -67,7 +75,7 @@ or a landing site has its lights.
 A view is one camera through the pipeline from the G-buffer to exposure:
 its targets, per-frame buffers (frame, objects, lights, shadow lookups,
 air, draws) and what it keeps between frames (last frame's models and
-view, TAA history and jitter, adapted EV100). `Renderer::View`. The main
+view, TAA history and jitter, adapted EV100). `RenderView`. The main
 view is the swapchain's size and goes on to the debug views, tonemap,
 debug draw and the UI. Shadow maps, the LUTs, the cluster lists, the
 ambient buffer, the sky-view LUT and the exposure histogram are shared and
@@ -76,7 +84,7 @@ reads cover the previous view's the same way.
 
 The sensor view feeds view screens (`ViewScreen`, the bridge's domes), one
 render for all of them. It is drawn only in a frame where some screen
-object is resident, in the main frustum and within `kSensorRange`;
+object is resident, in the main frustum and within `sensor.range`;
 otherwise every screen draws its own flat material. The frustum test sees
 no walls, so it is also drawn from the decks below the bridge. It runs before the main view at a
 fixed `kSensorWidth` by `kSensorHeight`, is culled against its own
@@ -93,11 +101,11 @@ display image in the swapchain's format, which the main G-buffer samples.
   projection over every screen's edges. The main frame carries direction
   -> sensor clip (`Frame::screen_projection`), unjittered.
 - What is a screen's own goes in its object (`Object::screen`): its angles
-  and its white, `kViewScreenLuminance`. A per-screen HUD goes there too.
+  and its white, `sensor.luminance`. A per-screen HUD goes there too.
 - The ship's interior and seats are `Indoors` (`ModelSpawn::indoors`), and
   a body is while it is in a ship's space. The G-buffer marks their pixels with
   alpha 0 in the light target, which had no other use, and the lighting pass
-  gives them no sun and `kCabinAmbient` for an environment. The hull stays
+  gives them no sun and `cabin_ambient` for an environment. The hull stays
   outdoors. Without it the environment, which knows nothing of the hull,
   lit the cabin with the planet below.
 - A screen only glows. As dark glass it reflected the environment, which
@@ -107,7 +115,7 @@ display image in the swapchain's format, which the main G-buffer samples.
   nothing and leaves alone.
 - A flown ship's screens carry its flying symbols (`lib/hud`): a crosshair on
   the bow, prograde in green and retrograde in orange, the last two over
-  `kHeadingMinSpeed`. They are drawn from each pixel's direction, so they
+  `instruments.heading_min_speed`. They are drawn from each pixel's direction, so they
   are sharp whatever the sensor's resolution. The heading is
   `ShipFlight::velocity`, in the world, which the Earth stands still in.
 - Shadows are planned from the main camera. The sensor's frame sets
@@ -123,9 +131,9 @@ display image in the swapchain's format, which the main G-buffer samples.
   index maps to different images over time and signalling a semaphore with
   a pending wait is invalid.
 - MAILBOX where offered, FIFO otherwise. A CPU limiter holds 60 fps on top
-  (`App::limit_frame_rate`), sleeping with `SDL_DelayNS` to a deadline that
+  (`platform/frame_limiter`), sleeping with `SDL_DelayNS` to a deadline that
   advances by whole periods; MinGW's `sleep_for` lands on the 15.6 ms tick.
-  Its sleep pumps events at up to 120 Hz (`App::idle_until`), sub-frame
+  Its sleep pumps events at up to 120 Hz (`FrameLimiter::idle_until`), sub-frame
   event stamping; `docs/input.md` has why.
 - Startup buffers are device-local, filled through `submit_immediate`, which
   waits on the queue. Per-frame uploads go through `StagingArena` instead:
@@ -158,7 +166,7 @@ display image in the swapchain's format, which the main G-buffer samples.
   multi-viewport. A target shown with `ImGui::Image` must be in
   `READ_ONLY_OPTIMAL` through a barrier naming `FRAGMENT_SHADER`; the
   G-buffer barriers name compute only.
-- The overlay is an interface (`Renderer::Overlay`) so the renderer never
+- The overlay is an interface (`render/overlay.hpp`) so the renderer never
   includes ImGui: `prepare(command, slot)` outside any scope, `record` inside.
 
 ## Clustering
@@ -276,7 +284,7 @@ ignored: metering the sky from 80 km burned the planet to white.
 Karis 2014 and Playdead's INSIDE talk, in `shaders/taa.slang`.
 
 - The jitter is a Halton (2, 3) point in the projection's third column,
-  cycling through `kTaaJitterCount`. Only this frame's rasterising
+  cycling through `taa.jitter_count`. Only this frame's rasterising
   projection carries it; **`view_at` in `lib/cluster.slang` takes it back
   out**, so everything reconstructing a view position must go through it.
 - Motion vectors are unjittered. The sky has none; it reprojects by the
@@ -352,7 +360,7 @@ agree; only validation checks.
 - No cascades are fitted to the sensor; past what the main camera's
   cascades hold, its view is unshadowed.
 - No lamps aboard the ship: its panels and screens glow but light nothing,
-  and `kCabinAmbient` stands in, flat. Lamps are to be placed in an editor.
+  and `cabin_ambient` stands in, flat. Lamps are to be placed in an editor.
 - What is `Indoors` is so seen from outside too, through an open door or
   with the hull culled, and the character is not drawn.
 - One overlay for every view screen (`docs/instruments.md`), in the dome's

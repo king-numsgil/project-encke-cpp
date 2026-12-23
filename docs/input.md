@@ -32,7 +32,7 @@ author's own HOTAS bindings, which replace the keyboard's.
   events are pumped. Pumped once a frame, as at first, every press duration
   on the SOL-R 4 at the 60 Hz limiter was a multiple of 16.7 ms.
 - **Sub-frame event stamping**: the limiter pumps in its idle time
-  (`App::idle_until`), on a grid of at
+  (`FrameLimiter::idle_until`), on a grid of at
   most 120 Hz from the frame's start. Pumping only queues events;
   `Window::poll` still takes them all at the top of the frame, in order, so
   ImGui and everything else sees what it did before with finer stamps. It
@@ -171,7 +171,7 @@ never devices; everything an action is bound to is data.
   same way.
 - **Actions** are named and typed: bool, 1d, 2d, 3d. A layer declares them;
   the engine looks the ones it reads up by name and type once
-  (`InputSystem::require`, in `App::load_input`) and refuses to start if
+  (`input/engine_actions`, from `App::load_input`) and refuses to start if
   one is missing. A mod can declare actions the engine never reads.
 - **Bindings** map a control to an action through a chain of modifiers,
   then a trigger. A control's value enters in x. Modifiers

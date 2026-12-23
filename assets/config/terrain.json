@@ -1,0 +1,30 @@
+// The terrain's tuning values, read once at startup (src/config/terrain.hpp).
+// Every key must be here and none other.
+{
+    // An implicit octree per body (terrain/octree). LOD n's voxels are
+    // 0.25 m * 2^n and its chunks 32 voxels on an edge; the finest LOD is the
+    // one under the camera.
+    "finest_lod": 0,
+
+    // A node splits while the camera is within this many of its edges of it,
+    // so a leaf's voxel covers about the same angle wherever it is: about
+    // 1 / (32 * this) radians.
+    "split_factor": 2.0,
+
+    // A chunk is culled when |SDF| at its centre exceeds this many
+    // half-diagonals, plus what the octaves its LOD leaves out could add. The
+    // field's gradient is 1 plus the terrain's slope, so 1 is not safe, and
+    // the example planet's mountain belts are steeper than 1.5 allows over a
+    // chunk from LOD 4 to 8; planet_test measures them against this.
+    "cull_factor": 2.0,
+
+    // Chunks from this LOD up, whose 16 km voxels are wider than most of the
+    // surface map's texels, are shaded from the map instead of their
+    // vertices' materials, which is also what the impostor draws: the handover
+    // then changes only geometry, and that is under a pixel.
+    "surface_map_lod": 16,
+
+    // The impostor takes over this much further out than the distance past
+    // which no root node would split, and hands back at that distance.
+    "impostor_hysteresis": 1.25
+}
