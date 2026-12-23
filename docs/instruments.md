@@ -39,10 +39,13 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   number that changed every frame could not be read, and TAA smeared it. The
   wait counts from when the ship began to change, so captures repeat.
 - Every character is baked into the font's image up front, in a fixed order
-  (`Instruments::bake`): the heights in the pages' commands as they come, then the
-  dome's. So a page that brings a new height, or asks for them in another
-  order, moves the dome's characters too and changes a few of their pixels in
-  every capture. Baked as first drawn, they lay in one order or another
+  (`Instruments::bake`): the dome's height, then those in the pages' commands as
+  they come. The dome's come first so that no page, a mod's included, moves
+  them, which changes a few of their pixels in every capture. Nothing is drawn
+  until the dome's model is there to say how high its text is, or, on a ship
+  without one, until loading is done. The image is large from the start, since
+  ImGui packs all of it afresh to grow it; pages with enough large text could
+  still fill it. Baked as first drawn, characters lay in one order or another
   by whether the dome's model had loaded by the first frame. That changed a
   few pixels of text by a rounding, which auto-exposure metered and spread
   as one step of brightness over the picture: runs of `flight.json` came out

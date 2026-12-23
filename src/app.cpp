@@ -423,7 +423,8 @@ namespace encke
             draw_ui();
             using Instruments = instruments::Instruments;
             Instruments::Result const instruments =
-                instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta, *mods_, next_pages_);
+                instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta, *mods_, next_pages_,
+                                    !assets_.idle());
             next_pages_.fill(0);
             if (instruments == Instruments::Result::Faulted)
             {

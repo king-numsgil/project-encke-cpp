@@ -46,16 +46,17 @@ namespace encke::instruments
 
         enum class Result
         {
-            Nothing,   // the scene has no flown ship
+            Nothing,   // no flown ship, or its dome is still loading
             Drawn,
             Faulted,   // a page threw; ModHost::fault() has it
         };
 
         // Draws this frame's from the scene as last updated, `seconds` after
         // the last, the displays' pages by the mods. `next_pages` is how many
-        // pages on each display goes first.
+        // pages on each display goes first; `loading`, whether more of the
+        // scene's models may be on their way.
         Result update(Scene const& scene, f64 seconds, mods::ModHost const& mods,
-                      array<i32, kMfds.size()> const& next_pages);
+                      array<i32, kMfds.size()> const& next_pages, bool loading);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;

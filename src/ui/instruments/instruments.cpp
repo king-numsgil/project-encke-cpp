@@ -15,6 +15,9 @@ namespace encke::instruments
 {
     namespace
     {
+        // Texels on a side, a power of two.
+        constexpr int kFontImageSize = 2048;
+
         mods::wire::ShipData ship_data(FlightData const& data)
         {
             return mods::wire::ShipData{
@@ -75,6 +78,10 @@ namespace encke::instruments
         io.IniFilename   = nullptr;
         io.LogFilename   = nullptr;
         io.DisplaySize   = ImVec2{static_cast<f32>(kAtlasWidth), static_cast<f32>(kAtlasHeight)};
+        // Room for many text heights from the start: ImGui grows a full image
+        // by packing it afresh, which moves every character in it.
+        io.Fonts->TexMinWidth  = kFontImageSize;
+        io.Fonts->TexMinHeight = kFontImageSize;
         io.Fonts->AddFontDefaultVector();
         ImGui::StyleColorsDark();
         return renderer_.init(allocator, device, bindless, kAtlasFormat, frames_in_flight);
@@ -112,7 +119,7 @@ namespace encke::instruments
     }
 
     Instruments::Result Instruments::update(Scene const& scene, f64 seconds, mods::ModHost const& mods,
-                                            array<i32, kMfds.size()> const& next_pages)
+                                            array<i32, kMfds.size()> const& next_pages, bool loading)
     {
         optional<FlightData> const data = gather(scene);
         if (context_ == nullptr || !data.has_value())
@@ -120,6 +127,14 @@ namespace encke::instruments
             return Result::Nothing;
         }
         readings_.take(*data, seconds);
+
+        // The dome's characters go into the font's image before any page's,
+        // and how high they are is not known before its model is there. A
+        // ship without a dome shows its pages once nothing more is coming.
+        if (!data->dome.has_value() && loading)
+        {
+            return Result::Nothing;
+        }
 
         array<mods::wire::DisplayFrame, kMfds.size()> pages{};
         for (size_t slot = 0; slot < pages.size(); ++slot)
@@ -143,8 +158,13 @@ namespace encke::instruments
         // captures the same.
         ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
         ImGui::NewFrame();
-        // The pages' first, whether or not the dome is there yet, in the
-        // order the pages use them, which is the same on every run.
+        // The dome's first, so that no page, a mod's included, moves them.
+        // Then the pages', in the order they use them, which is the same on
+        // every run.
+        if (data->dome.has_value())
+        {
+            bake(dome_text_height(kDome, *data->dome));
+        }
         for (size_t slot = 0; slot < pages.size(); ++slot)
         {
             for (mods::wire::DrawCommand const& command : commands_of(pages[slot]))
@@ -154,10 +174,6 @@ namespace encke::instruments
                     bake(command.size * display_scale(kMfds[slot].region));
                 }
             }
-        }
-        if (data->dome.has_value())
-        {
-            bake(dome_text_height(kDome, *data->dome));
         }
         dome_hud(*ImGui::GetBackgroundDrawList(), kDome, readings_);
 
