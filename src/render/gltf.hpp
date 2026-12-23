@@ -78,6 +78,7 @@ namespace encke
         bool          moving = false;   // has a `joint` in its extras
         NodeShape     shape;            // from a `physics` in its extras
         optional<DomeScreen> dome;      // from `"screen": "dome"` in its extras
+        string               screen;    // the `screen` in its extras, whatever it names
     };
 
     struct GltfModel

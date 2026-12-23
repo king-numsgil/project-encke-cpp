@@ -56,6 +56,15 @@ namespace encke::config
     // sunlit Earth, or at a daylight exposure.
     inline constexpr array<f32, 3> kCabinAmbient{{1000.0f, 950.0f, 875.0f}};
 
+    // -- the pilot's seat ---------------------------------------------------------------
+    // The white of the ship's displays (ui/instruments), cd/m^2.
+    inline constexpr f32 kInstrumentLuminance = 1500.0f;
+
+    // Zoomed in: the vertical field of view, radians, and how long it takes
+    // to get there, seconds. 15 degrees, about two displays high.
+    inline constexpr f64 kSeatZoomFov     = 15.0 * 3.14159265358979323846 / 180.0;
+    inline constexpr f64 kSeatZoomSeconds = 0.15;
+
     // Slower than this, m/s, a flown ship's view screens mark no heading.
     inline constexpr f64 kHeadingMinSpeed = 0.05;
 

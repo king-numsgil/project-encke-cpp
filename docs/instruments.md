@@ -1,0 +1,59 @@
+# Instruments
+
+What the ship shows its pilot: the pages on the multifunction displays under
+the dome, and the overlay on the dome itself. They exist only with a flown
+ship (`ShipFlight`), so the field scene's displays keep their own glow.
+
+## Where to change what
+
+| To change | Edit |
+| --- | --- |
+| a colour, a size, where a tape lies, the arrows' margin | `ui/instruments/style.hpp` |
+| which page a display shows | `kPages` in `ui/instruments/pages.hpp` |
+| what a page says | its own file, such as `ui/instruments/flight_page.cpp` |
+| add a page | a file with a `Page` function, a line in `pages.hpp`, one in `CMakeLists.txt` |
+| add a value for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data` |
+| the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
+| the crosshair and the heading's markers | `shaders/lib/hud.slang` |
+| add a display, or its resolution | `kMfds` in `render/instrument_atlas.hpp` |
+| brightness, the zoom | `kInstrumentLuminance`, `kSeatZoom*` in `render/config.hpp` |
+
+## How it works
+
+- `Instruments` is a second ImGui context, apart from the overlay's, with an
+  ImPlot of its own. It takes no input and keeps no settings. Each frame it
+  gathers `FlightData`, draws the dome's overlay on its background list and
+  each page in a window the size of its display.
+- All of it goes into one image, laid out by `render/instrument_atlas`. The
+  renderer knows it only as an `Overlay` (`set_instruments`), recorded before
+  everything else, since it binds its own buffers. It is cleared to nothing,
+  so colour comes out multiplied by coverage.
+- A display is a node whose glTF extras name a `screen` in `kMfds`. It gets an
+  `InstrumentScreen`, its object flag 32 and its region of the image, and only
+  glows, as the domes do (`docs/renderer.md`).
+- The image has no mips. `lib/instruments` averages the texels under a pixel,
+  so that a page read from the seat does not crawl.
+- Pages and the overlay are not metered by the sensor's exposure, being added
+  in the G-buffer over its finished picture.
+
+## The dome
+
+- The overlay is in the dome's angular UVs, 2:1. Its columns are meridians and
+  close in further up, so what is drawn high is widened to match
+  (`unsqueezed`).
+- The heading tape across and the elevation tape at the left read where the bow
+  points against axes fixed among the stars: heading from the world's +X,
+  growing to the right with north up, elevation toward north, which is the
+  Earth's. They say nothing of the horizon below, by choice. Pointing near
+  north or south, heading swings fast and means little; a roll does not show.
+- An arrow stands for prograde (green) or retrograde (orange) while the dome
+  does not show the marker, `kArrowMargin` in from the rim, where the shortest
+  turn onto it leaves the dome, with the degrees left to turn.
+- Every dome shows the same overlay, laid out for the first one's extent.
+
+## Known gaps
+
+- The two side displays say STANDBY. The navball is to be a small 3D render
+  shown as an image on a page.
+- No touching the displays, and no choosing pages in flight.
+- The large panels beside the seat are plain parts of its model, not screens.

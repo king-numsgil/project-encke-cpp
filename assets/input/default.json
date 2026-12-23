@@ -37,7 +37,9 @@
         "attitude": { "type": "3d", "description": "Turn the ship: x roll right, y nose up, z nose right; as a stick reports right, back and twist right" },
         "thrust":   { "type": "1d", "description": "+ the main drive, - the RCS astern" },
         "strafe":   { "type": "2d", "description": "RCS sideways: x right, y down, as a stick reports it" },
-        "toggle_flight_assist": { "description": "Flight assist: the stick sets a turn rate, or, off, torque" }
+        "toggle_flight_assist": { "description": "Flight assist: the stick sets a turn rate, or, off, torque" },
+
+        "zoom": { "description": "Lean in to read the displays, while held" }
     },
 
     "contexts": {
@@ -120,16 +122,24 @@
             }
         },
 
-        "ship": {
-            "priority": 10,
-            "description": "In the pilot's seat, the mouse held or not",
+        "seat": {
+            "priority": 20,
+            "description": "The pilot's own head and hands, while the mouse is held",
             "bindings": {
-                "toggle_jetpack":       [{ "control": "key:X", "trigger": { "type": "pressed" } }],
-                "toggle_flight_assist": [{ "control": "key:Z", "trigger": { "type": "pressed" } }],
                 "look": [
                     { "control": "mouse:x" },
                     { "control": "mouse:y", "modifiers": [{ "type": "swizzle", "order": "yxz" }] }
                 ],
+                "zoom": [{ "control": "mouse:right" }]
+            }
+        },
+
+        "ship": {
+            "priority": 10,
+            "description": "Flying the ship from the pilot's seat, the mouse held or not",
+            "bindings": {
+                "toggle_jetpack":       [{ "control": "key:X", "trigger": { "type": "pressed" } }],
+                "toggle_flight_assist": [{ "control": "key:Z", "trigger": { "type": "pressed" } }],
                 "attitude": [
                     { "control": "key:D" },
                     { "control": "key:A", "modifiers": [{ "type": "negate" }] },

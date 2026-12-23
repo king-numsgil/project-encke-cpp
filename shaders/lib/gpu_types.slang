@@ -38,10 +38,13 @@ public struct GpuFrame
     public uint4    terrain;         // x GpuTerrainMaterial buffer or ~0; y surface map face size, z border
     public uint4    debug;           // x GpuDebugVertex buffer, two per line, or ~0 with none
     public float4x4 screen_projection; // sensor-frame direction -> sensor clip, unjittered
-    public uint4    screen_images;   // x sensor display image (sampled) or ~0, y linear clamped sampler
+    public uint4    screen_images;   // x sensor display image (sampled) or ~0, y linear clamped sampler,
+                                     // z the instruments' image (sampled) or ~0
     public float4   screen_velocity; // xyz the ship's heading in the sensor's frame, unit; w 0 no HUD,
                                      // 1 the crosshair alone, 2 the heading's markers too
     public float4   cabin;           // linear rgb radiance from every side, for objects flagged 16
+    public float4   instruments;     // x luminance of a display's white, yz the image's size in texels
+    public float4   dome_region;     // of the instruments' image, over the domes: xy corner, zw size, UVs
 };
 
 // One end of a debug line: view-space position, colour as sRGB bytes, red
@@ -120,7 +123,7 @@ public struct GpuObject
     public float4   morph;             // x start distance, y 1 / (end - start), z extent, w voxel (m)
     public uint4    morph_masks;       // terrain: x coarser neighbours, y finer, z flags (1 morph,
                                        // 2 terrain palette, 4 surface map, none not terrain;
-                                       // 8 a view screen, 16 indoors, neither terrain),
+                                       // 8 a view screen, 16 indoors, 32 a display, none terrain),
                                        // w TerrainVertex buffer
     public float4   period_offset;     // terrain: xyz added to mesh positions for triplanar
                                        // and cube-projected UVs, w the cube face (0 x, 1 y, 2 z)
@@ -128,7 +131,8 @@ public struct GpuObject
                                        // an impostor's xy lowest height and span; w body radius;
                                        // textures.x albedo, textures.z normal, roughness, height
     public float4   screen;            // view screen (flag 8): x azimuth at u 0, y elevation at v 0,
-                                       // z elevation span (rad), w luminance of display white
+                                       // z elevation span (rad), w luminance of display white;
+                                       // a display (flag 32): its region as Frame's dome_region
 };
 
 // See TerrainVertex in render/mesh.hpp.
@@ -186,7 +190,7 @@ public struct Push
 };
 
 // Byte strides must match sizeof() on the C++ side.
-public static const uint kFrameStride      = 544;
+public static const uint kFrameStride      = 576;
 public static const uint kLightStride      = 64;
 public static const uint kShadowViewStride = 96;
 public static const uint kObjectStride     = 400;

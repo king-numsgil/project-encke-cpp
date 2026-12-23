@@ -19,6 +19,7 @@
 #include "terrain/planet.hpp"
 #include "ui/imgui_layer.hpp"
 #include "ui/input_window.hpp"
+#include "ui/instruments/instruments.hpp"
 #include "ui/stats_window.hpp"
 #include "vulkan/allocator.hpp"
 #include "vulkan/context.hpp"
@@ -200,6 +201,9 @@ namespace encke
         Renderer        renderer_;
         ImGuiLayer      ui_;
 
+        // The ship's displays and the dome's overlay.
+        instruments::Instruments instruments_;
+
         StatsWindow stats_;
         bool        show_ui_    = true;
         bool        show_stats_ = true;
@@ -226,12 +230,12 @@ namespace encke
             input::ActionId toggle_jetpack, look;
             input::ActionId walk_move, sprint, jump;
             input::ActionId fly_move, fly_roll, fly_speed, fly_fast, fly_slow;
-            input::ActionId attitude, thrust, strafe, toggle_flight_assist;
+            input::ActionId attitude, thrust, strafe, toggle_flight_assist, zoom;
         };
         Actions actions_{};
         struct Contexts
         {
-            input::ContextId engine, debug, on_foot, jetpack, ship;
+            input::ContextId engine, debug, on_foot, jetpack, ship, seat;
         };
         Contexts contexts_{};
 
@@ -287,6 +291,10 @@ namespace encke
         // and every ship's root as they were before the first scenario, and
         // the bodies scenarios have spawned since.
         scenario::Settings                          scenario_defaults_;
+
+        // Actions a step left held, injected every frame until another
+        // step takes them or the scenario ends.
+        vector<std::pair<input::ActionId, f32vec3>> held_actions_;
         Transform                                   start_camera_;
         vector<std::pair<entt::entity, Transform>> start_poses_;
         vector<entt::entity>                        spawned_;

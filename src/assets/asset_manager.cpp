@@ -350,6 +350,7 @@ namespace encke
                 .moving   = node.moving,
                 .shape    = node.shape,
                 .dome     = node.dome,
+                .screen   = node.screen,
             });
         }
 

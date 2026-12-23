@@ -355,8 +355,7 @@ agree; only validation checks.
   and `kCabinAmbient` stands in, flat. Lamps are to be placed in an editor.
 - What is `Indoors` is so seen from outside too, through an open door or
   with the hull culled, and the character is not drawn.
-- No text or gauges on view screens, only the flying symbols, and nothing
-  points to a marker that is off the screen. Planned for the rest: a texture per screen in the dome's
+- One overlay for every view screen (`docs/instruments.md`), in the dome's
   angular UV space (2:1, square angular texels, as `SCREENS.md` suggests),
   added as emission over the sensor's view in the G-buffer shader. Crisp
   whatever the sensor's resolution, its own per screen, and clear of the

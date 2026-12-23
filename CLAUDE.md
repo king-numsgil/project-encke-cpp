@@ -80,6 +80,7 @@ design changes: a new decision, a gap closed or found.
 | `docs/physics.md` | stepping, determinism, terrain collision, static colliders, ship spaces, flying a ship, the walking character, camera control |
 | `docs/scene-and-assets.md` | the registry and the extract, transforms, assets and streaming, textures and UVs, glTF, the test scene |
 | `docs/input.md` | joysticks and the HOTAS, the probe, the device monitor and its JSONL log, the action layer: controls, bindings, modifiers, triggers, contexts, layered binding files; the bindings editor |
+| `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, the shared image, the star angles, the marker arrows |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
 
@@ -94,7 +95,8 @@ src/
                       staging arena, swapchain, timestamps
   input/              the action layer: controls, modifiers, triggers, binding layers, the
                       compiled map, the input system, SDL events as control events
-  ui/                 ImGui layer, the forked ImGui Vulkan backend, stats and image windows
+  ui/                 ImGui layer, the forked ImGui Vulkan backend, stats and image windows;
+                      instruments/, the ship's displays and the dome's overlay
   world/              Transform and WorldTransform; Star, Body, Atmosphere
   assets/             handles, AssetManager, the asset worker, Model
   render/             camera, fly and walk cameras, scene, components, extract, debug lines,
@@ -218,8 +220,9 @@ cannot share a process (`run.ps1` splits by scene itself), and an
   anything that frame updates.
 - `fly` runs with the octree live, so its runs differ; `walk` counts physics
   steps. `spawn` drops a grid of boxes or spheres. `action` holds an action
-  at a value for some frames, in place of the devices; it counts frames,
-  so walking by it is not reproducible where `walk` is.
+  at a value for some frames, in place of the devices, and with `"hold"`
+  through the steps after it; it counts frames, so walking by it is not
+  reproducible where `walk` is.
 - Positions are in the test scene's frame: metres from the middle of the
   floor, +Y its up. In the space scene the camera rides the ship and its
   poses are in the ship's frame, +Y the bow; `settle` passes there only

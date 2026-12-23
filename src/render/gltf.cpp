@@ -41,6 +41,7 @@ namespace encke
             bool      moving = false;   // a `joint`: a part that turns or slides
             NodeShape shape;            // a `physics` shape, never drawn
             optional<DomeScreen> dome;  // a `"screen": "dome"`
+            string screen;              // what `screen` names
         };
 
         // Two numbers of an extras array, or nullopt.
@@ -107,6 +108,12 @@ namespace encke
             simdjson::dom::element joint;
             out.moving = (*extras)["joint"].get(joint) == simdjson::SUCCESS;
             read_dome(*extras, index, out);
+
+            std::string_view screen;
+            if ((*extras)["screen"].get(screen) == simdjson::SUCCESS)
+            {
+                out.screen = string{screen};
+            }
 
             std::string_view physics;
             if ((*extras)["physics"].get(physics) != simdjson::SUCCESS)
@@ -645,6 +652,7 @@ namespace encke
                 node.moving = extras[source_index].moving;
                 node.shape  = extras[source_index].shape;
                 node.dome   = extras[source_index].dome;
+                node.screen = extras[source_index].screen;
             }
             locals.push_back(to_glm(fastgltf::getTransformMatrix(source)));
             if (source.meshIndex.has_value())

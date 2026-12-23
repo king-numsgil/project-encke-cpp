@@ -107,6 +107,15 @@ namespace encke
         f64 elevation_high = 0.0;
     };
 
+    // Beside a Renderable that is one of the ship's displays: it shows the page
+    // drawn for `slot` (render/instrument_atlas kMfds) while there are
+    // instruments, and its own material otherwise. Its UVs run 0 to 1 over
+    // the display, v down.
+    struct InstrumentScreen
+    {
+        u32 slot = 0;
+    };
+
     // Beside a Renderable inside something without windows, such as a ship's
     // interior: the star, the sky and the ground do not reach it. It takes
     // config::kCabinAmbient instead, and lamps as anything does.

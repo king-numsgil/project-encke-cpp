@@ -2,7 +2,10 @@
 
 #include "render/seat_camera.hpp"
 
+#include "render/config.hpp"
+
 #include <algorithm>
+#include <cmath>
 
 namespace encke
 {
@@ -21,19 +24,34 @@ namespace encke
         eye_   = eye;
         yaw_   = 0.0;
         pitch_ = kDomeMiddle;
+        zoom_  = 0.0;
     }
 
     void SeatCamera::look(f32vec2 const& pixels)
     {
-        yaw_ -= static_cast<f64>(pixels.x) * kLookRadiansPerPixel;
-        pitch_ = std::clamp(pitch_ - static_cast<f64>(pixels.y) * kLookRadiansPerPixel, -kPitchLimit, kPitchLimit);
+        f64 const slower  = std::tan(0.5 * field_of_view()) / std::tan(0.5 * Camera{}.vertical_fov);
+        f64 const radians = kLookRadiansPerPixel * slower;
+        yaw_ -= static_cast<f64>(pixels.x) * radians;
+        pitch_ = std::clamp(pitch_ - static_cast<f64>(pixels.y) * radians, -kPitchLimit, kPitchLimit);
     }
 
-    void SeatCamera::place(Transform& camera) const
+    void SeatCamera::zoom(bool in, f64 seconds)
+    {
+        f64 const step = seconds / config::kSeatZoomSeconds;
+        zoom_          = std::clamp(zoom_ + (in ? step : -step), 0.0, 1.0);
+    }
+
+    f64 SeatCamera::field_of_view() const
+    {
+        return glm::mix(Camera{}.vertical_fov, config::kSeatZoomFov, glm::smoothstep(0.0, 1.0, zoom_));
+    }
+
+    void SeatCamera::place(Transform& camera, Camera& lens) const
     {
         camera.parent   = eye_.parent;
         camera.position = eye_.position;
         camera.rotation = glm::normalize(eye_.rotation * glm::angleAxis(yaw_, f64vec3{0.0, 1.0, 0.0}) *
                                          glm::angleAxis(pitch_, f64vec3{1.0, 0.0, 0.0}));
+        lens.vertical_fov = field_of_view();
     }
 }

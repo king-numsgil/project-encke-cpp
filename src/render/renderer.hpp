@@ -205,6 +205,13 @@ namespace encke
         // config::kMaxDebugLines the rest are left out.
         void set_debug_lines(DebugLines const* lines) { debug_lines_ = lines; }
 
+        // What draws the ship's instruments into their image
+        // (render/instrument_atlas), of kInstrumentFormat, before the views
+        // that show it; null for none, and displays draw their own material.
+        // Read by draw(), so it must outlive it.
+        static constexpr VkFormat kInstrumentFormat = VK_FORMAT_R8G8B8A8_SRGB;
+        void set_instruments(Overlay* instruments) { instruments_ = instruments; }
+
         // Temporal antialiasing. Turning it on starts from an empty history.
         void set_taa(bool on)
         {
@@ -456,6 +463,13 @@ namespace encke
         View  sensor_;
         Image sensor_display_;
         u32   sensor_display_handle_ = BindlessSet::kInvalid;
+
+        // The ship's instruments, single-copy as the sensor's display is.
+        bool     create_instruments();
+        void     record_instruments(VkCommandBuffer command);
+        Image    instrument_image_;
+        u32      instrument_handle_ = BindlessSet::kInvalid;
+        Overlay* instruments_       = nullptr;
         bool  sensor_drawn_          = false;
         bool  sensor_was_drawn_      = false;
 

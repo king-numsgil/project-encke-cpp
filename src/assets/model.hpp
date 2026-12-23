@@ -85,6 +85,10 @@ namespace encke
         NodeShape shape;
 
         optional<DomeScreen> dome;
+
+        // The `screen` its glTF extras name, such as "MFD_C"; empty for a
+        // node that is none.
+        string screen;
     };
 
     struct Model

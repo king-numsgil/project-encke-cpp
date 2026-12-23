@@ -198,8 +198,10 @@ never devices; everything an action is bound to is data.
   starts its bindings from their controls' current values without an edge,
   so a held key does not press. The engine's: `engine` (Escape, F3, Alt),
   always on; `debug` (the other F-keys, T, 1 to 6), off under a scenario;
-  `on_foot` and `jetpack`, while the mouse is held; `ship`, in the pilot's
-  seat, held or not. Contexts change for the
+  `on_foot` and `jetpack`, while the mouse is held; in the pilot's seat,
+  `seat`, the pilot's head, while it is held, and `ship`, the ship's
+  controls, held or not. An action bound in both, as `look` may be, takes
+  the sum. Contexts change for the
   next frame's update.
 - **Focus**: losing it releases every button, key and hat (SDL drops
   joystick events in the background, so their releases never come); axes

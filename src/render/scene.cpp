@@ -6,6 +6,7 @@
 #include "core/log.hpp"
 #include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
+#include "render/instrument_atlas.hpp"
 #include "render/mesh.hpp"
 #include "render/pixels.hpp"
 #include "terrain/planet.hpp"
@@ -405,6 +406,10 @@ namespace encke
                                                             .elevation_low  = node.dome->elevation_low,
                                                             .elevation_high = node.dome->elevation_high,
                                                         });
+                }
+                if (optional<u32> const slot = instruments::mfd_named(node.screen))
+                {
+                    registry.emplace<InstrumentScreen>(drawn, InstrumentScreen{.slot = *slot});
                 }
                 if (solid[index] != 0 && part.collision != nullptr)
                 {

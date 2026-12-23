@@ -214,11 +214,16 @@ add_library(encke_core OBJECT
     src/terrain/surface_nets.cpp
     src/terrain/terrain_field.cpp
 
-    src/ui/flight_window.cpp
     src/ui/image_window.cpp
     src/ui/imgui_layer.cpp
     src/ui/imgui_vulkan.cpp
     src/ui/input_window.cpp
+    src/ui/instruments/dome_hud.cpp
+    src/ui/instruments/dome_math.cpp
+    src/ui/instruments/flight_data.cpp
+    src/ui/instruments/flight_page.cpp
+    src/ui/instruments/instruments.cpp
+    src/ui/instruments/standby_page.cpp
     src/ui/stats_window.cpp
 
     src/vulkan/allocator.cpp
@@ -504,6 +509,7 @@ add_executable(encke_tests
     tests/physics/ship_flight_test.cpp
     tests/platform/input_log_test.cpp
     tests/render/camera_test.cpp
+    tests/render/seat_camera_test.cpp
     tests/render/walk_camera_test.cpp
     tests/scenario/scenario_test.cpp
     tests/terrain/detail_noise_test.cpp
@@ -515,6 +521,7 @@ add_executable(encke_tests
     tests/terrain/surface_map_test.cpp
     tests/terrain/surface_nets_test.cpp
     tests/terrain/terrain_field_test.cpp
+    tests/ui/dome_math_test.cpp
     tests/world/bodies_test.cpp
     tests/world/transform_test.cpp
 )

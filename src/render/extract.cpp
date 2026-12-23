@@ -85,6 +85,8 @@ namespace encke
             BodyMap const* const    body_map = registry.try_get<BodyMap>(entity);
             ViewScreen const* const screen   = list.sensor.has_value() ? registry.try_get<ViewScreen>(entity) : nullptr;
 
+            InstrumentScreen const* const display = registry.try_get<InstrumentScreen>(entity);
+
             // What moves between a ship and the world is indoors by the space
             // it is in.
             physics::RigidBody const* const body = registry.try_get<physics::RigidBody>(entity);
@@ -101,6 +103,7 @@ namespace encke
                 .body_map      = body_map != nullptr ? optional<BodyMap>{*body_map} : nullopt,
                 .screen        = screen != nullptr ? optional<ViewScreen>{*screen} : nullopt,
                 .indoors       = indoors,
+                .display       = display != nullptr ? optional<InstrumentScreen>{*display} : nullopt,
             });
         }
 

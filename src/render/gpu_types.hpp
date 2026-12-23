@@ -76,7 +76,8 @@ namespace encke::gpu
         // unjittered, by rotation alone: the view is at infinity.
         f32mat4 screen_projection;
         // x the sensor's display image, sampled, or ~0 when it was not
-        // drawn this frame; y a linear clamped sampler. zw unused.
+        // drawn this frame; y a linear clamped sampler; z the instruments'
+        // image, sampled, or ~0 with none. w unused.
         u32vec4 screen_images;
         // The flying symbols on every view screen (lib/hud): xyz where the
         // ship is heading, in the sensor's frame, unit; w 0 for none of
@@ -85,6 +86,12 @@ namespace encke::gpu
         // The environment of objects flagged 16, above and below alike:
         // linear rgb radiance. w unused.
         f32vec4 cabin;
+        // The instruments (render/instrument_atlas): x the luminance of a
+        // display's white, cd/m^2; yz the image's size in texels. w unused.
+        f32vec4 instruments;
+        // Their part that lies over every view screen, in the screens' own
+        // UVs: xy its corner in the image, zw its size, as UVs.
+        f32vec4 dome_region;
     };
 
     // One end of a debug line, in view space like everything else. The
@@ -191,8 +198,9 @@ namespace encke::gpu
         // morph, 2 to blend the terrain palette, 4 to shade from its body's
         // surface map instead, none of these for anything not terrain; 8,
         // not terrain, to show the sensor's view (Frame::screen); 16, not
-        // terrain, indoors, lit by Frame::cabin and lamps alone; w the
-        // bindless TerrainVertex buffer.
+        // terrain, indoors, lit by Frame::cabin and lamps alone; 32, not
+        // terrain, one of the ship's displays; w the bindless TerrainVertex
+        // buffer.
         u32vec4 morph_masks;
         // Terrain: xyz Geomorph::period_offset, added to mesh positions for
         // the triplanar rock and the cube-projected UVs; w Geomorph::face.
@@ -208,7 +216,8 @@ namespace encke::gpu
         // positive to the viewer's left; y elevation at v = 0; z the
         // elevation span down to v = 1, all radians; w the luminance of
         // display white, cd/m^2. Per screen, beside whatever else each
-        // screen shows of its own.
+        // screen shows of its own. With flag 32, a display's part of the
+        // instruments' image, as Frame::dome_region.
         f32vec4 screen;
     };
 
@@ -268,7 +277,7 @@ namespace encke::gpu
         u32 tonemap;
     };
 
-    static_assert(sizeof(Frame) == 544);
+    static_assert(sizeof(Frame) == 576);
     static_assert(sizeof(DebugVertex) == 16);
     static_assert(sizeof(TerrainMaterial) == 48);
     static_assert(sizeof(Atmosphere) == 160);

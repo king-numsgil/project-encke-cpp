@@ -185,6 +185,7 @@ walking, and the jetpack.
 | In the seat | |
 | --- | --- |
 | mouse | look around |
+| right button, held | zoom in, to read the displays |
 | W, S | nose down, nose up |
 | A, D | roll |
 | Q, E | yaw |

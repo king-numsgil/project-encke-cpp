@@ -219,8 +219,10 @@ jetpack; `"movement"` is `"walk"` in the field and `"seat"` in space, and
 the other is refused.
 
 In the seat (`render/seat_camera`) the camera is a child of the ship at
-`Scene::pilot_eye`, the dome's design eye, and the mouse turns the head. The
-`ship` context stays on when the mouse is let go or focus is lost, so the
+`Scene::pilot_eye`, the dome's design eye. The mouse turns the head and its
+right button, held, zooms in to read the displays (`docs/instruments.md`):
+the `seat` context, the pilot's own body, on while the mouse is held. The
+`ship` context, the ship's controls, stays on when the mouse is let go or focus is lost, so the
 throttle holds; out of the seat the controls are centred. In space the jetpack
 is a child of the ship too, so it flies relative to it, and scenario camera
 poses and F3's are in the ship's frame.
@@ -269,6 +271,10 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   coarsely; `kShipMaxSpeed` caps it at 100 km/s, and cruise speeds want an
   f64 velocity outside Jolt. The seat and its dome do not recline for a burn.
   The pilot cannot get up and walk in space. The drive has no plume.
+- Of five runs of `flight.json` one came out a rounding apart after the burn,
+  unexplained. A frame that is not presented steps physics without the
+  scenario counting it, which would do that; it now logs a warning, and every
+  capture logs the physics step and the ship's velocity to compare.
 - Sun shadows snap their texels to a grid fixed in the world, so on a ship
   moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from

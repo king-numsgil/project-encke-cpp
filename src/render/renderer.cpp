@@ -6,6 +6,7 @@
 #include "core/memory.hpp"
 #include "render/config.hpp"
 #include "render/gpu_types.hpp"
+#include "render/instrument_atlas.hpp"
 #include "render/scene.hpp"
 #include "vulkan/allocator.hpp"
 #include "vulkan/context.hpp"
@@ -311,7 +312,7 @@ namespace encke
         register_targets(true);
 
         main_.name = "main";
-        if (!create_view(main_, swapchain.extent()) || !create_sensor(swapchain.format()))
+        if (!create_view(main_, swapchain.extent()) || !create_sensor(swapchain.format()) || !create_instruments())
         {
             return false;
         }
@@ -1159,6 +1160,63 @@ namespace encke
         return true;
     }
 
+    bool Renderer::create_instruments()
+    {
+        if (!instrument_image_.init(*allocator_, *device_,
+                                    {kInstrumentFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                                     VK_IMAGE_ASPECT_COLOR_BIT, "instruments"},
+                                    VkExtent2D{instruments::kAtlasWidth, instruments::kAtlasHeight}))
+        {
+            return false;
+        }
+        instrument_handle_ = bindless_.add_sampled_image(instrument_image_.view(), VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL);
+        return true;
+    }
+
+    void Renderer::record_instruments(VkCommandBuffer command)
+    {
+        if (instruments_ == nullptr)
+        {
+            return;
+        }
+        instruments_->prepare(command, frame_);
+
+        // Last frame's G-buffer sampled it. Cleared to nothing, so that what
+        // is drawn comes out multiplied by its coverage.
+        Transition const drawn[]{
+            {instrument_image_.handle(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+             VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+             VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT},
+        };
+        barrier(command, drawn);
+
+        VkRenderingAttachmentInfo const colour =
+            colour_attachment(instrument_image_.view(), {{0.0f, 0.0f, 0.0f, 0.0f}});
+        VkRenderingInfo const rendering{
+            .sType                = VK_STRUCTURE_TYPE_RENDERING_INFO,
+            .pNext                = nullptr,
+            .flags                = 0,
+            .renderArea           = {.offset = {0, 0},
+                                     .extent = {instruments::kAtlasWidth, instruments::kAtlasHeight}},
+            .layerCount           = 1,
+            .viewMask             = 0,
+            .colorAttachmentCount = 1,
+            .pColorAttachments    = &colour,
+            .pDepthAttachment     = nullptr,
+            .pStencilAttachment   = nullptr,
+        };
+        vkCmdBeginRendering(command, &rendering);
+        instruments_->record(command);
+        vkCmdEndRendering(command);
+
+        Transition const shown[]{
+            {instrument_image_.handle(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL,
+             VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+             VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT},
+        };
+        barrier(command, shown);
+    }
+
     bool Renderer::on_swapchain_changed(VulkanSwapchain const& swapchain)
     {
         VkExtent2D const extent = swapchain.extent();
@@ -1395,6 +1453,7 @@ namespace encke
                                ScreenUpload const* screen)
     {
         bool const         main      = &target == &main_;
+        bool const         displays  = main && instruments_ != nullptr;
         VkExtent2D const   extent    = target.extent;
         ViewBuffers&       buffers   = target.buffers[frame_];
         FrameResources&    resources = frames_[frame_];
@@ -1558,10 +1617,13 @@ namespace encke
             .debug            = u32vec4{debug_handle, 0u, 0u, 0u},
             .screen_projection = f32mat4{screen != nullptr ? screen->projection : f64mat4{1.0}},
             .screen_images = u32vec4{screen != nullptr ? sensor_display_handle_ : BindlessSet::kInvalid,
-                                     lut_sampler_handle_, 0u, 0u},
+                                     lut_sampler_handle_, displays ? instrument_handle_ : BindlessSet::kInvalid, 0u},
             .screen_velocity = screen != nullptr ? screen->velocity : f32vec4{0.0f},
             .cabin           = f32vec4{config::kCabinAmbient[0], config::kCabinAmbient[1], config::kCabinAmbient[2],
                                        0.0f},
+            .instruments     = f32vec4{config::kInstrumentLuminance, static_cast<f32>(instruments::kAtlasWidth),
+                                       static_cast<f32>(instruments::kAtlasHeight), 0.0f},
+            .dome_region     = instruments::uv_region(instruments::kDome),
         };
         std::memcpy(buffers.frame.mapped(), &frame, sizeof(frame));
 
@@ -1694,6 +1756,12 @@ namespace encke
                                         static_cast<f32>(angles.elevation_high - angles.elevation_low),
                                         config::kViewScreenLuminance};
             }
+            if (displays && object.display.has_value())
+            {
+                morph_masks.z |= 32u;
+                texture_scale = f32vec4{1.0f};
+                view_screen   = instruments::uv_region(instruments::kMfds[object.display->slot].region);
+            }
             if (object.indoors)
             {
                 morph_masks.z |= 16u;
@@ -1817,6 +1885,12 @@ namespace encke
         // fragment stage, which is where materials are sampled.
         record_uploads(command);
         timestamps_.mark(command, "uploads");
+
+        // -- 0b. the ship's instruments ---------------------------------------
+        // Before anything is bound below, since it binds its own buffers and
+        // pipeline.
+        record_instruments(command);
+        timestamps_.mark(command, "instruments");
 
         // The main view's, for the passes every view shares: shadows read only
         // the shadow matrices, the LUT builds only the air.
@@ -2978,6 +3052,7 @@ namespace encke
         shutdown_view(main_);
         shutdown_view(sensor_);
         sensor_display_.shutdown();
+        instrument_image_.shutdown();
 
         for (Image& image : debug_images_)
         {

@@ -19,6 +19,7 @@
 import lib.bindless;
 import lib.gpu_types;
 import lib.hud;
+import lib.instruments;
 import lib.morph;
 import lib.normal;
 import lib.screen;
@@ -419,12 +420,28 @@ GBuffer fragment_main(VertexOut input)
         }
 
         float pixel = max(length(ddx(d)), length(ddy(d)));
-        shown       = draw_hud(shown, d, frame.screen_velocity, max(pixel, 1e-6f));
+        if (instruments_drawn(frame))
+        {
+            float4 over = sample_instruments(frame, frame.dome_region, uv, ddx(uv), ddy(uv));
+            shown       = shown * (1.0f - over.a) + over.rgb;
+        }
+        shown = draw_hud(shown, d, frame.screen_velocity, max(pixel, 1e-6f));
 
         albedo   = 0.0f;
         metallic = 1.0f;
         ao       = 0.0f;
         emissive = shown * object.screen.w;
+    }
+    else if ((object.morph_masks.z & 32u) != 0u)
+    {
+        // One of the ship's displays: its page, which only glows, as above.
+        GpuFrame frame = load_frame();
+        float4   page  = sample_instruments(frame, object.screen, input.uv, ddx(input.uv), ddy(input.uv));
+
+        albedo   = 0.0f;
+        metallic = 1.0f;
+        ao       = 0.0f;
+        emissive = page.rgb * frame.instruments.x;
     }
     else if ((object.morph_masks.z & 4u) != 0u)
     {

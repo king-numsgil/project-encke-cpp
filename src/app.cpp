@@ -6,10 +6,10 @@
 #include "core/memory.hpp"
 #include "input/sdl_input.hpp"
 #include "physics/components.hpp"
+#include "physics/ship_flight.hpp"
 #include "platform/cpu.hpp"
 #include "render/config.hpp"
 #include "render/pixels.hpp"
-#include "ui/flight_window.hpp"
 #include "ui/image_window.hpp"
 #include "ui/input_window.hpp"
 
@@ -270,6 +270,10 @@ namespace encke
         {
             return false;
         }
+        if (!instruments_.init(allocator_, device_, renderer_.bindless(), Renderer::kFramesInFlight))
+        {
+            return false;
+        }
         // Windows where they first open, not where the user left them: no
         // imgui.ini under a scenario, read or written. ImGui reads it on the
         // first frame, which has not been.
@@ -494,6 +498,8 @@ namespace encke
         if (movement == Movement::Jetpack)
         {
             physics_.remove_character();
+            // The seat may have been zoomed.
+            scene_.registry.get<Camera>(scene_.camera).vertical_fov = Camera{}.vertical_fov;
             log::info("movement: jetpack (X goes back)");
             return true;
         }
@@ -501,9 +507,9 @@ namespace encke
         if (movement == Movement::Seat)
         {
             seat_.begin(scene_.pilot_eye);
-            seat_.place(scene_.registry.get<Transform>(scene_.camera));
-            log::info("movement: in the pilot's seat (X takes the jetpack); W/S pitch, A/D roll, Q/E yaw, "
-                      "Shift/Ctrl thrust, arrows strafe, Z flight assist");
+            seat_.place(scene_.registry.get<Transform>(scene_.camera), scene_.registry.get<Camera>(scene_.camera));
+            log::info("movement: in the pilot's seat (X takes the jetpack); the mouse looks, right button zooms; "
+                      "W/S pitch, A/D roll, Q/E yaw, Shift/Ctrl thrust, arrows strafe, Z flight assist");
             return true;
         }
 
@@ -621,12 +627,14 @@ namespace encke
         need(actions.thrust, "thrust", ActionType::Axis1D);
         need(actions.strafe, "strafe", ActionType::Axis2D);
         need(actions.toggle_flight_assist, "toggle_flight_assist", ActionType::Bool);
+        need(actions.zoom, "zoom", ActionType::Bool);
 
         want_context(contexts.engine, "engine");
         want_context(contexts.debug, "debug");
         want_context(contexts.on_foot, "on_foot");
         want_context(contexts.jetpack, "jetpack");
         want_context(contexts.ship, "ship");
+        want_context(contexts.seat, "seat");
 
         if (!ok)
         {
@@ -657,6 +665,7 @@ namespace encke
         wanted[contexts_.debug.index]   = !scripted;
         wanted[contexts_.on_foot.index] = looking_ && movement_ == Movement::Walk;
         wanted[contexts_.jetpack.index] = looking_ && movement_ == Movement::Jetpack;
+        wanted[contexts_.seat.index]    = looking_ && movement_ == Movement::Seat;
         // Whether or not the mouse is held: freeing it for the UI, or losing
         // focus, must not drop the throttle.
         wanted[contexts_.ship.index] = !scripted && movement_ == Movement::Seat;
@@ -824,14 +833,6 @@ namespace encke
                 image_window(debug_window_title(window), debug_windows_[index],
                              renderer_.debug_window_image(window), swapchain_.extent(),
                              debug_window_position(index), controls);
-            }
-
-            if (physics::ShipFlight const* const flight =
-                    scene_.registry.try_get<physics::ShipFlight>(scene_.ship))
-            {
-                f64vec3 const at = scene_.registry.get<WorldTransform>(scene_.ship).position;
-                Surroundings const around = surroundings_at(scene_.registry, at).value_or(Surroundings{});
-                flight_window(*flight, around.up, around.altitude);
             }
 
             joysticks_.refresh();
@@ -1020,6 +1021,7 @@ namespace encke
         frozen_pose_.reset();
         scene_.registry.get<Transform>(scene_.camera) = start_camera_;
 
+        held_actions_.clear();
         renderer_.set_fixed_ev100(nullopt);
         apply_settings(scenario_defaults_);
     }
@@ -1241,14 +1243,19 @@ namespace encke
                         log::error("scenario: no action \"%s\"", s.action.c_str());
                         return StepResult::Failed;
                     }
-                    if (step_frames_ >= s.frames)
-                    {
-                        return StepResult::Done;
-                    }
                     f32vec3 value{0.0f};
                     for (size_t axis = 0; axis < s.value.size(); ++axis)
                     {
                         value[axis] = s.value[axis];
+                    }
+                    std::erase_if(held_actions_, [&](auto const& held) { return held.first == *action; });
+                    if (s.hold)
+                    {
+                        held_actions_.emplace_back(*action, value);
+                    }
+                    if (step_frames_ >= s.frames)
+                    {
+                        return StepResult::Done;
                     }
                     input_.inject(*action, value);
                     return StepResult::Running;
@@ -1361,7 +1368,16 @@ namespace encke
         {
             return false;
         }
-        log::info("captured %ux%u to %s", pixels.width, pixels.height, file.c_str());
+        // The ship's velocity in full, since two runs that part ways part
+        // there first.
+        f64vec3 velocity{0.0};
+        if (auto const* const flight = scene_.registry.try_get<physics::ShipFlight>(scene_.ship))
+        {
+            velocity = flight->velocity;
+        }
+        log::info("captured %ux%u to %s; physics step %llu, ship at %.17g %.17g %.17g m/s", pixels.width,
+                  pixels.height, file.c_str(), static_cast<unsigned long long>(physics_.steps()), velocity.x,
+                  velocity.y, velocity.z);
         return true;
     }
 
@@ -1534,6 +1550,11 @@ namespace encke
             walk_input_    = {};
             if (scripted)
             {
+                // Before the step, whose own value for an action wins.
+                for (auto const& [action, value] : held_actions_)
+                {
+                    input_.inject(action, value);
+                }
                 capturing = tick_scenario();
                 if (scenario_.has_value() && step_index_ >= scenario_->steps.size() && !finish_scenario())
                 {
@@ -1560,13 +1581,13 @@ namespace encke
             }
             if (movement_ == Movement::Seat)
             {
-                // Under a scenario only its own actions turn the head: the
-                // contexts are off.
-                if (looking_ || scripted)
-                {
-                    seat_.look(input_.axis2(actions_.look));
-                }
-                seat_.place(scene_.registry.get<Transform>(scene_.camera));
+                // The mouse is the seat context's, on while the mouse is held;
+                // a stick's look is the ship's, and always on. A scenario
+                // steps by the frame, so its runs match.
+                seat_.zoom(input_.active(actions_.zoom), scripted ? 1.0 / kScenarioStepHz : delta);
+                seat_.look(input_.axis2(actions_.look));
+                seat_.place(scene_.registry.get<Transform>(scene_.camera),
+                            scene_.registry.get<Camera>(scene_.camera));
             }
             fly_ship();
             enable_contexts(scenario_.has_value());
@@ -1615,6 +1636,7 @@ namespace encke
             physics_.add_static_colliders(scene_.registry);
 
             draw_ui();
+            renderer_.set_instruments(instruments_.update(scene_) ? &instruments_ : nullptr);
 
             // After the UI, whose checkboxes may have changed what is shown,
             // and from the world transforms the update just composed.
@@ -1671,6 +1693,12 @@ namespace encke
             }
 
             case FrameResult::OutOfDate:
+                // Physics has stepped, and the scenario's step has not
+                // counted it: a moving ship is a frame further on.
+                if (scenario_.has_value())
+                {
+                    log::warn("scenario: a frame was not presented; captures of what moves may differ");
+                }
                 device_.wait_idle();
                 rebuild_swapchain();
                 break;

@@ -34,6 +34,8 @@ namespace encke
 
         // Indoors, or a body in a ship's space: no light from outside.
         bool indoors = false;
+
+        optional<InstrumentScreen> display;
     };
 
     struct RenderLight

@@ -10,6 +10,13 @@
         { "op": "settle" },
         { "op": "capture", "file": "seat.png" },
 
+        // Down at the displays, then zoomed in on the middle one.
+        { "op": "action", "action": "look", "value": [0, 4.6], "frames": 60 },
+        { "op": "capture", "file": "displays.png" },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "capture", "file": "zoomed.png" },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+
         // Beside the seat: the cabin, which takes no light from outside.
         { "op": "set", "movement": "jetpack" },
         { "op": "camera", "position": [1.3, 27.6, 0.8], "target": [0, 26.9, 2.2] },
@@ -22,13 +29,12 @@
         { "op": "capture", "file": "outside.png" },
 
         // Nose up for two seconds, let go and stopped by the assist, then a
-        // roll left turning when it is captured, with the instruments.
+        // roll left turning when it is captured.
         { "op": "set", "movement": "seat" },
         { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 120 },
         { "op": "wait", "frames": 150 },
         { "op": "capture", "file": "pitched.png" },
         { "op": "action", "action": "attitude", "value": [-1, 0, 0], "frames": 120 },
-        { "op": "set", "ui": true },
         { "op": "capture", "file": "rolling.png" },
 
         // Ten seconds on the main drive.

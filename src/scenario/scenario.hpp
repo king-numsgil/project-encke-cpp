@@ -124,12 +124,15 @@ namespace encke::scenario
     // devices, which a scenario ignores: one number for a bool or 1D action,
     // up to three for the rest. A bool action fires on the first frame, so
     // `{ "op": "action", "action": "toggle_jetpack" }` presses X once. The
-    // action is looked up when the step runs; an unknown one fails it.
+    // action is looked up when the step runs; an unknown one fails it. With
+    // `hold` it stays at `value` through the steps after it, until another
+    // step for the same action, or the scenario's end.
     struct Action
     {
         string      action;
         vector<f32> value{1.0f};
         u32         frames = 1;
+        bool        hold   = false;
     };
 
     enum class Shape

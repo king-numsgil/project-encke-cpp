@@ -1,0 +1,127 @@
+#include "core/pch.hpp"
+
+#include "ui/instruments/instruments.hpp"
+
+#include "ui/instruments/dome_hud.hpp"
+#include "ui/instruments/pages.hpp"
+#include "ui/instruments/style.hpp"
+
+#include <imgui.h>
+#include <implot.h>
+
+namespace encke::instruments
+{
+    class Instruments::Current
+    {
+    public:
+        explicit Current(Instruments const& self)
+            : context_{ImGui::GetCurrentContext()}, plot_{ImPlot::GetCurrentContext()}
+        {
+            ImGui::SetCurrentContext(self.context_);
+            ImPlot::SetCurrentContext(self.plot_);
+        }
+        ~Current()
+        {
+            ImGui::SetCurrentContext(context_);
+            ImPlot::SetCurrentContext(plot_);
+        }
+
+        Current(Current const&)            = delete;
+        Current& operator=(Current const&) = delete;
+
+    private:
+        ImGuiContext*  context_;
+        ImPlotContext* plot_;
+    };
+
+    Instruments::~Instruments()
+    {
+        shutdown();
+    }
+
+    bool Instruments::init(VulkanAllocator const& allocator, VulkanDevice const& device, BindlessSet& bindless,
+                           u32 frames_in_flight)
+    {
+        ImGuiContext* const  outer      = ImGui::GetCurrentContext();
+        ImPlotContext* const outer_plot = ImPlot::GetCurrentContext();
+        context_                        = ImGui::CreateContext();
+        plot_                           = ImPlot::CreateContext();
+        ImGui::SetCurrentContext(outer);
+        ImPlot::SetCurrentContext(outer_plot);
+
+        Current const current{*this};
+        ImGuiIO&      io = ImGui::GetIO();
+        io.IniFilename   = nullptr;
+        io.LogFilename   = nullptr;
+        io.DisplaySize   = ImVec2{static_cast<f32>(kAtlasWidth), static_cast<f32>(kAtlasHeight)};
+        io.Fonts->AddFontDefaultVector();
+        ImGui::StyleColorsDark();
+        return renderer_.init(allocator, device, bindless, Renderer::kInstrumentFormat, frames_in_flight);
+    }
+
+    bool Instruments::update(Scene const& scene)
+    {
+        optional<FlightData> const data = gather(scene);
+        if (context_ == nullptr || !data.has_value())
+        {
+            return false;
+        }
+
+        Current const current{*this};
+        // Nothing here moves by itself, so any step will do; this one keeps
+        // captures the same.
+        ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
+        ImGui::NewFrame();
+        dome_hud(*ImGui::GetBackgroundDrawList(), kDome, *data);
+
+        constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
+                                            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0.0f, 0.0f});
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, style::kPageBack);
+        for (size_t slot = 0; slot < kMfds.size(); ++slot)
+        {
+            Region const& region = kMfds[slot].region;
+            ImGui::SetNextWindowPos(ImVec2{static_cast<f32>(region.x), static_cast<f32>(region.y)});
+            ImGui::SetNextWindowSize(ImVec2{static_cast<f32>(region.width), static_cast<f32>(region.height)});
+            if (ImGui::Begin(string{kMfds[slot].screen}.c_str(), nullptr, kFlags))
+            {
+                kPages[slot](*data);
+            }
+            ImGui::End();
+        }
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(3);
+        ImGui::Render();
+        return true;
+    }
+
+    void Instruments::prepare(VkCommandBuffer command, u32 slot)
+    {
+        Current const current{*this};
+        renderer_.prepare(ImGui::GetDrawData(), command, slot);
+    }
+
+    void Instruments::record(VkCommandBuffer command)
+    {
+        Current const current{*this};
+        renderer_.record(ImGui::GetDrawData(), command);
+    }
+
+    void Instruments::shutdown()
+    {
+        if (context_ == nullptr)
+        {
+            return;
+        }
+        {
+            Current const current{*this};
+            renderer_.shutdown();
+        }
+        ImPlot::DestroyContext(plot_);
+        ImGui::DestroyContext(context_);
+        plot_    = nullptr;
+        context_ = nullptr;
+    }
+}

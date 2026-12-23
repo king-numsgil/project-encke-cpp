@@ -123,7 +123,8 @@ namespace encke::scenario
     {
         optional<Scenario> const scenario = parse(R"({ "steps": [
             { "op": "action", "action": "toggle_jetpack" },
-            { "op": "action", "action": "fly_move", "value": [0, 0, 1], "frames": 30 }
+            { "op": "action", "action": "fly_move", "value": [0, 0, 1], "frames": 30 },
+            { "op": "action", "action": "zoom", "hold": true }
         ] })", "test");
         REQUIRE(scenario.has_value());
 
@@ -136,6 +137,8 @@ namespace encke::scenario
         CHECK(fly.value == vector<f32>{0.0f, 0.0f, 1.0f});
         CHECK(fly.frames == 30);
         CHECK(op_name(scenario->steps[1]) == "action");
+        CHECK_FALSE(fly.hold);
+        CHECK(std::get<Action>(scenario->steps[2]).hold);
 
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "action" }] })", "test"));
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "action", "action": "a", "value": [] }] })", "test"));
