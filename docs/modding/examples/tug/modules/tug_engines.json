@@ -1,0 +1,12 @@
+// Engines for a tug: a weak drive, and an RCS that turns it fast and pushes hard.
+{
+    "name": "Tug engines",
+    "fits": "torchship_engines",
+    "mass": 5000.0,
+    "flight": {
+        "drive_g": 1.0,
+        "boost_g": 1.5,
+        "rcs_station_newtons": 60000.0,
+        "half_turn_seconds": 12.0
+    }
+}

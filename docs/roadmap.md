@@ -138,8 +138,12 @@ dedicated server can wait. Joining checks that mods and data match.
 
 Decided:
 
-- Ships are authored models with parts that can be switched, perhaps deck by
-  deck. The players do not build them.
+- Ships are authored hulls that come with their decks laid out. Players do not
+  build them, nor put them together deck by deck, which was the first idea: they
+  equip and furnish them. A hull may have a **mission deck**, a whole deck that
+  can be swapped; which hulls do is decided hull by hull.
+- A ship is made of its hull and what is in its **slots**. A slot takes
+  **modules** that fit it: a piece of equipment, or a mission deck.
 - A ship is a **definition**, a **loadout** and a **state**. Saving writes all
   three. When a player leaves, theirs are written and taken out of the world.
   A rebuy is the same definition and loadout with a fresh state.
@@ -155,10 +159,10 @@ Decided:
 
 Proposed:
 
-- "A list of modules" is the format from the start, with the torchship as one
-  module. Its decks are exported separately, but the `VOL_D2_D4` volume spans
-  three; a deck that can be swapped needs its own volume, hull and
-  connection points.
+- A mission deck needs its own volume, colliders and connection points, with the
+  hull closed around it. The torchship has none.
+- Furnishing, as opposed to equipment, goes by places in a deck rather than by
+  slots. Not thought through.
 - Systems tick at a fixed rate slower than physics.
 
 ## Failure, repair and loss
@@ -225,7 +229,8 @@ The order is decided. Each ends on something that can be checked.
    may fly a ship, or change how it flies, is left to step 5.*
 4. **Ships as data.** Definition, loadout and state, in JSON that mods can
    patch. Done when the game mod builds the space scene and no C++ names the
-   torchship.
+   torchship. *Built; see `docs/modding/patches.md`. The state is what a ship
+   starts with, and is written nowhere until step 6.*
 
 ### The core
 
@@ -254,6 +259,8 @@ API.
     CMake configures (`ENCKE_ASSET_DIR`, `ENCKE_CACHE_DIR`). A shipped build
     finds its assets beside the executable and keeps its cache in the user's
     folder. Development keeps reading the source tree.
+  - A folder whose name has letters outside ASCII has not been tried: paths to
+    models go through narrow strings.
   - `encke.exe` loads `libwinpthread-1.dll` from whichever MSYS2 is on PATH.
     Link it in, or ship it.
   - .NET 10 has to be installed. Ship the runtime in the folder, which needs
@@ -288,4 +295,5 @@ API.
 
 - What replaces the parked field scene, and when terrain comes back.
 - What happens to a save when a mod it used is gone.
-- Whether decks are the unit of part switching.
+- What furnishing a ship is: moving things about by hand, or choosing from what
+  fits a place.

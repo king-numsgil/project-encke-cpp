@@ -96,14 +96,8 @@ namespace encke
         }
     }
 
-    void App::remember_start()
+    void App::remember_settings()
     {
-        start_camera_ = scene_.registry.get<Transform>(scene_.camera);
-        auto const ships = scene_.registry.view<physics::ShipSpace const, Transform const>();
-        for (entt::entity const entity : ships)
-        {
-            start_poses_.emplace_back(entity, ships.get<Transform const>(entity));
-        }
         scenario_defaults_ = scenario::Settings{
             .ui            = false,
             .stats         = true,
@@ -146,9 +140,9 @@ namespace encke
             set_movement(Movement::Jetpack);
         }
 
-        // Physics from nothing, as at startup: the ships back where the
-        // scene put them, the spawned bodies gone, then the scene taken in
-        // again. The ground is built again around what needs it.
+        // Physics from nothing, as at startup: the spawned bodies gone, then a
+        // new game, whose ships are where they start, taken in again with the
+        // scene. The ground is built again around what needs it.
         physics_.rebuild(scene_.registry, pool_);
         for (entt::entity const entity : spawned_)
         {
@@ -158,21 +152,10 @@ namespace encke
             }
         }
         spawned_.clear();
-        for (auto const& [entity, pose] : start_poses_)
-        {
-            scene_.registry.get<Transform>(entity) = pose;
-            if (physics::ShipFlight* const flight = scene_.registry.try_get<physics::ShipFlight>(entity))
-            {
-                u32 const id = flight->id;
-                *flight      = {};
-                flight->id   = id;
-            }
-        }
-        propagate_transforms(scene_.registry);
-        physics_.add_static_colliders(scene_.registry);
+        start_game();
         terrain_.set_frozen(false);
         frozen_pose_.reset();
-        scene_.registry.get<Transform>(scene_.camera) = start_camera_;
+        scene_.registry.get<Transform>(scene_.camera) = scene_.start_camera;
 
         // This frame has them already, injected before the last step ran. Left
         // so, a held thrust pushes the ship just put back, which then never
@@ -182,7 +165,6 @@ namespace encke
             input_.inject(action, f32vec3{0.0f});
         }
         held_actions_.clear();
-        start_game();
         renderer_.set_fixed_ev100(nullopt);
         apply_settings(scenario_defaults_);
     }

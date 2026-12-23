@@ -6,6 +6,9 @@
 #include "world/bodies.hpp"
 #include "world/transform.hpp"
 
+#include <memory>
+#include <unordered_map>
+
 namespace encke
 {
     // All world-space quantities are f64 and never leave the CPU as such; see
@@ -99,14 +102,59 @@ namespace encke
         vector<Attachment> attachments;
     };
 
+    // A planet or a moon for a game to put in the scene: a sphere of one colour,
+    // with no terrain, so nothing is meshed, baked or waited for.
+    struct BodyPlan
+    {
+        f64vec3              position{0.0};
+        f64                  radius          = 0.0;
+        f64                  surface_gravity = 0.0;
+        f32vec3              colour{0.0f};   // sRGB
+        f32                  roughness = 1.0f;
+        f32                  sky_fill  = 0.0f;
+        u32                  segments  = 48;   // of its mesh, around
+        optional<Atmosphere> atmosphere;
+    };
+
+    // A ship likewise. Its frame has +Y toward the bow, and its models' too.
+    struct ShipPlan
+    {
+        struct Model
+        {
+            string                file;
+            f64vec3               position{0.0};
+            bool                  indoors   = false;
+            ModelSpawn::Collision collision = ModelSpawn::Collision::None;
+
+            // Attached at a node of an earlier model, which is attached to
+            // none; `position` and `indoors` are then that one's.
+            optional<size_t> on;
+            string           node;
+        };
+
+        u32     id      = 0;       // from 1
+        bool    players = false;   // it belongs to the player at this computer
+        bool    flown   = false;   // by physics::ShipFlight
+        f64vec3 position{0.0};
+        f64quat rotation{1.0, 0.0, 0.0, 0.0};
+        f64vec3 velocity{0.0};   // world, m/s
+        f64vec3 spin{0.0};       // its own frame, rad/s
+        f64     mass      = 0.0;
+        f32     luminance = 1.0f;   // cd/m^2 of an emissive factor of 1
+
+        vector<Model> models;
+
+        // In its frame: a camera's pose, and Scene::sensor's.
+        optional<Transform> pilot_eye;
+        optional<Transform> sensor;
+    };
+
     class Scene
     {
     public:
-        // The torchship at rest 400 km over an Earth that is a plain sphere
-        // under its air, with no terrain, so nothing is meshed, baked or
-        // waited for. Nothing pulls on it: it stays until flown
-        // (physics::ShipFlight). The scene's frame is the ship's at the
-        // start. The camera rides with the ship, at the pilot's eyes.
+        // Nothing but the unit meshes: what there is in space is the game's to
+        // add. The camera rides with the player's ship, at the pilot's eyes,
+        // and the scene's frame is the ship's at the start.
         void build_space(AssetManager& assets);
 
         // An Earth-sized planet with a level floor cut and filled into its
@@ -123,6 +171,21 @@ namespace encke
         // terrain::TerrainOctree to mesh. The objects are stood on its ground
         // as `terrain_lod`, the finest the octree meshes, has it.
         void build_test_planet(AssetManager& assets, u32 terrain_lod);
+
+        // What a game puts in the scene, once it is built. begin_game() takes
+        // away what the game before added, its models' nodes with it; assets
+        // stay loaded. Then whatever there is to add, and finish_game(), which
+        // places the camera in space. Before the physics takes the scene in.
+        void begin_game();
+        void add_star(f64vec3 const& position, Star const& star);
+        void add_body(AssetManager& assets, BodyPlan const& plan);
+        void add_ship(AssetManager& assets, ShipPlan const& plan);
+        void finish_game();
+
+        // Whether there is ground to stand on, and where on it a place in the
+        // scene's frame is in the world, upright: y is over the ground there.
+        bool                has_ground() const { return ground_ != nullptr; }
+        optional<Transform> on_ground(f64vec3 const& place) const;
 
         // A root entity for `spawn.model`, at `position` (world) with
         // `orientation`, returned at once so it can be placed and parented
@@ -165,10 +228,14 @@ namespace encke
         // camera. Null with none.
         entt::entity sensor = entt::null;
 
-        // The torchship's root, and where its pilot's eyes are, a child of
-        // it facing the way the seat does.
+        // The root of the ship the player at this computer is aboard, null with
+        // none, and where its pilot's eyes are, a child of it facing the way
+        // the seat does.
         entt::entity ship = entt::null;
         Transform    pilot_eye;
+
+        // The camera's pose as the scene, or the game in it, began.
+        Transform start_camera;
 
         // Exposure as EV100: the fixed value when auto-exposure is off, and
         // where it starts when on. The scene is lit by a real-magnitude sun,
@@ -185,11 +252,10 @@ namespace encke
         // An empty scene and the unit meshes, for either builder.
         void begin(AssetManager& assets);
 
-        // What both scenes have. add_torchship sets `ship`, `sensor` and
-        // `pilot_eye`; `sun_direction` is from the Earth, unit.
+        // The field's; in space they are the game's. `sun_direction` is from
+        // the Earth, unit.
         entt::entity add_moon(f64vec3 const& earth_centre, f64vec3 const& sun_direction);
         void         add_sun(f64vec3 const& direction);
-        void add_torchship(AssetManager& assets, f64vec3 const& position, f64quat const& orientation);
 
         // A mesh at `position` in the scene's frame, flat material.
         entt::entity add(MeshHandle mesh, f64vec3 position, f64vec3 scale, f32vec3 albedo_srgb,
@@ -230,5 +296,10 @@ namespace encke
         std::shared_ptr<terrain::GroundProbe const> ground_;
         f64vec3                                     ground_origin_{0.0};
         optional<f64>                               assembly_lift_;
+
+        // The roots of what the game added, and the spheres its bodies are
+        // drawn as, by segments.
+        vector<entt::entity>               made_;
+        std::unordered_map<u32, MeshHandle> spheres_;
     };
 }

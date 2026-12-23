@@ -126,14 +126,16 @@ public sealed record HornConfig(double RestSeconds);
 ```
 
 A key that is missing, unknown or of the wrong kind stops the game and says which.
+Other mods can [patch](patches.md) the file, and `ReadJson` gives you the result.
 
 ## Flying a ship
 
 `step.Ships` has every ship that can be flown, with its velocity and spin. Go
 through it with `foreach` and find yours by its `Id`: in the first steps of a game
 it is empty, until the ship's hull has loaded. `Fly` says what its engines do for that step. The game's own mod calls it for each
-of them, and a second call in one step throws, so for now a mod can watch ships
-and not fly them. How others may take part, an autopilot say, is not decided yet.
+ship in its scenes, and a second call in one step throws, so for now a mod can watch
+those and not fly them. A ship your code adds, through `SimContext.World`, is yours
+to fly. How others may take part, an autopilot say, is not decided yet.
 
 ## Three rules
 

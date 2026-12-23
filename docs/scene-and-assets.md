@@ -120,12 +120,14 @@ octree is never updated, so nothing is meshed, baked or loaded for it.
 
 ### Space
 
-`Scene::build_space` (`render/scene_space.cpp`): the torchship at rest 400 km up, nose on the horizon,
-over an Earth that is one finely tessellated sphere of a flat colour under its
-atmosphere, with the Moon and the Sun as the field has them. Nothing pulls on
-anything. `origin()` and `rotation()` are the ship's pose at the start. The
-camera is a child of the ship. `scenarios/flight.json`; flying is in
-`docs/physics.md`.
+`Scene::build_space` makes nothing but the unit meshes. What is there comes from the
+game, in `mods/base/scenes/space.json`, through `Scene::add_star`, `add_body` and
+`add_ship` (`render/scene_game.cpp`; `docs/mods.md` has the way there): the torchship
+at rest 400 km up, nose on the horizon, over an Earth that is one finely tessellated
+sphere of a flat colour under its atmosphere, with the Moon and the Sun as the field
+has them. Nothing pulls on anything. `origin()` and `rotation()` are the ship's pose
+at the start. The camera is a child of the ship. `scenarios/flight.json`; flying is
+in `docs/physics.md`.
 
 Bodies a scenario spawns there stand still in the world.
 
@@ -146,9 +148,10 @@ pole in a valley of sand and gravel (`kSiteEye`, `kSiteHeading`).
   up over the floor. The Moon is at its real radius and distance, placed from
   the Sun at first quarter and 5.145 degrees north of the ecliptic.
 - The helmet (Khronos DamagedHelmet) sits on the table. The torchship
-  stands on its tail south of the field: its exterior and interior load at
-  one root, the interior parented to it, the seats attached at their nodes.
-  `assets/torchship/ENGINE.md` and `SCREENS.md` are the export's conventions.
+  stands on its tail south of the field, put there by the game
+  (`mods/base/scenes/field.json`). Its exterior and interior are children of
+  the ship's root, the seats attached at the interior's nodes. `ENGINE.md` and
+  `SCREENS.md`, in `mods/base/models/torchship/`, are the export's conventions.
 - `Scene::sensor` is the camera the view domes show, parented to the ship
   10 cm past its bow spike, looking along the ship's +Y (the direction of
   travel) with the ship's -Z its up: the pilot's view lying back for a

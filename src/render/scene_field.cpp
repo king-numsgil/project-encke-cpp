@@ -305,15 +305,6 @@ namespace encke
                   });
         }
 
-        // The torchship, standing on its tail at the floor's south side, a
-        // user's F3 pose where they walked: its bow is up unturned. Its root
-        // is lowered onto the floor by its hull's lowest point, kShipKeel
-        // above the origin.
-        {
-            constexpr f64 kShipKeel = 0.23;
-            add_torchship(assets, to_world(grounded(f64vec3{1.3218, -kShipKeel, 43.607})), rotation_);
-        }
-
         // Crates, the small one stacked across the other two.
         assembly_lift_ = lowest_lift({f64vec2{2.0, -6.0}, f64vec2{3.1, -6.4}});
         add(cube, {2.0, 0.5, -6.0}, {1.0, 1.0, 1.0}, materials.rusted_metal);
@@ -429,5 +420,6 @@ namespace encke
                                     glm::angleAxis(-0.08, f64vec3{1.0, 0.0, 0.0}),
                     });
         registry.emplace<Camera>(camera);
+        start_camera = registry.get<Transform>(camera);
     }
 }

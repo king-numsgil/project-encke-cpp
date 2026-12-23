@@ -136,7 +136,9 @@ public unsafe class SimTests
         try
         {
             File.WriteAllText(Path.Combine(directory, "tuning.json"), json);
-            var mod = new ModContext("mine", "Mine", new Version(1, 0, 0), directory);
+            var files = new ContentFiles();
+            files.Add("mine", directory);
+            var mod = new ModContext("mine", "Mine", new Version(1, 0, 0), directory, files);
             if (complaint is null)
             {
                 Assert.Equal(new Tuning(3, "x"), mod.ReadJson<Tuning>("tuning.json"));

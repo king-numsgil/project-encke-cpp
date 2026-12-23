@@ -54,7 +54,7 @@ namespace encke
     {
         Lines lines;
         lines.add("running for %.3f s", static_cast<f64>(log::elapsed_ms()) / 1000.0);
-        lines.add("scene: %s, %s", scene_kind_ == SceneKind::Space ? "space" : "field", name(movement_));
+        lines.add("scene: %s, %s", name(scene_kind_).data(), name(movement_));
         lines.add("physics step: %llu", static_cast<unsigned long long>(physics_.steps()));
         if (runner_.running())
         {

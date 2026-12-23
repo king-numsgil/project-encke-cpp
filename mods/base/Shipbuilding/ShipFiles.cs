@@ -1,0 +1,63 @@
+using Encke.Base.Flight;
+
+namespace Encke.Base.Shipbuilding;
+
+// How ships are written in JSON, a type for each kind of file. The files of the
+// torchship, in ships/, modules/ and loadouts/, say what each key is for.
+
+/// <summary>
+/// A kind of ship, in <c>ships/</c>: a hull with its decks laid out, which
+/// nobody changes, and the slots its owner equips.
+/// </summary>
+/// <param name="Name">For people.</param>
+/// <param name="Mass">In kilograms, without what is in its slots.</param>
+/// <param name="Luminance">How bright its glowing parts are at a strength of 1, in candela a square metre.</param>
+/// <param name="Models">What it is made from, by a name of its own; the hull itself first.</param>
+/// <param name="Slots">Where its modules go, by the slot's name.</param>
+/// <param name="PilotEye">Where the pilot's eyes are, in the ship's frame.</param>
+/// <param name="Sensor">What its view domes show.</param>
+public sealed record ShipFile(
+    string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
+    OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null);
+
+/// <summary>
+/// A place for a module: for a piece of equipment, or, on a hull that has one,
+/// for a whole mission deck.
+/// </summary>
+/// <param name="Fits">Which modules go in it: those that say the same.</param>
+/// <param name="At">Where the module's origin goes, in metres and the ship's frame.</param>
+public sealed record SlotFile(string Fits, Vec3 At);
+
+/// <summary>What goes in a slot, in <c>modules/</c>.</summary>
+/// <param name="Name">For people.</param>
+/// <param name="Fits">Which slots it goes in: those that say the same.</param>
+/// <param name="Mass">In kilograms, or 0 for one whose mass is counted in the ship's.</param>
+/// <param name="Models">What it is made from, by a name of its own, or none for one that is part of the ship's own models.</param>
+/// <param name="Flight">What its engines can do, if it has any. Exactly one module of a ship that flies does.</param>
+public sealed record ModuleFile(
+    string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null);
+
+/// <summary>A glTF file that a ship or a module is made from.</summary>
+/// <param name="File">The file: the mod's own, or another's with its id before it.</param>
+/// <param name="Indoors">Whether it is inside the hull, out of the light.</param>
+/// <param name="Collider">How what is aboard collides with it.</param>
+/// <param name="On">The model beside it that it is attached to, an earlier one, if any.</param>
+/// <param name="Node">The node of that model it goes at.</param>
+public sealed record ModelFile(string File, bool Indoors, ModelCollider Collider, string? On = null, string? Node = null);
+
+/// <summary>What a module's engines can do.</summary>
+/// <param name="DriveG">The main drive's full thrust, in g.</param>
+/// <param name="BoostG">The same while boosted.</param>
+/// <param name="RcsStationNewtons">The push of one of the two RCS stations.</param>
+/// <param name="HalfTurnSeconds">The time that half a turn takes, from rest to rest.</param>
+public sealed record EnginesFile(double DriveG, double BoostG, double RcsStationNewtons, double HalfTurnSeconds)
+{
+    /// <summary>What they can do for a ship of a given mass.</summary>
+    /// <param name="mass">In kilograms.</param>
+    public FlightLimits For(double mass) => new(DriveG, BoostG, RcsStationNewtons, mass, HalfTurnSeconds);
+}
+
+/// <summary>What a ship is equipped with, in <c>loadouts/</c>.</summary>
+/// <param name="Ship">The kind of ship it is for, such as <c>base:torchship</c>.</param>
+/// <param name="Modules">A module for every slot, by the slot's name.</param>
+public sealed record LoadoutFile(string Ship, OrderedDictionary<string, string> Modules);

@@ -2,14 +2,12 @@
 
 #include "render/scene.hpp"
 
-#include "assets/asset_manager.hpp"
 #include "physics/components.hpp"
-#include "render/pixels.hpp"
 #include "render/scene_build.hpp"
 
 #include <cmath>
 
-// What both scenes have: the Moon, the Sun and the torchship.
+// The field's Moon and Sun.
 namespace encke
 {
     using namespace scene_build;
@@ -92,87 +90,4 @@ namespace encke
                                     });
     }
 
-    void Scene::add_torchship(AssetManager& assets, f64vec3 const& position, f64quat const& orientation)
-    {
-        // 35 m tall, its +Y the bow. The interior hangs under the hull's
-        // root, so it goes wherever the hull does. The bridge's two control
-        // seats are their own asset, placed at nodes.
-        //
-        // The ship is a physics::ShipSpace: in the world it is a dynamic
-        // body of its wet mass, the compound of the exterior's `COL_` convex
-        // slabs and boxes (doors closed, turrets and all). Aboard is its own
-        // space, whose volume is the interior's
-        // `VOL_` pieces: one per deck zone and one through each walkable
-        // door, standing out past the closed leaves so a body walking in
-        // switches spaces before the hull stops it. The decks collide there
-        // as their own triangles, less their doors, hatches, view domes and
-        // ladder, which have joints; the seats as a convex hull per part.
-        constexpr f64 kWetMass = 270'000.0;   // kg, full tanks
-
-        // Emission at a strength of 1; the panels are exported at 6 and
-        // the screens under 3.
-        constexpr f32 kShipLuminance = 500.0f;
-
-        ModelHandle const seat = assets.load_model(asset_path("torchship/seat/control_seat.gltf"));
-        ship = spawn(position, orientation,
-                     ModelSpawn{
-                         .model            = assets.load_model(asset_path("torchship/torchship.gltf")),
-                         .scale            = 1.0,
-                         .fit              = std::nullopt,
-                         .rest_on_root     = false,
-                         .luminance        = kShipLuminance,
-                         .collision        = ModelSpawn::Collision::None,
-                         .no_collision     = {},
-                         .collision_space  = entt::null,
-                         .collide_in_world = true,
-                         .shapes_ship      = entt::null,
-                         .indoors          = false,
-                         .attachments      = {},
-                     });
-        registry.get<ModelSpawn>(ship).shapes_ship = ship;
-        registry.emplace<physics::ShipSpace>(ship, physics::ShipSpace{.mass = kWetMass});
-
-        entt::entity const interior =
-            spawn(f64vec3{0.0}, f64quat{1.0, 0.0, 0.0, 0.0},
-                  ModelSpawn{
-                      .model            = assets.load_model(asset_path("torchship/torchship_interior.gltf")),
-                      .scale            = 1.0,
-                      .fit              = std::nullopt,
-                      .rest_on_root     = false,
-                      .luminance        = kShipLuminance,
-                      .collision        = ModelSpawn::Collision::Mesh,
-                      .no_collision     = {},
-                      .collision_space  = ship,
-                      .collide_in_world = false,
-                      .shapes_ship      = ship,
-                      .indoors          = true,
-                      .attachments      = {
-                          {.node = "Seat_Pilot", .model = seat, .collision = ModelSpawn::Collision::Hulls},
-                          {.node = "Seat_Tactical", .model = seat, .collision = ModelSpawn::Collision::Hulls},
-                      },
-                  });
-        registry.get<Transform>(interior).parent = ship;
-
-        // The sensor the bridge's view domes show, at the bow: 10 cm
-        // past the tip of the spike the hull ends in, 35.3 m up the ship,
-        // clear of the hull. It looks along the direction of travel, the
-        // ship's +Y, with the ship's -Z its up: the pilot's view lying
-        // back in the seat for a burn, head toward -Z, eyes toward the
-        // bow. The dome's middle is then 15 degrees off the bow, toward -Z.
-        constexpr f64 kSensorHeight = 35.4;
-        sensor = registry.create();
-        registry.emplace<Transform>(
-            sensor, Transform{.position = f64vec3{0.0, kSensorHeight, 0.0},
-                              .rotation = glm::angleAxis(-0.5 * kPi, f64vec3{1.0, 0.0, 0.0}),
-                              .parent   = ship});
-        registry.emplace<Camera>(sensor);
-
-        // Dome_Pilot's `eye`, the centre of the dome's sphere, from its
-        // hinge, facing the ship's +Z as the seat does.
-        pilot_eye = Transform{
-            .position = f64vec3{0.0, 26.08, 1.55} + f64vec3{0.0, 0.632, -0.091},
-            .rotation = look_rotation(f64vec3{0.0, 0.0, 1.0}, f64vec3{0.0, 1.0, 0.0}),
-            .parent   = ship,
-        };
-    }
 }

@@ -1,0 +1,99 @@
+namespace Encke;
+
+// What SimWorld puts in the world. These are the engine's terms. How a ship or a
+// scene is written in JSON is the game's business: mods/base/Shipbuilding and
+// mods/base/World.
+
+/// <summary>A place and a facing in the world's frame.</summary>
+/// <param name="Position">In metres.</param>
+/// <param name="Rotation">From the thing's own frame into the world's.</param>
+public readonly record struct Pose(Vec3 Position, Quat Rotation);
+
+/// <summary>A star. It lights everything and is not drawn itself.</summary>
+/// <param name="Position">Where, in metres and the world's frame.</param>
+/// <param name="LuminousIntensity">How bright, in candela. The Sun has 2.98e27.</param>
+/// <param name="Colour">The colour of its light, linear red, green and blue. White is 1, 1, 1.</param>
+public sealed record StarPlan(Vec3 Position, double LuminousIntensity, Vec3 Colour);
+
+/// <summary>A planet or a moon: a sphere of one colour.</summary>
+/// <param name="Position">Its centre, in metres and the world's frame.</param>
+/// <param name="Radius">In metres.</param>
+/// <param name="SurfaceGravity">Its pull at the radius, in metres a second squared, falling off with the square of the distance. 0 pulls on nothing.</param>
+/// <param name="Colour">sRGB red, green and blue, 0 to 1.</param>
+/// <param name="Roughness">0 for a mirror to 1 for chalk.</param>
+/// <param name="SkyFill">
+/// The light from above that something in the shade near it gets, as a part of
+/// what comes up off the ground: a stand-in for light bounced between things.
+/// </param>
+/// <param name="Segments">How many flat pieces go around its equator, 8 to 4096. The horizon of a planet seen from low orbit wants 512, a far moon 48.</param>
+/// <param name="Atmosphere">Its air, or null for none.</param>
+public sealed record BodyPlan(
+    Vec3 Position, double Radius, double SurfaceGravity, Vec3 Colour, double Roughness, double SkyFill, int Segments,
+    AtmospherePlan? Atmosphere = null);
+
+/// <summary>
+/// The air over a body, after Hillaire's 2020 model. Distances are in metres and
+/// coefficients per metre, each for red, green and blue.
+/// </summary>
+/// <param name="Height">Its top, over the body's radius.</param>
+/// <param name="RayleighScattering">Scattering by the air itself, at the ground: what makes a sky blue.</param>
+/// <param name="RayleighScaleHeight">The climb over which that falls to 1/e.</param>
+/// <param name="MieScattering">Scattering by haze at the ground, the same for every colour.</param>
+/// <param name="MieAbsorption">What haze swallows, likewise.</param>
+/// <param name="MieScaleHeight">The climb over which both fall to 1/e.</param>
+/// <param name="MieG">How far haze throws light forward, from -1 to 1; the glow around the Sun.</param>
+/// <param name="OzoneAbsorption">What ozone swallows where there is most of it.</param>
+/// <param name="OzonePeak">The altitude of the most ozone.</param>
+/// <param name="OzoneWidth">How thick the layer is, from none through the peak to none.</param>
+public sealed record AtmospherePlan(
+    double Height,
+    Vec3 RayleighScattering, double RayleighScaleHeight,
+    double MieScattering, double MieAbsorption, double MieScaleHeight, double MieG,
+    Vec3 OzoneAbsorption, double OzonePeak, double OzoneWidth);
+
+/// <summary>How the drawn parts of a model aboard a ship collide.</summary>
+public enum ModelCollider
+{
+    /// <summary>Not at all. The physics shapes in its file still count.</summary>
+    None,
+
+    /// <summary>Each part as its own triangles. Doors and other moving parts are left out.</summary>
+    Triangles,
+
+    /// <summary>Each part as the convex shape around it: cruder and cheaper.</summary>
+    Hulls,
+}
+
+/// <summary>A place on a ship that something looks from.</summary>
+/// <param name="At">In metres and the ship's frame.</param>
+/// <param name="Ahead">The direction it looks in, in the ship's frame. Any length but 0.</param>
+/// <param name="Up">The direction of the top of its view. Not the same as <paramref name="Ahead"/>.</param>
+public sealed record ViewpointPlan(Vec3 At, Vec3 Ahead, Vec3 Up);
+
+/// <summary>
+/// A glTF file a ship is made from, with +Y toward the bow and one unit a metre.
+/// Its nodes named <c>VOL_</c> are the space aboard, and its other physics shapes
+/// the hull that the world collides with.
+/// </summary>
+/// <param name="File">Its full path, from <see cref="ModContext.FindFile"/>.</param>
+/// <param name="Indoors">Inside the hull: no light from outside reaches it, and it collides with what is aboard.</param>
+/// <param name="Collider">How what is aboard collides with it. Only for one that is indoors.</param>
+/// <param name="At">Where its origin goes, in metres and the ship's frame. Unused with <paramref name="On"/>.</param>
+/// <param name="On">Attaches it to an earlier model of the ship, by its place in the list; that one must not be attached itself.</param>
+/// <param name="Node">With <paramref name="On"/>, the name of the node it goes at.</param>
+public sealed record ShipModelPlan(string File, bool Indoors, ModelCollider Collider, Vec3 At = default, int? On = null, string? Node = null);
+
+/// <summary>What a ship is, wherever it may be.</summary>
+/// <param name="Mass">In kilograms, everything aboard included.</param>
+/// <param name="Luminance">How bright its models' glowing parts are at a strength of 1, in candela a square metre.</param>
+/// <param name="Models">What it is made from, at least one. The first is not attached to another.</param>
+/// <param name="PilotEye">Where the pilot's eyes are, or null for a ship that cannot be flown from a seat.</param>
+/// <param name="Sensor">What its view domes show, or null for none.</param>
+public sealed record ShipPlan(double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null);
+
+/// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
+/// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>
+/// <param name="Pose">Where it is and which way it points.</param>
+/// <param name="Velocity">Of its centre of mass, in metres a second and the world's frame.</param>
+/// <param name="Spin">In radians a second about its own axes, by the right hand.</param>
+public sealed record ShipState(PlayerId Owner, Pose Pose, Vec3 Velocity = default, Vec3 Spin = default);

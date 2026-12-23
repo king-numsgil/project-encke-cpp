@@ -74,6 +74,25 @@ internal enum TextAlign : int
 }
 
 /// <summary>
+/// How the drawn parts of a ship's model collide, as ModelSpawn::Collision.
+/// </summary>
+internal enum ColliderKind : int
+{
+    /// <summary>
+    /// Not at all; the physics shapes in its file still count.
+    /// </summary>
+    None = 0,
+    /// <summary>
+    /// Each as its own triangles, moving parts left out.
+    /// </summary>
+    Triangles = 1,
+    /// <summary>
+    /// Each as its convex hull.
+    /// </summary>
+    Hulls = 2,
+}
+
+/// <summary>
 /// What the engine hands to ModHost's Bootstrap, the one method it looks up by name.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -124,6 +143,391 @@ internal unsafe struct DisplayInfo
     /// In the same units: 512.
     /// </summary>
     public float Height;
+}
+
+/// <summary>
+/// A star to put in the world: light, and nothing drawn.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct StarSpawn
+{
+    /// <summary>
+    /// Metres, in the world's frame, as are the two after.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// Candela.
+    /// </summary>
+    public double LuminousIntensity;
+    /// <summary>
+    /// Of its light, linear.
+    /// </summary>
+    public float Red;
+    /// <summary>
+    /// See red.
+    /// </summary>
+    public float Green;
+    /// <summary>
+    /// See red.
+    /// </summary>
+    public float Blue;
+}
+
+/// <summary>
+/// The air over a body, as Atmosphere in src/world/bodies.hpp. Metres, and coefficients per metre.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct AtmosphereSpawn
+{
+    /// <summary>
+    /// Its top, over the body's radius.
+    /// </summary>
+    public double Height;
+    /// <summary>
+    /// Rayleigh scattering at the ground.
+    /// </summary>
+    public float RayleighRed;
+    /// <summary>
+    /// See rayleigh_red.
+    /// </summary>
+    public float RayleighGreen;
+    /// <summary>
+    /// See rayleigh_red.
+    /// </summary>
+    public float RayleighBlue;
+    /// <summary>
+    /// Up which it falls to 1/e.
+    /// </summary>
+    public float RayleighScaleHeight;
+    /// <summary>
+    /// Mie scattering at the ground, every colour alike.
+    /// </summary>
+    public float MieScattering;
+    /// <summary>
+    /// Mie absorption, likewise.
+    /// </summary>
+    public float MieAbsorption;
+    /// <summary>
+    /// Up which both fall to 1/e.
+    /// </summary>
+    public float MieScaleHeight;
+    /// <summary>
+    /// How far forward it scatters, -1 to 1.
+    /// </summary>
+    public float MieG;
+    /// <summary>
+    /// Ozone absorption at its peak.
+    /// </summary>
+    public float OzoneRed;
+    /// <summary>
+    /// See ozone_red.
+    /// </summary>
+    public float OzoneGreen;
+    /// <summary>
+    /// See ozone_red.
+    /// </summary>
+    public float OzoneBlue;
+    /// <summary>
+    /// The altitude of the most ozone.
+    /// </summary>
+    public float OzonePeak;
+    /// <summary>
+    /// The base of the tent it falls off in.
+    /// </summary>
+    public float OzoneWidth;
+}
+
+/// <summary>
+/// A planet or moon to put in the world: a sphere of one colour.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct BodySpawn
+{
+    /// <summary>
+    /// Its centre: metres, in the world's frame, as are the two after.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// Metres.
+    /// </summary>
+    public double Radius;
+    /// <summary>
+    /// m/s^2 at the radius; 0 pulls on nothing.
+    /// </summary>
+    public double SurfaceGravity;
+    /// <summary>
+    /// sRGB, 0 to 1.
+    /// </summary>
+    public float Red;
+    /// <summary>
+    /// See red.
+    /// </summary>
+    public float Green;
+    /// <summary>
+    /// See red.
+    /// </summary>
+    public float Blue;
+    /// <summary>
+    /// 0 to 1.
+    /// </summary>
+    public float Roughness;
+    /// <summary>
+    /// Body::sky_fill.
+    /// </summary>
+    public float SkyFill;
+    /// <summary>
+    /// Of its mesh, around; half as many from pole to pole.
+    /// </summary>
+    public int Segments;
+    /// <summary>
+    /// Its air, or null.
+    /// </summary>
+    public AtmosphereSpawn* Atmosphere;
+}
+
+/// <summary>
+/// One glTF file a ship is made from.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipModel
+{
+    /// <summary>
+    /// Its absolute path. Not terminated; read during the call.
+    /// </summary>
+    public byte* File;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int FileLength;
+    /// <summary>
+    /// The model it is attached to, an earlier one of the list that is attached to none itself, or
+    /// -1 for the ship.
+    /// </summary>
+    public int On;
+    /// <summary>
+    /// The node of that model it goes at. Unused for the ship.
+    /// </summary>
+    public byte* Node;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int NodeLength;
+    /// <summary>
+    /// For what is aboard.
+    /// </summary>
+    public ColliderKind Collider;
+    /// <summary>
+    /// Inside the hull: it collides aboard only, and no light from outside reaches it. One attached
+    /// to another goes by that one's.
+    /// </summary>
+    public bool Indoors;
+    /// <summary>
+    /// Where its origin goes in the ship's frame, metres. Unused for an attached one.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+}
+
+/// <summary>
+/// Where something looks from, in the ship's frame.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct Viewpoint
+{
+    /// <summary>
+    /// Metres.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// The direction it looks in.
+    /// </summary>
+    public double AheadX;
+    /// <summary>
+    /// See ahead_x.
+    /// </summary>
+    public double AheadY;
+    /// <summary>
+    /// See ahead_x.
+    /// </summary>
+    public double AheadZ;
+    /// <summary>
+    /// The direction of the top of its picture, or near it.
+    /// </summary>
+    public double UpX;
+    /// <summary>
+    /// See up_x.
+    /// </summary>
+    public double UpY;
+    /// <summary>
+    /// See up_x.
+    /// </summary>
+    public double UpZ;
+}
+
+/// <summary>
+/// A ship to put in the world.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipSpawn
+{
+    /// <summary>
+    /// Its own, from 1.
+    /// </summary>
+    public uint Id;
+    /// <summary>
+    /// The player it belongs to, or 0. The first ship of the player at this computer is the one
+    /// they are aboard.
+    /// </summary>
+    public uint Owner;
+    /// <summary>
+    /// Whether it is among the ships of a SimStep. One that is not is a body like any other, which
+    /// can come to rest.
+    /// </summary>
+    public bool Flown;
+    /// <summary>
+    /// cd/m^2 of its models' emission at a strength of 1.
+    /// </summary>
+    public float Luminance;
+    /// <summary>
+    /// Its origin: metres, in the world's frame, as are the two after.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// From its frame into the world's, a unit quaternion.
+    /// </summary>
+    public double RotationW;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationX;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationY;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationZ;
+    /// <summary>
+    /// Of its centre of mass, m/s in the world's frame, once its hull has loaded.
+    /// </summary>
+    public double VelocityX;
+    /// <summary>
+    /// See velocity_x.
+    /// </summary>
+    public double VelocityY;
+    /// <summary>
+    /// See velocity_x.
+    /// </summary>
+    public double VelocityZ;
+    /// <summary>
+    /// rad/s in its own frame, likewise.
+    /// </summary>
+    public double SpinX;
+    /// <summary>
+    /// See spin_x.
+    /// </summary>
+    public double SpinY;
+    /// <summary>
+    /// See spin_x.
+    /// </summary>
+    public double SpinZ;
+    /// <summary>
+    /// Kilograms.
+    /// </summary>
+    public double Mass;
+    /// <summary>
+    /// What it is made from. The first is attached to nothing.
+    /// </summary>
+    public ShipModel* Models;
+    /// <summary>
+    /// How many, at least one.
+    /// </summary>
+    public int ModelCount;
+    /// <summary>
+    /// The pilot's, or null for a ship with no seat to fly from.
+    /// </summary>
+    public Viewpoint* PilotEye;
+    /// <summary>
+    /// What the view domes show, or null.
+    /// </summary>
+    public Viewpoint* Sensor;
+}
+
+/// <summary>
+/// A place on the ground of a scene that has one.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct GroundPose
+{
+    /// <summary>
+    /// In: metres in the scene's frame, y over the ground there. Out: the same place in the world's
+    /// frame. As are the two after.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// Out: from the scene's frame into the world's, a unit quaternion.
+    /// </summary>
+    public double RotationW;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationX;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationY;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationZ;
 }
 
 /// <summary>
@@ -459,6 +863,23 @@ internal unsafe struct EngineApi
     /// crash report. It is in the log already.
     /// </summary>
     public delegate* unmanaged<byte*, int, void> Fault;
+    /// <summary>
+    /// (star) Puts a star in the world. This and the three after it only during sim_start.
+    /// </summary>
+    public delegate* unmanaged<StarSpawn*, void> AddStar;
+    /// <summary>
+    /// (body) Puts a planet or a moon in the world.
+    /// </summary>
+    public delegate* unmanaged<BodySpawn*, void> AddBody;
+    /// <summary>
+    /// (ship) Puts a ship in the world. Its models load while the game runs.
+    /// </summary>
+    public delegate* unmanaged<ShipSpawn*, void> AddShip;
+    /// <summary>
+    /// (pose) Where a place in the scene is in the world. False in a scene without ground, and then
+    /// nothing is written.
+    /// </summary>
+    public delegate* unmanaged<GroundPose*, bool> OnGround;
 }
 
 /// <summary>
@@ -468,11 +889,11 @@ internal unsafe struct EngineApi
 internal unsafe struct ManagedApi
 {
     /// <summary>
-    /// () Begins a game: new simulation halves of the mods, in place of any there were.
-    /// client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called
-    /// fault.
+    /// (scene, length) Begins a game: new simulation halves of the mods, in place of any there
+    /// were, which put the ships and all else in the world. client_start follows, on all but a
+    /// server. Returns 0, or -1 if a mod threw, having called fault.
     /// </summary>
-    public delegate* unmanaged<int> SimStart;
+    public delegate* unmanaged<byte*, int, int> SimStart;
     /// <summary>
     /// (step) One step of the simulation, before the physics' own. Returns 0, or -1 if a mod threw,
     /// having called fault: the game stops then, and the ships are as they were.
@@ -517,7 +938,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x615630c88d1dd411;
+    public const ulong Version = 0x04b8cadf664b070a;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -544,6 +965,122 @@ internal static unsafe class WireLayout
             Expect(errors, "DisplayInfo.NameLength", (byte*)&value.NameLength - start, 8);
             Expect(errors, "DisplayInfo.Width", (byte*)&value.Width - start, 12);
             Expect(errors, "DisplayInfo.Height", (byte*)&value.Height - start, 16);
+        }
+        {
+            StarSpawn value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(StarSpawn)", Unsafe.SizeOf<StarSpawn>(), 48);
+            Expect(errors, "StarSpawn.X", (byte*)&value.X - start, 0);
+            Expect(errors, "StarSpawn.Y", (byte*)&value.Y - start, 8);
+            Expect(errors, "StarSpawn.Z", (byte*)&value.Z - start, 16);
+            Expect(errors, "StarSpawn.LuminousIntensity", (byte*)&value.LuminousIntensity - start, 24);
+            Expect(errors, "StarSpawn.Red", (byte*)&value.Red - start, 32);
+            Expect(errors, "StarSpawn.Green", (byte*)&value.Green - start, 36);
+            Expect(errors, "StarSpawn.Blue", (byte*)&value.Blue - start, 40);
+        }
+        {
+            AtmosphereSpawn value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(AtmosphereSpawn)", Unsafe.SizeOf<AtmosphereSpawn>(), 64);
+            Expect(errors, "AtmosphereSpawn.Height", (byte*)&value.Height - start, 0);
+            Expect(errors, "AtmosphereSpawn.RayleighRed", (byte*)&value.RayleighRed - start, 8);
+            Expect(errors, "AtmosphereSpawn.RayleighGreen", (byte*)&value.RayleighGreen - start, 12);
+            Expect(errors, "AtmosphereSpawn.RayleighBlue", (byte*)&value.RayleighBlue - start, 16);
+            Expect(errors, "AtmosphereSpawn.RayleighScaleHeight", (byte*)&value.RayleighScaleHeight - start, 20);
+            Expect(errors, "AtmosphereSpawn.MieScattering", (byte*)&value.MieScattering - start, 24);
+            Expect(errors, "AtmosphereSpawn.MieAbsorption", (byte*)&value.MieAbsorption - start, 28);
+            Expect(errors, "AtmosphereSpawn.MieScaleHeight", (byte*)&value.MieScaleHeight - start, 32);
+            Expect(errors, "AtmosphereSpawn.MieG", (byte*)&value.MieG - start, 36);
+            Expect(errors, "AtmosphereSpawn.OzoneRed", (byte*)&value.OzoneRed - start, 40);
+            Expect(errors, "AtmosphereSpawn.OzoneGreen", (byte*)&value.OzoneGreen - start, 44);
+            Expect(errors, "AtmosphereSpawn.OzoneBlue", (byte*)&value.OzoneBlue - start, 48);
+            Expect(errors, "AtmosphereSpawn.OzonePeak", (byte*)&value.OzonePeak - start, 52);
+            Expect(errors, "AtmosphereSpawn.OzoneWidth", (byte*)&value.OzoneWidth - start, 56);
+        }
+        {
+            BodySpawn value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(BodySpawn)", Unsafe.SizeOf<BodySpawn>(), 72);
+            Expect(errors, "BodySpawn.X", (byte*)&value.X - start, 0);
+            Expect(errors, "BodySpawn.Y", (byte*)&value.Y - start, 8);
+            Expect(errors, "BodySpawn.Z", (byte*)&value.Z - start, 16);
+            Expect(errors, "BodySpawn.Radius", (byte*)&value.Radius - start, 24);
+            Expect(errors, "BodySpawn.SurfaceGravity", (byte*)&value.SurfaceGravity - start, 32);
+            Expect(errors, "BodySpawn.Red", (byte*)&value.Red - start, 40);
+            Expect(errors, "BodySpawn.Green", (byte*)&value.Green - start, 44);
+            Expect(errors, "BodySpawn.Blue", (byte*)&value.Blue - start, 48);
+            Expect(errors, "BodySpawn.Roughness", (byte*)&value.Roughness - start, 52);
+            Expect(errors, "BodySpawn.SkyFill", (byte*)&value.SkyFill - start, 56);
+            Expect(errors, "BodySpawn.Segments", (byte*)&value.Segments - start, 60);
+            Expect(errors, "BodySpawn.Atmosphere", (byte*)&value.Atmosphere - start, 64);
+        }
+        {
+            ShipModel value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipModel)", Unsafe.SizeOf<ShipModel>(), 64);
+            Expect(errors, "ShipModel.File", (byte*)&value.File - start, 0);
+            Expect(errors, "ShipModel.FileLength", (byte*)&value.FileLength - start, 8);
+            Expect(errors, "ShipModel.On", (byte*)&value.On - start, 12);
+            Expect(errors, "ShipModel.Node", (byte*)&value.Node - start, 16);
+            Expect(errors, "ShipModel.NodeLength", (byte*)&value.NodeLength - start, 24);
+            Expect(errors, "ShipModel.Collider", (byte*)&value.Collider - start, 28);
+            Expect(errors, "ShipModel.Indoors", (byte*)&value.Indoors - start, 32);
+            Expect(errors, "ShipModel.X", (byte*)&value.X - start, 40);
+            Expect(errors, "ShipModel.Y", (byte*)&value.Y - start, 48);
+            Expect(errors, "ShipModel.Z", (byte*)&value.Z - start, 56);
+        }
+        {
+            Viewpoint value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(Viewpoint)", Unsafe.SizeOf<Viewpoint>(), 72);
+            Expect(errors, "Viewpoint.X", (byte*)&value.X - start, 0);
+            Expect(errors, "Viewpoint.Y", (byte*)&value.Y - start, 8);
+            Expect(errors, "Viewpoint.Z", (byte*)&value.Z - start, 16);
+            Expect(errors, "Viewpoint.AheadX", (byte*)&value.AheadX - start, 24);
+            Expect(errors, "Viewpoint.AheadY", (byte*)&value.AheadY - start, 32);
+            Expect(errors, "Viewpoint.AheadZ", (byte*)&value.AheadZ - start, 40);
+            Expect(errors, "Viewpoint.UpX", (byte*)&value.UpX - start, 48);
+            Expect(errors, "Viewpoint.UpY", (byte*)&value.UpY - start, 56);
+            Expect(errors, "Viewpoint.UpZ", (byte*)&value.UpZ - start, 64);
+        }
+        {
+            ShipSpawn value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 160);
+            Expect(errors, "ShipSpawn.Id", (byte*)&value.Id - start, 0);
+            Expect(errors, "ShipSpawn.Owner", (byte*)&value.Owner - start, 4);
+            Expect(errors, "ShipSpawn.Flown", (byte*)&value.Flown - start, 8);
+            Expect(errors, "ShipSpawn.Luminance", (byte*)&value.Luminance - start, 12);
+            Expect(errors, "ShipSpawn.X", (byte*)&value.X - start, 16);
+            Expect(errors, "ShipSpawn.Y", (byte*)&value.Y - start, 24);
+            Expect(errors, "ShipSpawn.Z", (byte*)&value.Z - start, 32);
+            Expect(errors, "ShipSpawn.RotationW", (byte*)&value.RotationW - start, 40);
+            Expect(errors, "ShipSpawn.RotationX", (byte*)&value.RotationX - start, 48);
+            Expect(errors, "ShipSpawn.RotationY", (byte*)&value.RotationY - start, 56);
+            Expect(errors, "ShipSpawn.RotationZ", (byte*)&value.RotationZ - start, 64);
+            Expect(errors, "ShipSpawn.VelocityX", (byte*)&value.VelocityX - start, 72);
+            Expect(errors, "ShipSpawn.VelocityY", (byte*)&value.VelocityY - start, 80);
+            Expect(errors, "ShipSpawn.VelocityZ", (byte*)&value.VelocityZ - start, 88);
+            Expect(errors, "ShipSpawn.SpinX", (byte*)&value.SpinX - start, 96);
+            Expect(errors, "ShipSpawn.SpinY", (byte*)&value.SpinY - start, 104);
+            Expect(errors, "ShipSpawn.SpinZ", (byte*)&value.SpinZ - start, 112);
+            Expect(errors, "ShipSpawn.Mass", (byte*)&value.Mass - start, 120);
+            Expect(errors, "ShipSpawn.Models", (byte*)&value.Models - start, 128);
+            Expect(errors, "ShipSpawn.ModelCount", (byte*)&value.ModelCount - start, 136);
+            Expect(errors, "ShipSpawn.PilotEye", (byte*)&value.PilotEye - start, 144);
+            Expect(errors, "ShipSpawn.Sensor", (byte*)&value.Sensor - start, 152);
+        }
+        {
+            GroundPose value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(GroundPose)", Unsafe.SizeOf<GroundPose>(), 56);
+            Expect(errors, "GroundPose.X", (byte*)&value.X - start, 0);
+            Expect(errors, "GroundPose.Y", (byte*)&value.Y - start, 8);
+            Expect(errors, "GroundPose.Z", (byte*)&value.Z - start, 16);
+            Expect(errors, "GroundPose.RotationW", (byte*)&value.RotationW - start, 24);
+            Expect(errors, "GroundPose.RotationX", (byte*)&value.RotationX - start, 32);
+            Expect(errors, "GroundPose.RotationY", (byte*)&value.RotationY - start, 40);
+            Expect(errors, "GroundPose.RotationZ", (byte*)&value.RotationZ - start, 48);
         }
         {
             ShipData value = default;
@@ -654,9 +1191,13 @@ internal static unsafe class WireLayout
         {
             EngineApi value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(EngineApi)", Unsafe.SizeOf<EngineApi>(), 16);
+            Expect(errors, "sizeof(EngineApi)", Unsafe.SizeOf<EngineApi>(), 48);
             Expect(errors, "EngineApi.Log", (byte*)&value.Log - start, 0);
             Expect(errors, "EngineApi.Fault", (byte*)&value.Fault - start, 8);
+            Expect(errors, "EngineApi.AddStar", (byte*)&value.AddStar - start, 16);
+            Expect(errors, "EngineApi.AddBody", (byte*)&value.AddBody - start, 24);
+            Expect(errors, "EngineApi.AddShip", (byte*)&value.AddShip - start, 32);
+            Expect(errors, "EngineApi.OnGround", (byte*)&value.OnGround - start, 40);
         }
         {
             ManagedApi value = default;

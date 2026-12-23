@@ -39,6 +39,16 @@
                 { "name": "centre", "value": 1, "doc": "Its middle." },
                 { "name": "right", "value": 2, "doc": "Its right end." }
             ]
+        },
+        {
+            "name": "ColliderKind",
+            "doc": "How the drawn parts of a ship's model collide, as ModelSpawn::Collision.",
+            "type": "i32",
+            "values": [
+                { "name": "none", "value": 0, "doc": "Not at all; the physics shapes in its file still count." },
+                { "name": "triangles", "value": 1, "doc": "Each as its own triangles, moving parts left out." },
+                { "name": "hulls", "value": 2, "doc": "Each as its convex hull." }
+            ]
         }
     ],
     "structs": [
@@ -65,6 +75,129 @@
                 { "name": "name_length", "type": "i32", "doc": "In bytes." },
                 { "name": "width", "type": "f32", "doc": "In a display's units, of which it is 512 high whatever its resolution." },
                 { "name": "height", "type": "f32", "doc": "In the same units: 512." }
+            ]
+        },
+        {
+            "name": "StarSpawn",
+            "doc": "A star to put in the world: light, and nothing drawn.",
+            "fields": [
+                { "name": "x", "type": "f64", "doc": "Metres, in the world's frame, as are the two after." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "luminous_intensity", "type": "f64", "doc": "Candela." },
+                { "name": "red", "type": "f32", "doc": "Of its light, linear." },
+                { "name": "green", "type": "f32", "doc": "See red." },
+                { "name": "blue", "type": "f32", "doc": "See red." }
+            ]
+        },
+        {
+            "name": "AtmosphereSpawn",
+            "doc": "The air over a body, as Atmosphere in src/world/bodies.hpp. Metres, and coefficients per metre.",
+            "fields": [
+                { "name": "height", "type": "f64", "doc": "Its top, over the body's radius." },
+                { "name": "rayleigh_red", "type": "f32", "doc": "Rayleigh scattering at the ground." },
+                { "name": "rayleigh_green", "type": "f32", "doc": "See rayleigh_red." },
+                { "name": "rayleigh_blue", "type": "f32", "doc": "See rayleigh_red." },
+                { "name": "rayleigh_scale_height", "type": "f32", "doc": "Up which it falls to 1/e." },
+                { "name": "mie_scattering", "type": "f32", "doc": "Mie scattering at the ground, every colour alike." },
+                { "name": "mie_absorption", "type": "f32", "doc": "Mie absorption, likewise." },
+                { "name": "mie_scale_height", "type": "f32", "doc": "Up which both fall to 1/e." },
+                { "name": "mie_g", "type": "f32", "doc": "How far forward it scatters, -1 to 1." },
+                { "name": "ozone_red", "type": "f32", "doc": "Ozone absorption at its peak." },
+                { "name": "ozone_green", "type": "f32", "doc": "See ozone_red." },
+                { "name": "ozone_blue", "type": "f32", "doc": "See ozone_red." },
+                { "name": "ozone_peak", "type": "f32", "doc": "The altitude of the most ozone." },
+                { "name": "ozone_width", "type": "f32", "doc": "The base of the tent it falls off in." }
+            ]
+        },
+        {
+            "name": "BodySpawn",
+            "doc": "A planet or moon to put in the world: a sphere of one colour.",
+            "fields": [
+                { "name": "x", "type": "f64", "doc": "Its centre: metres, in the world's frame, as are the two after." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "radius", "type": "f64", "doc": "Metres." },
+                { "name": "surface_gravity", "type": "f64", "doc": "m/s^2 at the radius; 0 pulls on nothing." },
+                { "name": "red", "type": "f32", "doc": "sRGB, 0 to 1." },
+                { "name": "green", "type": "f32", "doc": "See red." },
+                { "name": "blue", "type": "f32", "doc": "See red." },
+                { "name": "roughness", "type": "f32", "doc": "0 to 1." },
+                { "name": "sky_fill", "type": "f32", "doc": "Body::sky_fill." },
+                { "name": "segments", "type": "i32", "doc": "Of its mesh, around; half as many from pole to pole." },
+                { "name": "atmosphere", "type": "AtmosphereSpawn const*", "doc": "Its air, or null." }
+            ]
+        },
+        {
+            "name": "ShipModel",
+            "doc": "One glTF file a ship is made from.",
+            "fields": [
+                { "name": "file", "type": "utf8 const*", "doc": "Its absolute path. Not terminated; read during the call." },
+                { "name": "file_length", "type": "i32", "doc": "In bytes." },
+                { "name": "on", "type": "i32", "doc": "The model it is attached to, an earlier one of the list that is attached to none itself, or -1 for the ship." },
+                { "name": "node", "type": "utf8 const*", "doc": "The node of that model it goes at. Unused for the ship." },
+                { "name": "node_length", "type": "i32", "doc": "In bytes." },
+                { "name": "collider", "type": "ColliderKind", "doc": "For what is aboard." },
+                { "name": "indoors", "type": "bool", "doc": "Inside the hull: it collides aboard only, and no light from outside reaches it. One attached to another goes by that one's." },
+                { "name": "x", "type": "f64", "doc": "Where its origin goes in the ship's frame, metres. Unused for an attached one." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." }
+            ]
+        },
+        {
+            "name": "Viewpoint",
+            "doc": "Where something looks from, in the ship's frame.",
+            "fields": [
+                { "name": "x", "type": "f64", "doc": "Metres." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "ahead_x", "type": "f64", "doc": "The direction it looks in." },
+                { "name": "ahead_y", "type": "f64", "doc": "See ahead_x." },
+                { "name": "ahead_z", "type": "f64", "doc": "See ahead_x." },
+                { "name": "up_x", "type": "f64", "doc": "The direction of the top of its picture, or near it." },
+                { "name": "up_y", "type": "f64", "doc": "See up_x." },
+                { "name": "up_z", "type": "f64", "doc": "See up_x." }
+            ]
+        },
+        {
+            "name": "ShipSpawn",
+            "doc": "A ship to put in the world.",
+            "fields": [
+                { "name": "id", "type": "u32", "doc": "Its own, from 1." },
+                { "name": "owner", "type": "u32", "doc": "The player it belongs to, or 0. The first ship of the player at this computer is the one they are aboard." },
+                { "name": "flown", "type": "bool", "doc": "Whether it is among the ships of a SimStep. One that is not is a body like any other, which can come to rest." },
+                { "name": "luminance", "type": "f32", "doc": "cd/m^2 of its models' emission at a strength of 1." },
+                { "name": "x", "type": "f64", "doc": "Its origin: metres, in the world's frame, as are the two after." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "rotation_w", "type": "f64", "doc": "From its frame into the world's, a unit quaternion." },
+                { "name": "rotation_x", "type": "f64", "doc": "See rotation_w." },
+                { "name": "rotation_y", "type": "f64", "doc": "See rotation_w." },
+                { "name": "rotation_z", "type": "f64", "doc": "See rotation_w." },
+                { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s in the world's frame, once its hull has loaded." },
+                { "name": "velocity_y", "type": "f64", "doc": "See velocity_x." },
+                { "name": "velocity_z", "type": "f64", "doc": "See velocity_x." },
+                { "name": "spin_x", "type": "f64", "doc": "rad/s in its own frame, likewise." },
+                { "name": "spin_y", "type": "f64", "doc": "See spin_x." },
+                { "name": "spin_z", "type": "f64", "doc": "See spin_x." },
+                { "name": "mass", "type": "f64", "doc": "Kilograms." },
+                { "name": "models", "type": "ShipModel const*", "doc": "What it is made from. The first is attached to nothing." },
+                { "name": "model_count", "type": "i32", "doc": "How many, at least one." },
+                { "name": "pilot_eye", "type": "Viewpoint const*", "doc": "The pilot's, or null for a ship with no seat to fly from." },
+                { "name": "sensor", "type": "Viewpoint const*", "doc": "What the view domes show, or null." }
+            ]
+        },
+        {
+            "name": "GroundPose",
+            "doc": "A place on the ground of a scene that has one.",
+            "fields": [
+                { "name": "x", "type": "f64", "doc": "In: metres in the scene's frame, y over the ground there. Out: the same place in the world's frame. As are the two after." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "rotation_w", "type": "f64", "doc": "Out: from the scene's frame into the world's, a unit quaternion." },
+                { "name": "rotation_x", "type": "f64", "doc": "See rotation_w." },
+                { "name": "rotation_y", "type": "f64", "doc": "See rotation_w." },
+                { "name": "rotation_z", "type": "f64", "doc": "See rotation_w." }
             ]
         },
         {
@@ -206,6 +339,38 @@
                         { "name": "text", "type": "utf8 const*" },
                         { "name": "length", "type": "i32" }
                     ]
+                },
+                {
+                    "name": "add_star",
+                    "doc": "Puts a star in the world. This and the three after it only during sim_start.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "star", "type": "StarSpawn const*" }
+                    ]
+                },
+                {
+                    "name": "add_body",
+                    "doc": "Puts a planet or a moon in the world.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "body", "type": "BodySpawn const*" }
+                    ]
+                },
+                {
+                    "name": "add_ship",
+                    "doc": "Puts a ship in the world. Its models load while the game runs.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "ship", "type": "ShipSpawn const*" }
+                    ]
+                },
+                {
+                    "name": "on_ground",
+                    "doc": "Where a place in the scene is in the world. False in a scene without ground, and then nothing is written.",
+                    "returns": "bool",
+                    "parameters": [
+                        { "name": "pose", "type": "GroundPose*" }
+                    ]
                 }
             ]
         },
@@ -215,9 +380,12 @@
             "functions": [
                 {
                     "name": "sim_start",
-                    "doc": "Begins a game: new simulation halves of the mods, in place of any there were. client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called fault.",
+                    "doc": "Begins a game: new simulation halves of the mods, in place of any there were, which put the ships and all else in the world. client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called fault.",
                     "returns": "i32",
-                    "parameters": []
+                    "parameters": [
+                        { "name": "scene", "type": "utf8 const*" },
+                        { "name": "length", "type": "i32" }
+                    ]
                 },
                 {
                     "name": "sim_step",

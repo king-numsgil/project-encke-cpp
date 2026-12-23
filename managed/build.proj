@@ -24,6 +24,12 @@
 
     <Target Name="Build" DependsOnTargets="CopyModFiles">
         <MSBuild Projects="@(EnckeProject)" Targets="Build" BuildInParallel="true" />
+
+        <!-- The game again, DLL and all, beside the example that changes it. -->
+        <ItemGroup>
+            <BuiltGameFile Include="$(EnckeOutDir)/mods/base/**/*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(BuiltGameFile)" DestinationFiles="@(BuiltGameFile->'$(EnckeOutDir)/test-mods/game/base/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" UseHardlinksIfPossible="true" />
     </Target>
 
     <!--
@@ -35,8 +41,12 @@
         <Error Condition="'$(EnckeOutDir)' == ''" Text="build.proj wants -p:EnckeOutDir=&lt;build directory&gt;" />
 
         <ItemGroup>
-            <GameModFile Include="../mods/**/*" Exclude="../mods/**/*.cs;../mods/**/*.csproj;../mods/**/*.props;../mods/**/*.user;../mods/*/bin/**;../mods/*/obj/**" />
-            <ExampleFile Include="../docs/modding/examples/**/*" Exclude="../docs/modding/examples/**/*.cs;../docs/modding/examples/**/*.csproj;../docs/modding/examples/**/*.props;../docs/modding/examples/**/*.user;../docs/modding/examples/*/bin/**;../docs/modding/examples/*/obj/**" />
+            <GameModFile Include="../mods/**/*" Exclude="../mods/**/*.cs;../mods/**/*.csproj;../mods/**/*.props;../mods/**/*.user;../mods/*/bin/**;../mods/*/obj/**;../mods/*/models/**" />
+            <GameModel Include="../mods/**/*" Exclude="@(GameModFile);../mods/**/*.cs;../mods/**/*.csproj;../mods/**/*.props;../mods/**/*.user;../mods/*/bin/**;../mods/*/obj/**" />
+
+            <!-- An example that changes the game needs it there, so it has a set of its own. -->
+            <ExampleWithGame Include="../docs/modding/examples/tug/**/*" />
+            <ExampleFile Include="../docs/modding/examples/**/*" Exclude="@(ExampleWithGame);../docs/modding/examples/**/*.cs;../docs/modding/examples/**/*.csproj;../docs/modding/examples/**/*.props;../docs/modding/examples/**/*.user;../docs/modding/examples/*/bin/**;../docs/modding/examples/*/obj/**" />
             <TestModFile Include="../tests/mods/**/*" Exclude="../tests/mods/*.cpp;../tests/mods/**/*.cs;../tests/mods/**/*.csproj;../tests/mods/**/*.props;../tests/mods/**/*.user;../tests/mods/*/*/bin/**;../tests/mods/*/*/obj/**" />
 
             <!-- RecursiveDir is what ** stood for: the mod's folder. -->
@@ -45,8 +55,11 @@
         </ItemGroup>
 
         <RemoveDir Directories="@(StaleMod)" />
+        <!-- Hard links where the drive allows: a ship's models are large, and there is a copy for each preset. -->
+        <Copy SourceFiles="@(GameModel)" DestinationFiles="@(GameModel->'$(EnckeOutDir)/mods/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" UseHardlinksIfPossible="true" />
         <Copy SourceFiles="@(GameModFile)" DestinationFiles="@(GameModFile->'$(EnckeOutDir)/mods/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
         <Copy SourceFiles="@(ExampleFile)" DestinationFiles="@(ExampleFile->'$(EnckeOutDir)/test-mods/good/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(ExampleWithGame)" DestinationFiles="@(ExampleWithGame->'$(EnckeOutDir)/test-mods/game/tug/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
         <Copy SourceFiles="@(TestModFile)" DestinationFiles="@(TestModFile->'$(EnckeOutDir)/test-mods/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     </Target>
 </Project>

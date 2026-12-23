@@ -51,6 +51,38 @@ namespace encke::mods
             }
         }
 
+        // Only while start_sim runs, which is when the mods may add to it.
+        World* g_world = nullptr;
+
+        void add_star(wire::StarSpawn const* star) noexcept
+        {
+            if (g_world != nullptr)
+            {
+                g_world->add_star(*star);
+            }
+        }
+
+        void add_body(wire::BodySpawn const* body) noexcept
+        {
+            if (g_world != nullptr)
+            {
+                g_world->add_body(*body);
+            }
+        }
+
+        void add_ship(wire::ShipSpawn const* ship) noexcept
+        {
+            if (g_world != nullptr)
+            {
+                g_world->add_ship(*ship);
+            }
+        }
+
+        bool on_ground(wire::GroundPose* pose) noexcept
+        {
+            return g_world != nullptr && g_world->on_ground(*pose);
+        }
+
         // Not SDL_GetBasePath: this runs before SDL has its allocator, and SDL
         // would keep the path to free with the other one.
         std::filesystem::path executable_directory()
@@ -77,7 +109,14 @@ namespace encke::mods
 
     wire::EngineApi const& engine_api()
     {
-        static constexpr wire::EngineApi kApi{.log = log_line, .fault = keep_fault};
+        static constexpr wire::EngineApi kApi{
+            .log       = log_line,
+            .fault     = keep_fault,
+            .add_star  = add_star,
+            .add_body  = add_body,
+            .add_ship  = add_ship,
+            .on_ground = on_ground,
+        };
         return kApi;
     }
 
@@ -120,9 +159,12 @@ namespace encke::mods
         managed_.client_actions(names.data(), static_cast<i32>(names.size()));
     }
 
-    bool ModHost::start_sim() const
+    bool ModHost::start_sim(string_view scene, World* world) const
     {
-        return managed_.sim_start() == 0;
+        g_world            = world;
+        i32 const started = managed_.sim_start(scene.data(), static_cast<i32>(scene.size()));
+        g_world            = nullptr;
+        return started == 0;
     }
 
     bool ModHost::send_input(wire::ClientInput const& input) const

@@ -1,7 +1,7 @@
 # The next ship: a wishlist
 
 How the ship after the torchship should be laid out, from what the prototype
-taught us in the engine. The torchship (`assets/torchship/`) was made to have
+taught us in the engine. The torchship (`mods/base/models/torchship/`) was made to have
 something on screen, and did that job. This is what to do differently.
 
 These are proposals, not decisions. The figures for the prototype were read from
@@ -14,7 +14,7 @@ If only some of this happens, these are the ones that are expensive to change on
 a ship is modelled:
 
 1. Every doorway fits a standing person, with room to spare.
-2. Decks are modules of one size, with one kind of connection between them.
+2. Equipment has slots, with room to take a module out and put another in.
 3. Every switch, key and knob is a node of its own, with an id.
 4. The hull collider has real openings where the doors are.
 5. Mass, tanks, engines and thrusters have positions, from the math.
@@ -66,25 +66,38 @@ The walking character is a capsule 1.8 m tall and 0.6 m wide, with its eyes at
   the reactor's shielding, can be out of reach.
 - Spares need a place aboard.
 
-## Decks as modules
+## Decks, slots and the mission deck
 
-A ship is to be made of slots with modules in them, perhaps one per deck. The
-prototype cannot be split: its deck heights vary from 2.8 to 3 m, one volume spans
-D2 to D4, and the hull is a single mesh of 128,000 triangles.
+The hull comes with its decks laid out, and its owner equips and furnishes it. Decks
+are therefore free to differ in height and shape. What has to be regular is what can
+be changed.
 
-- **One deck height** throughout, 3 m say. A taller module takes a whole number of
-  them.
-- **One outline** where modules meet: the same diameter, ladder trunk position and
-  connection points on every deck. Taper only at the bow and the drive.
-- **A module's origin** is the centre of its lower face, on the ship's axis. Placing
-  one is then a height and nothing else.
-- Each module brings its own hull section, interior, colliders, volume and textures.
-  Nothing it owns crosses its top or bottom face.
-- Ports for power, coolant, propellant and data at fixed spots on both faces, as
-  named nodes, matching the ports ship systems will have.
-- The seam between hull sections is a visible design feature, a ring or a flange, so
-  that it does not have to be hidden.
-- Try it early: two plain modules that swap, before anything is detailed.
+- **A slot for each piece of equipment** its owner may replace: engines, reactor,
+  radiators, tanks. A slot is a named node at the module's origin, with a few
+  standard sizes among them, so that one module fits more than one hull.
+- **What is in a slot is a model of its own**, not part of the deck around it. The
+  prototype's engines are painted into the hull.
+- **Ports** for power, coolant, propellant and data at each slot, as named nodes,
+  matching the ports ship systems will have.
+- A way to get a module in and out: a hatch or a panel it fits through.
+- **Room to furnish**: clear floor and wall in the living decks, and named places
+  where larger things go.
+
+If the hull has a **mission deck**, that one deck is a module, and needs more:
+
+- A fixed height and outline, the same on every hull that takes such decks.
+- Its origin is the centre of its floor, so that placing it is a height and nothing
+  else.
+- It brings its own interior, colliders, volume and textures, and nothing it owns
+  crosses its floor or ceiling.
+- The ladder trunk and the ports pass through at the same spots in every one.
+- The hull around it stays, unless what is outside is to change with it, such as a
+  bay door. Then that section of hull is a mesh of its own, with a visible seam: a
+  ring or a flange.
+- Try it early: two plain ones that swap, before anything is detailed.
+
+The prototype could not have one: a single volume spans D2 to D4, and the hull is one
+mesh of 128,000 triangles.
 
 ## Controls worked by hand
 
@@ -148,8 +161,8 @@ hull contains. It is solid across the doorways, so an open door would still stop
   The engine uses the drawn triangles now, so every pipe is something to catch a foot
   on. They need their own prefix, such as `INT_`: anything that is not `VOL_` is taken
   as a piece of the outer hull. **Engine:** that prefix.
-- One `VOL_` volume a module, filling it to its faces, with no gaps between
-  neighbours. Keep a door volume that sticks out past the closed leaves; that
+- `VOL_` volumes with no gaps between neighbours, and one of its own for a mission
+  deck, filling it to its floor and ceiling. Keep a door volume that sticks out past the closed leaves; that
   worked well.
 
 ## Outside
@@ -197,7 +210,8 @@ uncompressed. About 300 MiB of that is emission maps, nearly all black.
 Keep from the prototype: glTF, Y up, metres, +Y the bow, one frame shared by all
 files, no node scale, and conventions written down beside the model.
 
-- One glTF a module, one a seat, one for the shared controls.
+- One glTF for the hull, one for its decks, one for each module, one a seat, and one
+  for the shared controls.
 - Names are ids. They stay the same from one export to the next, since the JSON
   refers to them: `reactor_pump_a`, not `Prop_17`.
 - Extras are real JSON values. No JSON inside strings.
@@ -213,9 +227,9 @@ files, no node scale, and conventions written down beside the model.
 1. The math: masses, tanks, thrust, heat.
 2. A grey-box ship of plain boxes, with every node, collider and volume in place. Fly
    it, walk it, sit in it.
-3. Two modules that swap.
+3. Two pieces of equipment that swap in one slot, and two mission decks if it has one.
 4. The cockpit, with working controls, since the cold start needs it first.
-5. Detail and textures, one module at a time.
+5. Detail and textures, one deck at a time.
 
 Most mistakes in the prototype would have shown in the grey box, before any detail
 was made.
@@ -223,7 +237,8 @@ was made.
 ## Open
 
 - How many crew, and so how many seats, bunks and airlocks?
-- Is a deck the unit that swaps, or something smaller, such as a rack?
+- Does this hull have a mission deck?
+- What can its owner furnish, and is that done by hand or chosen for a place?
 - How large is a person in a suit?
 - Does it land, or only dock?
 - Does it carry turrets and torpedoes from the start? Combat comes late in the

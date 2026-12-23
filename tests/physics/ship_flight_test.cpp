@@ -23,25 +23,62 @@ namespace encke::physics
         CHECK(pilot_rates(glm::cross(up, right)).z == 1.0);      // right side down
     }
 
-    TEST_CASE("a flown ship floats still, burns, coasts and turns as it is told", "[flight][physics]")
+    namespace
     {
         // A box for a hull, no planet, turned so its frame is not the world's.
+        entt::entity add_ship(entt::registry& registry, f64quat const& facing, f64vec3 const& velocity,
+                              f64vec3 const& spin)
+        {
+            entt::entity const ship = registry.create();
+            registry.emplace<Transform>(ship,
+                                        Transform{.position = f64vec3{1.0e6, 2.0e6, 3.0e6}, .rotation = facing});
+            registry.emplace<ShipSpace>(ship, ShipSpace{.mass = 270'000.0, .velocity = velocity, .spin = spin});
+            registry.emplace<ShipFlight>(ship).id = 7;
+            entt::entity const hull = registry.create();
+            registry.emplace<Transform>(hull, Transform{.parent = ship});
+            registry.emplace<ShipShape>(hull, ShipShape{
+                                                  .role  = ShipShape::Role::Hull,
+                                                  .ship  = ship,
+                                                  .shape = NodeShape{.kind         = NodeShape::Kind::Box,
+                                                                     .half_extents = f64vec3{3.75, 17.5, 3.75}},
+                                                  .mesh  = nullptr,
+                                              });
+            propagate_transforms(registry);
+            return ship;
+        }
+    }
+
+    TEST_CASE("a ship sets off with the velocity and the spin it is given", "[flight][physics]")
+    {
         entt::registry     registry;
         f64quat const      facing = glm::angleAxis(0.7, glm::normalize(f64vec3{1.0, 2.0, 3.0}));
-        entt::entity const ship   = registry.create();
-        registry.emplace<Transform>(ship, Transform{.position = f64vec3{1.0e6, 2.0e6, 3.0e6}, .rotation = facing});
-        registry.emplace<ShipSpace>(ship, ShipSpace{.mass = 270'000.0});
-        registry.emplace<ShipFlight>(ship).id = 7;
-        entt::entity const hull = registry.create();
-        registry.emplace<Transform>(hull, Transform{.parent = ship});
-        registry.emplace<ShipShape>(hull, ShipShape{
-                                              .role  = ShipShape::Role::Hull,
-                                              .ship  = ship,
-                                              .shape = NodeShape{.kind         = NodeShape::Kind::Box,
-                                                                 .half_extents = f64vec3{3.75, 17.5, 3.75}},
-                                              .mesh  = nullptr,
-                                          });
-        propagate_transforms(registry);
+        f64vec3 const      velocity{700.0, -20.0, 3.0};
+        f64vec3 const      spin{0.0, 0.1, 0.0};
+        entt::entity const ship = add_ship(registry, facing, velocity, spin);
+
+        PhysicsWorld physics;
+        WorkerPool   pool;
+        pool.start(1, "test");
+        physics.init(0, config::physics().collision_lod);
+        physics.add_static_colliders(registry);
+        f64vec3 const start = registry.get<Transform>(ship).position;
+        for (u32 step = 0; step < 60; ++step)
+        {
+            physics.update(registry, pool, 0.0, true);
+        }
+        ShipFlight const& flight = registry.get<ShipFlight>(ship);
+        CHECK(glm::length(flight.velocity - velocity) < 1e-3);
+        CHECK(glm::length(registry.get<Transform>(ship).position - start - velocity) < 0.1);
+        // A roll, as the pilot has it.
+        CHECK(glm::length(flight.spin - pilot_rates(spin)) < 1e-4);
+        CHECK_FALSE(physics.idle());
+    }
+
+    TEST_CASE("a flown ship floats still, burns, coasts and turns as it is told", "[flight][physics]")
+    {
+        entt::registry     registry;
+        f64quat const      facing = glm::angleAxis(0.7, glm::normalize(f64vec3{1.0, 2.0, 3.0}));
+        entt::entity const ship   = add_ship(registry, facing, f64vec3{0.0}, f64vec3{0.0});
 
         PhysicsWorld physics;
         WorkerPool   pool;

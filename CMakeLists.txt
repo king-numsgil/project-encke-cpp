@@ -259,7 +259,7 @@ add_library(encke_core OBJECT
     src/render/scene_bodies.cpp
     src/render/scene_field.cpp
     src/render/scene_models.cpp
-    src/render/scene_space.cpp
+    src/render/scene_game.cpp
     src/render/seat_camera.cpp
     src/render/shadow_pass.cpp
     src/render/shadows.cpp

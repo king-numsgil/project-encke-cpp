@@ -1,0 +1,117 @@
+using Encke.Base.Flight;
+
+namespace Encke.Base.Shipbuilding;
+
+/// <summary>A ship put together from its files.</summary>
+/// <param name="Plan">For the engine.</param>
+/// <param name="Limits">What its engines can do, or null for one without.</param>
+public sealed record BuiltShip(ShipPlan Plan, FlightLimits? Limits);
+
+/// <summary>
+/// Puts ships together: a kind of ship, and the modules a loadout puts in its
+/// slots. The files may be any mod's, so every mistake names the file it is in.
+/// </summary>
+/// <param name="mod">The game's mod, to read files with.</param>
+public sealed class Shipyard(ModContext mod)
+{
+    /// <summary>Builds a ship.</summary>
+    /// <param name="loadout">Its loadout, such as <c>base:torchship</c> for <c>loadouts/torchship.json</c>, which says what kind of ship it is.</param>
+    /// <exception cref="InvalidDataException">A file does not read, or they do not fit together.</exception>
+    public BuiltShip Build(string loadout)
+    {
+        string loadoutName = FileOf("loadouts", loadout);
+        LoadoutFile fit = mod.ReadJson<LoadoutFile>(loadoutName);
+        string shipName = FileOf("ships", fit.Ship);
+        ShipFile ship = mod.ReadJson<ShipFile>(shipName);
+
+        foreach (string slot in fit.Modules.Keys)
+        {
+            if (!ship.Slots.ContainsKey(slot))
+            {
+                throw new InvalidDataException($"{loadoutName}: {shipName} has no slot \"{slot}\"; it has {string.Join(", ", ship.Slots.Keys)}");
+            }
+        }
+        if (!(ship.Mass > 0))
+        {
+            throw new InvalidDataException($"{shipName}: its mass must be over 0");
+        }
+
+        double mass = ship.Mass;
+        EnginesFile? engines = null;
+        var models = new List<ShipModelPlan>();
+        AddModels(shipName, ship.Models, default, models);
+        foreach ((string slotName, SlotFile slot) in ship.Slots)
+        {
+            if (!fit.Modules.TryGetValue(slotName, out string? moduleId))
+            {
+                throw new InvalidDataException($"{loadoutName}: nothing is in the slot \"{slotName}\"");
+            }
+            string moduleName = FileOf("modules", moduleId);
+            ModuleFile module = mod.ReadJson<ModuleFile>(moduleName);
+            if (module.Fits != slot.Fits)
+            {
+                throw new InvalidDataException($"{loadoutName}: {moduleName} fits \"{module.Fits}\", and the slot \"{slotName}\" takes \"{slot.Fits}\"");
+            }
+            if (!(module.Mass >= 0))
+            {
+                throw new InvalidDataException($"{moduleName}: its mass cannot be under 0");
+            }
+
+            mass += module.Mass;
+            if (module.Models is { } parts)
+            {
+                AddModels(moduleName, parts, slot.At, models);
+            }
+            if (module.Flight is { } flight)
+            {
+                if (engines is not null)
+                {
+                    throw new InvalidDataException($"{loadoutName}: two modules have engines, and {moduleName} is the second");
+                }
+                if (!(flight.HalfTurnSeconds > 0))
+                {
+                    throw new InvalidDataException($"{moduleName}: half_turn_seconds must be over 0");
+                }
+                engines = flight;
+            }
+        }
+        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor), engines?.For(mass));
+    }
+
+    /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>
+    /// <param name="folder">The folder for that kind of thing.</param>
+    /// <param name="id">The id: a mod's, a colon, and the file's name without its ending.</param>
+    /// <exception cref="InvalidDataException">It is not an id.</exception>
+    public static string FileOf(string folder, string id)
+    {
+        // The mod always, though the game's own could do without: an id is the
+        // same in whichever mod's file it stands.
+        int colon = id.IndexOf(':');
+        return colon > 0 && colon < id.Length - 1
+            ? $"{id[..colon]}:{folder}/{id[(colon + 1)..]}.json"
+            : throw new InvalidDataException($"\"{id}\" in {folder} is not an id such as base:torchship");
+    }
+
+    // The models of the file `from`, whose mod's own files they name, `at` a
+    // place in the ship.
+    private void AddModels(string from, OrderedDictionary<string, ModelFile> parts, Vec3 at, List<ShipModelPlan> models)
+    {
+        // Where each came in the ship's list.
+        var places = new Dictionary<string, int>();
+        string owner = from[..from.IndexOf(':')];
+        foreach ((string name, ModelFile model) in parts)
+        {
+            int? on = null;
+            if (model.On is not null)
+            {
+                on = places.TryGetValue(model.On, out int place)
+                    ? place
+                    : throw new InvalidDataException($"{from}: \"{name}\" is on \"{model.On}\", which is not a model before it");
+            }
+            places.Add(name, models.Count);
+
+            string file = model.File.Contains(':') ? model.File : $"{owner}:{model.File}";
+            models.Add(new ShipModelPlan(mod.FindFile(file), model.Indoors, model.Collider, at, on, model.Node));
+        }
+    }
+}

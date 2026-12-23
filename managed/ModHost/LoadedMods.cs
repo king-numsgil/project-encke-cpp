@@ -16,7 +16,13 @@ internal sealed class LoadedMods
     private readonly List<ModHalf> _simHalves = [];
     private readonly List<ModHalf> _clientHalves = [];
 
-    private LoadedMods(IReadOnlyList<FoundMod> found) => Found = found;
+    private readonly ContentFiles _files;
+
+    private LoadedMods(IReadOnlyList<FoundMod> found, ContentFiles files)
+    {
+        Found = found;
+        _files = files;
+    }
 
     /// <summary>Every mod, in load order.</summary>
     public IReadOnlyList<FoundMod> Found { get; }
@@ -46,6 +52,9 @@ internal sealed class LoadedMods
         {
             problems.Add($"there are no mods in {modsPath}, and the game is one");
         }
+        // Only once every mod is known to be there: a patch to a missing one
+        // would be a second line about the same mistake.
+        ContentFiles files = problems.Count == 0 ? ContentPatches.Apply(order, problems) : new ContentFiles();
         if (problems.Count > 0)
         {
             foreach (string problem in problems)
@@ -55,7 +64,7 @@ internal sealed class LoadedMods
             return null;
         }
 
-        var mods = new LoadedMods(order);
+        var mods = new LoadedMods(order, files);
         var assemblies = new Dictionary<string, Assembly>();
         foreach (FoundMod mod in order)
         {
@@ -129,7 +138,7 @@ internal sealed class LoadedMods
             }
         }
 
-        var context = new ModContext(mod.Id, mod.Manifest.Name, mod.Manifest.Version.ToVersion(), mod.Directory);
+        var context = new ModContext(mod.Id, mod.Manifest.Name, mod.Manifest.Version.ToVersion(), mod.Directory, _files);
         if (simType is not null)
         {
             _simHalves.Add(new ModHalf(context, simType));

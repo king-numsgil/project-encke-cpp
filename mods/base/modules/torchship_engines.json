@@ -1,0 +1,29 @@
+// A module: what goes in a slot of a ship. This one is the torchship's drive and
+// its RCS. They have no "models" of their own, being part of the hull's.
+{
+    "name": "Torchship engines",
+
+    // The slots it goes in.
+    "fits": "torchship_engines",
+
+    // Kilograms. Counted in the hull's until somebody works out what they weigh.
+    "mass": 0,
+
+    // One module of a ship has its engines.
+    "flight": {
+        // The main drive with the lever full ahead, in g: 7.9 MN at 3. Boosted
+        // is free until something keeps count of heat and propellant.
+        "drive_g": 3.0,
+        "boost_g": 6.0,
+
+        // The RCS along any axis, astern included: a station at each end of the
+        // ship, newtons each, pushing the whole ship's mass.
+        "rcs_station_newtons": 32000.0,
+
+        // The RCS about any axis: half a turn from rest to rest in this many
+        // seconds, speeding up all the first half and slowing all the second.
+        // The rate it peaks at, 18 degrees a second at 20 s, is what the stick
+        // hard over asks for under flight assist.
+        "half_turn_seconds": 20.0
+    }
+}

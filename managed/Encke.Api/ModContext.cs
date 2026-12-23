@@ -1,18 +1,18 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Encke;
 
 /// <summary>What the game knows of a mod, handed to it in <see cref="IMod.OnLoad"/>.</summary>
 public sealed class ModContext
 {
-    internal ModContext(string id, string name, Version version, string directory)
+    private readonly ContentFiles _files;
+
+    internal ModContext(string id, string name, Version version, string directory, ContentFiles files)
     {
         Id = id;
         Name = name;
         Version = version;
         Directory = directory;
         Log = new ModLog(id);
+        _files = files;
     }
 
     /// <summary>The mod's id, from its mod.json: lower case, unique among the mods loaded.</summary>
@@ -31,34 +31,30 @@ public sealed class ModContext
     public ModLog Log { get; }
 
     /// <summary>
-    /// Reads one of the mod's own JSON files, such as its tuning values, into a
-    /// type of its own. Keys are the type's names in <c>snake_case</c>. Comments
-    /// are fine; a key that is missing or unknown is not.
+    /// Reads a JSON file, such as the mod's tuning values, into a type of its
+    /// own, with every mod's patches to that file applied. Keys are the type's
+    /// names in <c>snake_case</c>. Comments are fine; a key that is missing or
+    /// unknown is not.
     /// </summary>
     /// <typeparam name="T">A record with a parameter for each key, best.</typeparam>
-    /// <param name="file">The file, from the mod's folder, such as <c>config/flight.json</c>.</param>
+    /// <param name="file">
+    /// The file, from the mod's folder and with forward slashes, such as
+    /// <c>config/flight.json</c>. Another mod's goes by that mod's id:
+    /// <c>base:ships/torchship.json</c>.
+    /// </param>
     /// <exception cref="InvalidDataException">The file cannot be read, or does not fit the type; the message names it and says why.</exception>
     public T ReadJson<T>(string file) where T : class
     {
         ArgumentNullException.ThrowIfNull(file);
-        try
-        {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(Directory, file)), s_json)
-                ?? throw new JsonException("it is null");
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            throw new InvalidDataException($"{Id}: {file}: {e.Message}", e);
-        }
+        return _files.Read<T>(Id, file);
     }
 
-    private static readonly JsonSerializerOptions s_json = new()
+    /// <summary>The full path of a file, such as a model, for the engine to load.</summary>
+    /// <param name="file">As for <see cref="ReadJson"/>: the mod's own, or another's by its id.</param>
+    /// <exception cref="InvalidDataException">There is no such file.</exception>
+    public string FindFile(string file)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        AllowDuplicateProperties = false,
-        RespectRequiredConstructorParameters = true,
-        RespectNullableAnnotations = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-    };
+        ArgumentNullException.ThrowIfNull(file);
+        return _files.PathOf(Id, file);
+    }
 }

@@ -1,0 +1,24 @@
+// A tug where the game begins, 60 m from the player's ship and level with it,
+// belonging to nobody. The keys are explained in the game's scenes/space.json.
+{
+    "target": "base:scenes/space.json",
+    "changes": [
+        {
+            "op": "add",
+            "path": "/ships/tug",
+            "value": {
+                "loadout": "tug:tug",
+                "player": 0,
+                "flown": true,
+                "over": {
+                    "body": "earth",
+                    "latitude": 62.03262,
+                    "longitude": -34.37746770784939,
+                    "altitude": 400000,
+                    "heading": 90,
+                    "pitch": -20
+                }
+            }
+        }
+    ]
+}

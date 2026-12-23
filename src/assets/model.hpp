@@ -30,7 +30,7 @@ namespace encke
 
     // A node whose mesh is a view dome: its glTF extras say `"screen":
     // "dome"`, with `fov_deg` and `el_deg`. The mesh is a patch of a sphere
-    // about the viewer's eye, its UVs angular (assets/torchship/SCREENS.md):
+    // about the viewer's eye, its UVs angular (SCREENS.md beside the model):
     // u runs from `azimuth` on the viewer's left to -`azimuth` on the right,
     // v from `elevation_high` at the top to `elevation_low`. Radians, in the
     // node's frame, +Z ahead, +Y up, +X the viewer's left.

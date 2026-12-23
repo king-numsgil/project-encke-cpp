@@ -18,6 +18,21 @@ namespace encke::mods
         static ModPaths beside_executable();
     };
 
+    // What the mods build a game's world in, during ModHost::start_sim. What
+    // they pass is checked already; pointers in it hold during the call only.
+    class World
+    {
+    public:
+        virtual ~World() = default;
+
+        virtual void add_star(wire::StarSpawn const& star) = 0;
+        virtual void add_body(wire::BodySpawn const& body) = 0;
+        virtual void add_ship(wire::ShipSpawn const& ship) = 0;
+
+        // As EngineApi's on_ground.
+        virtual bool on_ground(wire::GroundPose& pose) = 0;
+    };
+
     // The engine's functions, for .NET to call.
     wire::EngineApi const& engine_api();
 
@@ -42,11 +57,12 @@ namespace encke::mods
         // Before start_client(), and again whenever they change.
         void set_actions(span<wire::ActionName const> names) const;
 
-        // Begins a game: new simulation halves of the mods, then, on all but
-        // a server, new client halves, which draw `displays`' pages. Both may
-        // be called again, for another game. False if a mod threw; fault()
-        // has it.
-        bool start_sim() const;
+        // Begins a game: new simulation halves of the mods, which put what is
+        // in `scene` (--scene's names) into `world`, then, on all but a
+        // server, new client halves, which draw `displays`' pages. Both may be
+        // called again, for another game. False if a mod threw; fault() has
+        // it. `world` may be null, for tests whose engine never asks for it.
+        bool start_sim(string_view scene, World* world) const;
         bool start_client(span<wire::DisplayInfo const> displays) const;
 
         // The player's input, each frame before its steps, and a step of the

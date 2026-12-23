@@ -13,8 +13,9 @@
 #include <limits>
 
 // What every scene is made with: placing things, and the update. The builders
-// are scene_space.cpp and scene_field.cpp, what both build is in
-// scene_bodies.cpp, and models' nodes become entities in scene_models.cpp.
+// are scene_field.cpp, with its Moon and Sun in scene_bodies.cpp, and
+// scene_game.cpp, for what the mods add to either scene; models' nodes become
+// entities in scene_models.cpp.
 namespace encke
 {
     namespace
@@ -28,6 +29,8 @@ namespace encke
     {
         registry.clear();
         ground_.reset();
+        made_.clear();
+        camera    = entt::null;
         sensor    = entt::null;
         ship      = entt::null;
         pilot_eye = {};
@@ -39,6 +42,7 @@ namespace encke
         data = MeshData{};
         build_sphere(data.vertices, data.indices, kSphereSlices, kSphereStacks);
         sphere_mesh = assets.add_mesh("sphere", std::move(data));
+        spheres_    = {{kSphereSlices, sphere_mesh}};
 
         ev100 = 14.0f;
     }

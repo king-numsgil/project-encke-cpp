@@ -1,0 +1,8 @@
+// A ship as it is equipped: its kind, and a module for each of its slots. Ids are
+// a mod's, a colon, and a file's name in ships/ or modules/.
+{
+    "ship": "base:torchship",
+    "modules": {
+        "engines": "base:torchship_engines"
+    }
+}

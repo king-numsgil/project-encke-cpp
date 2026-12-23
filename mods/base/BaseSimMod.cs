@@ -1,21 +1,24 @@
 using Encke.Base.Flight;
+using Encke.Base.World;
 
 namespace Encke.Base;
 
 /// <summary>
-/// The game's rules: so far, who flies a ship and what its engines do about it.
-/// With several players only the host runs this, for all of them.
+/// The game's rules: so far, what is in the world as it begins, who flies a ship
+/// and what its engines do about it. With several players only the host runs
+/// this, for all of them.
 /// </summary>
 public sealed class BaseSimMod : ISimMod
 {
     private readonly Helm _helm = new();
-    private FlightLimits _limits = null!;
+
+    // Of the ships this mod built. Looked up, and never gone through.
+    private Dictionary<ShipId, FlightLimits> _limits = [];
 
     /// <inheritdoc/>
     public void OnSimStart(SimContext context)
     {
-        // Every ship's, until each has a definition of its own.
-        _limits = FlightLimits.Read(context.Mod);
+        _limits = SceneBuilder.Build(context.Mod, context.World);
 
         ModLog log = context.Mod.Log;
         context.Commands.Handle("take_seat", (PlayerId from, in TakeSeat command) =>
@@ -37,8 +40,13 @@ public sealed class BaseSimMod : ISimMod
     {
         foreach (SimShip ship in step.Ships)
         {
+            // Another mod's ship, which that mod built, is that mod's to fly.
+            if (!_limits.TryGetValue(ship.Id, out FlightLimits? limits))
+            {
+                continue;
+            }
             FlightControls controls = _helm.Controls(ship.Id);
-            FlightDemand demand = FlightController.Fly(_limits, in controls, ship.Spin, step.Seconds);
+            FlightDemand demand = FlightController.Fly(limits, in controls, ship.Spin, step.Seconds);
             ship.Fly(demand.Acceleration, demand.Spin);
             ship.ShowControls(Math.Clamp(controls.Thrust, -1, 1), controls.Boost, controls.Assist);
         }

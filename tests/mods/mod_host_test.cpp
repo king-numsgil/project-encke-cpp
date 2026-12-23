@@ -36,7 +36,74 @@ namespace encke::mods
             g_fault.assign(text, static_cast<size_t>(length));
         }
 
-        constexpr wire::EngineApi kRecorder{.log = record, .fault = record_fault};
+        // The ships of the game that began last, and what else there is.
+        struct Ship
+        {
+            u32            id    = 0;
+            u32            owner = 0;
+            bool           flown = false;
+            f64            mass  = 0.0;
+            f64vec3        position{0.0};
+            f64quat        rotation{1.0, 0.0, 0.0, 0.0};
+            vector<string> files;
+            vector<string> nodes;
+            bool           seat = false;
+        };
+
+        vector<Ship> g_ships;
+        u32          g_stars  = 0;
+        u32          g_bodies = 0;
+
+        void record_star(wire::StarSpawn const*) noexcept
+        {
+            ++g_stars;
+        }
+
+        void record_body(wire::BodySpawn const* body) noexcept
+        {
+            g_bodies += body->radius > 0.0 ? 1u : 0u;
+        }
+
+        void record_ship(wire::ShipSpawn const* spawn) noexcept
+        {
+            Ship ship{
+                .id       = spawn->id,
+                .owner    = spawn->owner,
+                .flown    = spawn->flown,
+                .mass     = spawn->mass,
+                .position = f64vec3{spawn->x, spawn->y, spawn->z},
+                .rotation = f64quat{spawn->rotation_w, spawn->rotation_x, spawn->rotation_y, spawn->rotation_z},
+                .files    = {},
+                .nodes    = {},
+                .seat     = spawn->pilot_eye != nullptr,
+            };
+            for (wire::ShipModel const& model : span{spawn->models, static_cast<size_t>(spawn->model_count)})
+            {
+                ship.files.emplace_back(model.file, static_cast<size_t>(model.file_length));
+                ship.nodes.emplace_back(model.node, static_cast<size_t>(model.node_length));
+            }
+            g_ships.push_back(std::move(ship));
+        }
+
+        // Ground a kilometre up everywhere, and no turn.
+        bool flat_ground(wire::GroundPose* pose) noexcept
+        {
+            pose->y += 1000.0;
+            pose->rotation_w = 1.0;
+            pose->rotation_x = 0.0;
+            pose->rotation_y = 0.0;
+            pose->rotation_z = 0.0;
+            return true;
+        }
+
+        constexpr wire::EngineApi kRecorder{
+            .log       = record,
+            .fault     = record_fault,
+            .add_star  = record_star,
+            .add_body  = record_body,
+            .add_ship  = record_ship,
+            .on_ground = flat_ground,
+        };
 
         // The torchship's displays.
         constexpr array<wire::DisplayInfo, 3> kDisplays{{
@@ -102,8 +169,11 @@ namespace encke::mods
             wire::ShipStep                            ship{};
             u64                                       steps = 0;
 
-            static bool begin(ModHost const& host)
+            static bool begin(ModHost const& host, string_view scene = "space")
             {
+                g_ships.clear();
+                g_stars  = 0;
+                g_bodies = 0;
                 array<wire::ActionName, kActions.size()> names{};
                 for (size_t index = 0; index < names.size(); ++index)
                 {
@@ -111,7 +181,7 @@ namespace encke::mods
                                     .name_length = static_cast<i32>(kActions[index].size())};
                 }
                 host.set_actions(names);
-                return host.start_sim() && host.start_client(kDisplays);
+                return host.start_sim(scene, nullptr) && host.start_client(kDisplays);
             }
 
             wire::ActionValue& action(string_view name)
@@ -271,6 +341,69 @@ namespace encke::mods
         CHECK(flown.ship.acceleration_y == 3.0 * 9.80665);
 
         CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("the game puts its ship in either scene, anew for each game", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, nullptr));
+        REQUIRE(Flown::begin(host, "field"));
+        CHECK(g_stars + g_bodies == 0);
+        REQUIRE(g_ships.size() == 1);
+        CHECK_FALSE(g_ships[0].flown);
+        CHECK(g_ships[0].position == f64vec3{1.3218, 1000.0 - 0.23, 43.607});
+
+        for (int game = 0; game < 2; ++game)
+        {
+            REQUIRE(Flown::begin(host));
+            CHECK(g_stars == 1);
+            CHECK(g_bodies == 2);
+            REQUIRE(g_ships.size() == 1);
+            Ship const& ship = g_ships[0];
+            CHECK(ship.id == 1);
+            CHECK(ship.owner == 1);
+            CHECK(ship.flown);
+            CHECK(ship.seat);
+            CHECK(ship.mass == 270'000.0);
+            CHECK(ship.nodes == vector<string>{"", "", "Seat_Pilot", "Seat_Tactical"});
+            for (string const& file : ship.files)
+            {
+                CHECK(std::filesystem::exists(file));
+            }
+
+            // 400 km over the Earth, nose 20 degrees down.
+            f64vec3 const up = ship.position - f64vec3{1.0e6, -6.121e6, -7.0e5};
+            CHECK(std::abs(glm::length(up) - 6'771'000.0) < 1e-6);
+            f64 const climb = glm::dot(ship.rotation * f64vec3{0.0, 1.0, 0.0}, glm::normalize(up));
+            CHECK(std::abs(climb + std::sin(glm::radians(20.0))) < 1e-9);
+        }
+
+        CHECK_FALSE(Flown::begin(host, "nowhere"));
+        CHECK(g_fault.contains("scenes/nowhere.json"));
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a mod without code adds a ship and changes the game's", "[mods][flight]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        CHECK(std::ranges::any_of(g_lines, [](Line const& line) {
+            return line.text == "mods: tug patches base:modules/torchship_engines.json: replace /flight/drive_g";
+        }));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(g_ships.size() == 2);
+        CHECK(g_ships[1].id == 2);
+        CHECK(g_ships[1].owner == 0);
+        CHECK(g_ships[1].mass == 275'000.0);
+        CHECK(std::abs(glm::length(g_ships[1].position - g_ships[0].position) - 60.0) < 1.0);
+
+        // The player's, with the guide's stronger drive.
+        Flown flown;
+        flown.action("thrust").x = 1.0f;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 4.0 * 9.80665);
         CHECK(host.shutdown());
     }
 

@@ -1,0 +1,233 @@
+#include "core/pch.hpp"
+
+#include "render/scene.hpp"
+
+#include "assets/asset_manager.hpp"
+#include "core/log.hpp"
+#include "physics/components.hpp"
+#include "physics/ship_flight.hpp"
+#include "render/mesh.hpp"
+#include "render/scene_build.hpp"
+
+#include <algorithm>
+
+// What a game puts in the scene, whichever it is: stars, planets and ships. What
+// they are comes from the mods, through mods::World.
+namespace encke
+{
+    using namespace scene_build;
+
+    void Scene::build_space(AssetManager& assets)
+    {
+        begin(assets);
+        assembly_lift_.reset();
+    }
+
+    void Scene::begin_game()
+    {
+        // The camera may ride a ship, and outlives it.
+        if (camera != entt::null)
+        {
+            registry.get<Transform>(camera).parent = entt::null;
+        }
+
+        // Everything a game made, and all that hangs under it: ships' models.
+        vector<entt::entity> going;
+        for (entt::entity const entity : registry.view<Transform>())
+        {
+            for (entt::entity at = entity; registry.valid(at); at = registry.get<Transform>(at).parent)
+            {
+                if (std::ranges::find(made_, at) != made_.end())
+                {
+                    going.push_back(entity);
+                    break;
+                }
+            }
+        }
+
+        // The last first: entities are given out again in the reverse of the
+        // order they went, so the next game's come in the order this one's did,
+        // and physics takes shapes in in that order.
+        std::ranges::sort(going, std::ranges::greater{}, [](entt::entity e) { return entt::to_entity(e); });
+        for (entt::entity const entity : going)
+        {
+            registry.destroy(entity);
+        }
+        made_.clear();
+        ship      = entt::null;
+        sensor    = entt::null;
+        pilot_eye = {};
+    }
+
+    void Scene::add_star(f64vec3 const& position, Star const& star)
+    {
+        // Not drawn: only its light is.
+        entt::entity const entity = registry.create();
+        registry.emplace<Transform>(entity, Transform{.position = position});
+        registry.emplace<Star>(entity, star);
+        made_.push_back(entity);
+    }
+
+    void Scene::add_body(AssetManager& assets, BodyPlan const& plan)
+    {
+        auto found = spheres_.find(plan.segments);
+        if (found == spheres_.end())
+        {
+            MeshData data;
+            build_sphere(data.vertices, data.indices, plan.segments, plan.segments / 2);
+            found = spheres_.emplace(plan.segments, assets.add_mesh("planet", std::move(data))).first;
+        }
+
+        f32vec3 const      albedo = srgb_to_linear(plan.colour);
+        entt::entity const entity = registry.create();
+        registry.emplace<Transform>(
+            entity, Transform{.position = plan.position, .scale = f32vec3{f64vec3{2.0 * plan.radius}}});
+        registry.emplace<Renderable>(entity, Renderable{
+                                                 .mesh      = found->second,
+                                                 .material  = MaterialHandle{},
+                                                 .albedo    = albedo,
+                                                 .roughness = plan.roughness,
+                                                 .emissive  = f32vec3{0.0f},
+                                                 .metallic  = 0.0f,
+                                             });
+        registry.emplace<Body>(entity, Body{
+                                           .radius          = plan.radius,
+                                           .centre          = f64vec3{0.0},
+                                           .ground_albedo   = albedo,
+                                           .sky_fill        = plan.sky_fill,
+                                           .surface_gravity = plan.surface_gravity,
+                                       });
+        if (plan.atmosphere.has_value())
+        {
+            registry.emplace<Atmosphere>(entity, *plan.atmosphere);
+        }
+        made_.push_back(entity);
+    }
+
+    void Scene::add_ship(AssetManager& assets, ShipPlan const& plan)
+    {
+        // The models that go on others first: they are waited for longest.
+        vector<ModelHandle> handles(plan.models.size());
+        for (bool const attached : {true, false})
+        {
+            for (size_t index = 0; index < plan.models.size(); ++index)
+            {
+                if (plan.models[index].on.has_value() == attached)
+                {
+                    handles[index] = assets.load_model(plan.models[index].file);
+                }
+            }
+        }
+
+        // The ship is a physics::ShipSpace: in the world a dynamic body, the
+        // compound of its models' hull shapes; aboard, a space of its own, whose
+        // volume is their `VOL_` shapes. Whatever is indoors collides there.
+        entt::entity const root = registry.create();
+        registry.emplace<Transform>(root, Transform{.position = plan.position, .rotation = plan.rotation});
+        registry.emplace<physics::ShipSpace>(
+            root, physics::ShipSpace{.mass = plan.mass, .velocity = plan.velocity, .spin = plan.spin});
+        if (plan.flown)
+        {
+            registry.emplace<physics::ShipFlight>(root).id = plan.id;
+        }
+        made_.push_back(root);
+
+        for (size_t index = 0; index < plan.models.size(); ++index)
+        {
+            ShipPlan::Model const& model = plan.models[index];
+            if (model.on.has_value())
+            {
+                continue;
+            }
+            ModelSpawn spawning{
+                .model            = handles[index],
+                .scale            = 1.0,
+                .fit              = std::nullopt,
+                .rest_on_root     = false,
+                .luminance        = plan.luminance,
+                .collision        = model.collision,
+                .no_collision     = {},
+                .collision_space  = model.indoors ? root : entt::entity{entt::null},
+                .collide_in_world = !model.indoors,
+                .shapes_ship      = root,
+                .indoors          = model.indoors,
+                .attachments      = {},
+            };
+            for (size_t other = index + 1; other < plan.models.size(); ++other)
+            {
+                if (plan.models[other].on == index)
+                {
+                    spawning.attachments.push_back({.node      = plan.models[other].node,
+                                                    .model     = handles[other],
+                                                    .collision = plan.models[other].collision});
+                }
+            }
+
+            // It goes wherever the ship does.
+            entt::entity const child = spawn(model.position, f64quat{1.0, 0.0, 0.0, 0.0}, spawning);
+            registry.get<Transform>(child).parent = root;
+        }
+
+        // The player at this computer is aboard the first ship that is theirs.
+        if (!plan.players || ship != entt::null)
+        {
+            return;
+        }
+        ship = root;
+        if (plan.pilot_eye.has_value())
+        {
+            pilot_eye        = *plan.pilot_eye;
+            pilot_eye.parent = root;
+        }
+        else
+        {
+            pilot_eye = Transform{.parent = root};
+        }
+        if (plan.sensor.has_value())
+        {
+            sensor           = registry.create();
+            Transform placed = *plan.sensor;
+            placed.parent    = root;
+            registry.emplace<Transform>(sensor, placed);
+            registry.emplace<Camera>(sensor);
+        }
+
+        // In space the scene's frame is the ship's, as the game begins.
+        if (!has_ground())
+        {
+            origin_   = plan.position;
+            rotation_ = plan.rotation;
+        }
+    }
+
+    void Scene::finish_game()
+    {
+        if (has_ground())
+        {
+            return;
+        }
+        // In space the camera is the game's to place: at the pilot's eyes, or,
+        // with no ship to be aboard, at the scene's middle.
+        if (camera == entt::null)
+        {
+            camera = registry.create();
+            registry.emplace<Transform>(camera);
+            registry.emplace<Camera>(camera);
+        }
+        start_camera = ship != entt::null ? pilot_eye : Transform{.position = origin_, .rotation = rotation_};
+        registry.get<Transform>(camera) = start_camera;
+        if (ship == entt::null)
+        {
+            log::warn("scene: no ship belongs to the player");
+        }
+    }
+
+    optional<Transform> Scene::on_ground(f64vec3 const& place) const
+    {
+        if (!has_ground())
+        {
+            return nullopt;
+        }
+        return Transform{.position = to_world(grounded(place)), .rotation = rotation_};
+    }
+}

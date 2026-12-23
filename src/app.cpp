@@ -168,10 +168,15 @@ namespace encke
                           ? cpu.logical_processors - cpu.physical_cores
                           : 0u,
                       collision_lod);
-        // The props, from world transforms the first frame has not composed
-        // yet; models' parts follow as they spawn.
-        propagate_transforms(scene_.registry);
-        physics_.add_static_colliders(scene_.registry);
+        physics_.set_flight([this](span<physics::ShipStep> ships, u64 step, f64 seconds) {
+            step_simulation(ships, step, seconds);
+        });
+
+        // The mods put the rest in the scene, the ship to sit in included.
+        if (!start_game())
+        {
+            return false;
+        }
 
         log::info("scene: %zu entities, %zu renderables, %zu lights",
                   scene_.registry.view<Transform>().size(),
@@ -185,7 +190,7 @@ namespace encke
         renderer_.set_taa(taa_);
         if (!runner_.empty())
         {
-            remember_start();
+            remember_settings();
             start_scenario(0);
         }
 
@@ -194,15 +199,6 @@ namespace encke
                   debug_view_name(renderer_.debug_view()), kDebugKeyCount);
         log::info("mouse: held for looking; Alt frees it for the UI and takes it back");
         log::info("jetpack: WASD move, Space/Ctrl up/down, Q/E roll, Shift fast, C slow, wheel scales speed");
-
-        // Last, so a report of its failing has the whole engine to describe.
-        physics_.set_flight([this](span<physics::ShipStep> ships, u64 step, f64 seconds) {
-            step_simulation(ships, step, seconds);
-        });
-        if (!start_game())
-        {
-            return false;
-        }
 
         // Unless a scenario chose already.
         if (!runner_.running())

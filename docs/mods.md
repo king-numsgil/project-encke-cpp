@@ -4,8 +4,9 @@ The game is a C# mod on this engine (`docs/roadmap.md`). The engine starts .NET
 in its own process and loads every mod before it opens a window. `docs/modding/`
 is the other side of this, for people writing mods.
 
-So far the ship's display pages and flying a ship have moved to C#: reading the
-pilot's controls, who may use them, and what the engines do about it.
+So far these have moved to C#: what is in the world as a game begins, ships
+included; the ship's display pages; and flying a ship, from the pilot's controls
+and who may use them to what the engines do about it.
 
 | Path | Has |
 | --- | --- |
@@ -55,6 +56,42 @@ The loader finds them when the DLL loads, and refuses a class that is two of the
 objects in load order. It runs at startup and between two scenarios, so a mod
 carries nothing over unless it is static. Loading a save will be the same.
 
+## The world
+
+During `start_sim`, and only then, the simulation halves put stars, bodies and ships
+in the world, through `SimContext.World`. `SimWorld` checks what it is given and calls
+`EngineApi`'s `add_*`; those reach the `mods::World` that `start_sim` was passed,
+`GameWorld` in `app_mods.cpp`, which fills in `Scene`.
+
+- `Scene::begin_game` first takes away what the last game added, models' nodes and
+  all. The models stay loaded. It destroys the newest entity first, since EnTT gives
+  entities out again in the reverse of that order: the next game's shapes then
+  reach the physics in the order the first's did, and a scenario captures the same
+  second as alone.
+- The field has its ground, props, Moon and Sun from C++ and gets only its ship from
+  the game, which asks `World.OnGround` where to stand it. Space starts empty.
+- The first ship of the player at this computer is `Scene::ship`. Its view domes'
+  sensor is the scene's, and the camera starts at its pilot's eyes.
+- What a ship or a scene looks like in JSON is the game's own business, in
+  `mods/base/Shipbuilding` and `mods/base/World`. The engine and Encke.Api know
+  models, masses and poses.
+
+## Files and patches
+
+`ModContext.ReadJson` and `FindFile` take a file's name, the mod's own or another's
+with its id before it. `ContentFiles` resolves them and refuses anything outside a
+mod's folder. JSON is strict: a missing, unknown or repeated key is an error.
+
+`ContentPatches` applies every mod's `patches/` once, before any mod's code runs, so
+that all mistakes are told with those of the `mod.json` files and the game does not
+start. The order is the load order, then the file name. It works on documents in
+memory; no file is written.
+
+- The operations are three of RFC 6902's. `test`, `move` and `copy` were left out:
+  a patch that does not fit is an error already.
+- A mod may only patch mods in its `dependencies`, or whether the target is there
+  would depend on what else is installed.
+
 ## A frame
 
 `src/app_mods.cpp` has the engine's end. In a frame's order:
@@ -75,7 +112,8 @@ whatever there is of ships, commands and displays.
   (`Commands.cs`). A mod names each and gives it a struct without references, so
   that a network can carry it later; for now they wait in a list. They keep the
   order sent across all kinds, and the engine says which player sent them.
-- **Ids.** A ship's is `ShipFlight::id`, given by the scene; the player's is 1.
+- **Ids.** `SimWorld` numbers a game's ships from 1, and `ShipFlight::id` keeps it;
+  the player's is 1.
   C# never sees an `entt::entity`.
 - **The seat** is the simulation's: `Helm` in `mods/base` takes controls from the
   player in it alone. X, which the engine handles, only changes what
@@ -196,7 +234,12 @@ builds goes to `bin/` beside each project, which the game does not read.
   each new C# file, `vcpkg install` and all.
 - A public member of Encke.Api without a doc comment fails the build (CS1591).
 - The guides' examples and the tests' mods are built with everything else, into
-  `test-mods/`, which the game does not read.
+  `test-mods/`, which the game does not read. The example that patches the game,
+  `tug`, has a set to itself, `test-mods/game`, with a copy of the game.
+- Models under a mod's `models/` are hard links to the source tree where the drive
+  allows, not copies. Do not edit them in the build folder.
+- On Windows `Ships/` and `ships/` are one folder, so a mod's C# folders must not
+  differ from its data's by case alone.
 
 ## Things to know
 
@@ -220,8 +263,8 @@ builds goes to `bin/` beside each project, which the game does not read.
   `dotnet.cpp`, and `_cexit` in `mod_host.cpp`.
 - Mods load from beside the executable only. A player's own folder comes later,
   and scenarios will ignore it.
-- A mod without a DLL loads and does nothing, until there is content to add
-  (step 4 of the roadmap).
+- Ships come at the start of a game only, and none can go. Two ships' displays and
+  view domes show the player's.
 - Nothing is precompiled, so whatever first runs in a frame is also compiled in
   it. `docs/roadmap.md` has it among the things to do.
 - Only a mod's exception makes a crash report. A crash of the engine itself, in

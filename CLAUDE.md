@@ -64,7 +64,8 @@ The test scene is a floor flattened into the ground 930 km from the north
 pole, with props, lamps, the Khronos helmet on a table, and the torchship
 standing on its tail beside the field. That scene and its terrain are parked
 behind `--scene field`; the engine starts in `--scene space`, the torchship
-floating 400 km over a plain sphere of an Earth, flown from its seat.
+floating 400 km over a plain sphere of an Earth, flown from its seat. The game's
+mod puts the ship in both, and everything else in space.
 Scenarios get the field unless they set `"scene": "space"`.
 
 ## Where the detail lives
@@ -120,13 +121,14 @@ src/
                       (--headless, --sweep)
 managed/              C#: Encke.Api, what mods compile against; ModHost, which loads them;
                       wire.json and WireGen, the boundary; Tests (xUnit)
-mods/base/            the game, a mod like any other
+mods/base/            the game, a mod like any other: its C#, and its data in ships/, modules/,
+                      loadouts/, scenes/ and models/
 shaders/              Slang: one file per pass family; lib/ holds what several share
 tests/                Catch2, mirroring src/
 scenarios/            scenario files, tracked; compare.ps1; out/ and reference/ gitignored
 docs/                 subsystem design; see above
 ports/                vcpkg overlay ports: fastnoise2 (three patches), joltphysics
-assets/               textures/ (ambientCG), models/, torchship/, input/ (default bindings);
+assets/               textures/ (ambientCG), models/, input/ (default bindings);
                       config/ (tuning values); binaries in Git LFS
 cache/                baked surface maps, gitignored; `encke --clear-cache` empties it
 ```
@@ -140,7 +142,7 @@ renderer, swapchain, device, instance, window. `~App` calls `wait_idle()`
 first, and every `shutdown()` checks its handle, so a partially constructed
 `App` tears down correctly.
 
-Asset binaries under `assets/` (`.png`, `.jpg`, `.bin`, `.glb`, `.ktx2`) go
+Asset binaries under `assets/` and `mods/` (`.png`, `.jpg`, `.bin`, `.glb`, `.ktx2`) go
 through Git LFS; history before that commit holds the JPGs and the helmet as
 plain blobs and was not rewritten.
 
@@ -153,7 +155,8 @@ Each of these has cost a debugging session. They fail without an error.
   translations, and only the small result is narrowed. Lights and shadow
   maps likewise. A shader that receives a world-space position is a bug. The
   planet's pole is at (1e6, 2.5e5, -7e5) on purpose; set `kWorldOrigin` in
-  `render/scene_build.hpp` to zero and the render must not change.
+  `render/scene_build.hpp` to zero and the field's render must not change, nor
+  space's if the Earth is moved in `mods/base/scenes/space.json`.
 - Depth is reversed-Z on `D32_SFLOAT`, and four things must agree:
   `glm::perspective` with near and far swapped, clear to `0.0`
   (`kClearDepth`, `render/formats.hpp`), compare `GREATER_OR_EQUAL`, the float

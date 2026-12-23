@@ -1,0 +1,130 @@
+using System.Runtime.CompilerServices;
+using Encke.Base.Shipbuilding;
+using Encke.Base.World;
+
+namespace Encke.Tests;
+
+/// <summary>The game mod's ships and scenes, from its own files and from made-up ones.</summary>
+public sealed class ShipbuildingTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("encke-test-").FullName;
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    // The game's as they are in the repository.
+    private static string BaseFolder([CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "../../mods/base"));
+
+    private ModContext Game(string folder)
+    {
+        var files = new ContentFiles();
+        files.Add("base", folder);
+        files.Add("tug", _root);
+        return new ModContext("base", "Encke", new Version(0, 1, 0), folder, files);
+    }
+
+    private void Put(string file, string text)
+    {
+        string path = Path.Combine(_root, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    [Fact]
+    public void TheTorchshipIsBuiltFromItsFiles()
+    {
+        BuiltShip ship = new Shipyard(Game(BaseFolder())).Build("base:torchship");
+        Assert.Equal(270000, ship.Plan.Mass);
+        Assert.Equal(3 * 9.80665, ship.Limits!.DriveAcceleration);
+        Assert.Equal(64000.0 / 270000, ship.Limits.RcsAcceleration);
+
+        Assert.Equal(["torchship.gltf", "torchship_interior.gltf", "control_seat.gltf", "control_seat.gltf"],
+            ship.Plan.Models.Select(m => Path.GetFileName(m.File)));
+        Assert.All(ship.Plan.Models, m => Assert.True(File.Exists(m.File)));
+        Assert.Equal([null, null, 1, 1], ship.Plan.Models.Select(m => m.On));
+        Assert.Equal([ModelCollider.None, ModelCollider.Triangles, ModelCollider.Hulls, ModelCollider.Hulls],
+            ship.Plan.Models.Select(m => m.Collider));
+        Assert.Equal(new Vec3(0, 35.4, 0), ship.Plan.Sensor!.At);
+    }
+
+    [Theory]
+    [InlineData("""{ "engines": "tug:drive", "mission": "tug:lab" }""", null)]
+    [InlineData("""{ "engines": "tug:drive" }""", "nothing is in the slot \"mission\"")]
+    [InlineData("""{ "engines": "tug:drive", "mission": "tug:lab", "tail": "tug:lab" }""", "no slot \"tail\"")]
+    [InlineData("""{ "engines": "tug:lab", "mission": "tug:lab" }""", "fits \"deck\", and the slot \"engines\" takes \"drive\"")]
+    [InlineData("""{ "engines": "tug:drive", "mission": "tug:pusher" }""", "two modules have engines")]
+    [InlineData("""{ "engines": "tug:drive", "mission": "tug:nowhere" }""", "nowhere.json")]
+    [InlineData("""{ "engines": "tug:drive", "mission": "lab" }""", "not an id")]
+    public void ModulesGoInTheSlotsTheyFit(string modules, string? complaint)
+    {
+        const string Engines = """ "flight": { "drive_g": 2, "boost_g": 3, "rcs_station_newtons": 100, "half_turn_seconds": 10 } """;
+        const string Model = """ "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" } } """;
+        Put("m.gltf", "");
+        // A hull with a mission deck, whose modules bring models of their own.
+        Put("ships/tug.json", $$"""
+            { "name": "Tug", "mass": 100, "luminance": 1, {{Model}},
+              "slots": { "engines": { "fits": "drive", "at": [0, 0, 0] }, "mission": { "fits": "deck", "at": [0, 9, 0] } } }
+            """);
+        Put("modules/drive.json", $$"""{ "name": "Drive", "fits": "drive", "mass": 0, {{Engines}} }""");
+        Put("modules/lab.json", $$"""{ "name": "Lab", "fits": "deck", "mass": 900, {{Model}} }""");
+        Put("modules/pusher.json", $$"""{ "name": "Pusher", "fits": "deck", "mass": 900, {{Model}}, {{Engines}} }""");
+        Put("loadouts/tug.json", $$"""{ "ship": "tug:tug", "modules": {{modules}} }""");
+
+        var shipyard = new Shipyard(Game(BaseFolder()));
+        if (complaint is null)
+        {
+            BuiltShip ship = shipyard.Build("tug:tug");
+            Assert.Equal(1000, ship.Plan.Mass);
+            Assert.Equal(0.2, ship.Limits!.RcsAcceleration);
+            Assert.Equal([new Vec3(0, 0, 0), new Vec3(0, 9, 0)], ship.Plan.Models.Select(m => m.At));
+            Assert.Equal(Path.Combine(_root, "m.gltf"), ship.Plan.Models[0].File);
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => shipyard.Build("tug:tug")).Message);
+        }
+    }
+
+    [Fact]
+    public void TheSpaceSceneIsBuiltAndTheFieldNeedsGround()
+    {
+        ModContext game = Game(BaseFolder());
+        var space = new SimWorld("space");
+        ShipId ship = Assert.Single(SceneBuilder.Build(game, space)).Key;
+        Assert.Equal(new ShipId(1), ship);
+
+        // There is no engine here, and so no ground.
+        string message = Assert.Throws<InvalidDataException>(() => SceneBuilder.Build(game, new SimWorld("field"))).Message;
+        Assert.Contains("scenes/field.json: ships, \"torchship\"", message);
+        Assert.Contains("no ground", message);
+
+        space.Close();
+        Assert.Throws<InvalidOperationException>(() => space.OnGround(default));
+    }
+
+    [Fact]
+    public void ACompassPointsTheShip()
+    {
+        static void Near(Vec3 expected, Vec3 actual) => Assert.True((expected - actual).Length < 1e-12, $"{expected}, not {actual}");
+
+        // On the equator at +X, which turns toward -Z.
+        var compass = new Compass(0, 0);
+        Near(new Vec3(1, 0, 0), compass.Up);
+        Near(new Vec3(0, 1, 0), compass.North);
+        Near(new Vec3(0, 0, -1), compass.East);
+
+        var elsewhere = new Compass(62, -34);
+        Near(elsewhere.Up, Vec3.Cross(elsewhere.East, elsewhere.North));
+
+        // The bow is the ship's +Y, the pilot's head its -Z.
+        foreach ((double heading, Vec3 ahead) in new[] { (0.0, elsewhere.North), (90.0, elsewhere.East), (180.0, elsewhere.North * -1) })
+        {
+            Quat level = elsewhere.Facing(heading, 0);
+            Near(ahead, level.Rotate(new Vec3(0, 1, 0)));
+            Near(elsewhere.Up, level.Rotate(new Vec3(0, 0, -1)));
+        }
+        Vec3 climbing = elsewhere.Facing(90, 30).Rotate(new Vec3(0, 1, 0));
+        Near(elsewhere.East * Math.Sqrt(0.75) + elsewhere.Up * 0.5, climbing);
+        Assert.Throws<ArgumentException>(() => Quat.FromAxes(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1)));
+    }
+}

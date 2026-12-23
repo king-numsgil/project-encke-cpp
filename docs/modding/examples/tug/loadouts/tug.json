@@ -1,0 +1,7 @@
+// The game's torchship, with this mod's engines in it.
+{
+    "ship": "base:torchship",
+    "modules": {
+        "engines": "tug:tug_engines"
+    }
+}

@@ -7,10 +7,17 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x615630c88d1dd411;
+    inline constexpr u64 kVersion = 0x04b8cadf664b070a;
 
     struct BootstrapArguments;
     struct DisplayInfo;
+    struct StarSpawn;
+    struct AtmosphereSpawn;
+    struct BodySpawn;
+    struct ShipModel;
+    struct Viewpoint;
+    struct ShipSpawn;
+    struct GroundPose;
     struct ShipData;
     struct ShipStep;
     struct SimStep;
@@ -60,6 +67,17 @@ namespace encke::mods::wire
         Right = 2,
     };
 
+    // How the drawn parts of a ship's model collide, as ModelSpawn::Collision.
+    enum class ColliderKind : i32
+    {
+        // Not at all; the physics shapes in its file still count.
+        None = 0,
+        // Each as its own triangles, moving parts left out.
+        Triangles = 1,
+        // Each as its convex hull.
+        Hulls = 2,
+    };
+
     // What the engine hands to ModHost's Bootstrap, the one method it looks up by name.
     struct BootstrapArguments
     {
@@ -99,6 +117,297 @@ namespace encke::mods::wire
     static_assert(offsetof(DisplayInfo, name_length) == 8);
     static_assert(offsetof(DisplayInfo, width) == 12);
     static_assert(offsetof(DisplayInfo, height) == 16);
+
+    // A star to put in the world: light, and nothing drawn.
+    struct StarSpawn
+    {
+        // Metres, in the world's frame, as are the two after.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // Candela.
+        f64 luminous_intensity;
+        // Of its light, linear.
+        f32 red;
+        // See red.
+        f32 green;
+        // See red.
+        f32 blue;
+    };
+    static_assert(sizeof(StarSpawn) == 48);
+    static_assert(offsetof(StarSpawn, x) == 0);
+    static_assert(offsetof(StarSpawn, y) == 8);
+    static_assert(offsetof(StarSpawn, z) == 16);
+    static_assert(offsetof(StarSpawn, luminous_intensity) == 24);
+    static_assert(offsetof(StarSpawn, red) == 32);
+    static_assert(offsetof(StarSpawn, green) == 36);
+    static_assert(offsetof(StarSpawn, blue) == 40);
+
+    // The air over a body, as Atmosphere in src/world/bodies.hpp. Metres, and coefficients per
+    // metre.
+    struct AtmosphereSpawn
+    {
+        // Its top, over the body's radius.
+        f64 height;
+        // Rayleigh scattering at the ground.
+        f32 rayleigh_red;
+        // See rayleigh_red.
+        f32 rayleigh_green;
+        // See rayleigh_red.
+        f32 rayleigh_blue;
+        // Up which it falls to 1/e.
+        f32 rayleigh_scale_height;
+        // Mie scattering at the ground, every colour alike.
+        f32 mie_scattering;
+        // Mie absorption, likewise.
+        f32 mie_absorption;
+        // Up which both fall to 1/e.
+        f32 mie_scale_height;
+        // How far forward it scatters, -1 to 1.
+        f32 mie_g;
+        // Ozone absorption at its peak.
+        f32 ozone_red;
+        // See ozone_red.
+        f32 ozone_green;
+        // See ozone_red.
+        f32 ozone_blue;
+        // The altitude of the most ozone.
+        f32 ozone_peak;
+        // The base of the tent it falls off in.
+        f32 ozone_width;
+    };
+    static_assert(sizeof(AtmosphereSpawn) == 64);
+    static_assert(offsetof(AtmosphereSpawn, height) == 0);
+    static_assert(offsetof(AtmosphereSpawn, rayleigh_red) == 8);
+    static_assert(offsetof(AtmosphereSpawn, rayleigh_green) == 12);
+    static_assert(offsetof(AtmosphereSpawn, rayleigh_blue) == 16);
+    static_assert(offsetof(AtmosphereSpawn, rayleigh_scale_height) == 20);
+    static_assert(offsetof(AtmosphereSpawn, mie_scattering) == 24);
+    static_assert(offsetof(AtmosphereSpawn, mie_absorption) == 28);
+    static_assert(offsetof(AtmosphereSpawn, mie_scale_height) == 32);
+    static_assert(offsetof(AtmosphereSpawn, mie_g) == 36);
+    static_assert(offsetof(AtmosphereSpawn, ozone_red) == 40);
+    static_assert(offsetof(AtmosphereSpawn, ozone_green) == 44);
+    static_assert(offsetof(AtmosphereSpawn, ozone_blue) == 48);
+    static_assert(offsetof(AtmosphereSpawn, ozone_peak) == 52);
+    static_assert(offsetof(AtmosphereSpawn, ozone_width) == 56);
+
+    // A planet or moon to put in the world: a sphere of one colour.
+    struct BodySpawn
+    {
+        // Its centre: metres, in the world's frame, as are the two after.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // Metres.
+        f64 radius;
+        // m/s^2 at the radius; 0 pulls on nothing.
+        f64 surface_gravity;
+        // sRGB, 0 to 1.
+        f32 red;
+        // See red.
+        f32 green;
+        // See red.
+        f32 blue;
+        // 0 to 1.
+        f32 roughness;
+        // Body::sky_fill.
+        f32 sky_fill;
+        // Of its mesh, around; half as many from pole to pole.
+        i32 segments;
+        // Its air, or null.
+        AtmosphereSpawn const* atmosphere;
+    };
+    static_assert(sizeof(BodySpawn) == 72);
+    static_assert(offsetof(BodySpawn, x) == 0);
+    static_assert(offsetof(BodySpawn, y) == 8);
+    static_assert(offsetof(BodySpawn, z) == 16);
+    static_assert(offsetof(BodySpawn, radius) == 24);
+    static_assert(offsetof(BodySpawn, surface_gravity) == 32);
+    static_assert(offsetof(BodySpawn, red) == 40);
+    static_assert(offsetof(BodySpawn, green) == 44);
+    static_assert(offsetof(BodySpawn, blue) == 48);
+    static_assert(offsetof(BodySpawn, roughness) == 52);
+    static_assert(offsetof(BodySpawn, sky_fill) == 56);
+    static_assert(offsetof(BodySpawn, segments) == 60);
+    static_assert(offsetof(BodySpawn, atmosphere) == 64);
+
+    // One glTF file a ship is made from.
+    struct ShipModel
+    {
+        // Its absolute path. Not terminated; read during the call.
+        char const* file;
+        // In bytes.
+        i32 file_length;
+        // The model it is attached to, an earlier one of the list that is attached to none itself,
+        // or -1 for the ship.
+        i32 on;
+        // The node of that model it goes at. Unused for the ship.
+        char const* node;
+        // In bytes.
+        i32 node_length;
+        // For what is aboard.
+        ColliderKind collider;
+        // Inside the hull: it collides aboard only, and no light from outside reaches it. One
+        // attached to another goes by that one's.
+        bool indoors;
+        // Where its origin goes in the ship's frame, metres. Unused for an attached one.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+    };
+    static_assert(sizeof(ShipModel) == 64);
+    static_assert(offsetof(ShipModel, file) == 0);
+    static_assert(offsetof(ShipModel, file_length) == 8);
+    static_assert(offsetof(ShipModel, on) == 12);
+    static_assert(offsetof(ShipModel, node) == 16);
+    static_assert(offsetof(ShipModel, node_length) == 24);
+    static_assert(offsetof(ShipModel, collider) == 28);
+    static_assert(offsetof(ShipModel, indoors) == 32);
+    static_assert(offsetof(ShipModel, x) == 40);
+    static_assert(offsetof(ShipModel, y) == 48);
+    static_assert(offsetof(ShipModel, z) == 56);
+
+    // Where something looks from, in the ship's frame.
+    struct Viewpoint
+    {
+        // Metres.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // The direction it looks in.
+        f64 ahead_x;
+        // See ahead_x.
+        f64 ahead_y;
+        // See ahead_x.
+        f64 ahead_z;
+        // The direction of the top of its picture, or near it.
+        f64 up_x;
+        // See up_x.
+        f64 up_y;
+        // See up_x.
+        f64 up_z;
+    };
+    static_assert(sizeof(Viewpoint) == 72);
+    static_assert(offsetof(Viewpoint, x) == 0);
+    static_assert(offsetof(Viewpoint, y) == 8);
+    static_assert(offsetof(Viewpoint, z) == 16);
+    static_assert(offsetof(Viewpoint, ahead_x) == 24);
+    static_assert(offsetof(Viewpoint, ahead_y) == 32);
+    static_assert(offsetof(Viewpoint, ahead_z) == 40);
+    static_assert(offsetof(Viewpoint, up_x) == 48);
+    static_assert(offsetof(Viewpoint, up_y) == 56);
+    static_assert(offsetof(Viewpoint, up_z) == 64);
+
+    // A ship to put in the world.
+    struct ShipSpawn
+    {
+        // Its own, from 1.
+        u32 id;
+        // The player it belongs to, or 0. The first ship of the player at this computer is the one
+        // they are aboard.
+        u32 owner;
+        // Whether it is among the ships of a SimStep. One that is not is a body like any other,
+        // which can come to rest.
+        bool flown;
+        // cd/m^2 of its models' emission at a strength of 1.
+        f32 luminance;
+        // Its origin: metres, in the world's frame, as are the two after.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // From its frame into the world's, a unit quaternion.
+        f64 rotation_w;
+        // See rotation_w.
+        f64 rotation_x;
+        // See rotation_w.
+        f64 rotation_y;
+        // See rotation_w.
+        f64 rotation_z;
+        // Of its centre of mass, m/s in the world's frame, once its hull has loaded.
+        f64 velocity_x;
+        // See velocity_x.
+        f64 velocity_y;
+        // See velocity_x.
+        f64 velocity_z;
+        // rad/s in its own frame, likewise.
+        f64 spin_x;
+        // See spin_x.
+        f64 spin_y;
+        // See spin_x.
+        f64 spin_z;
+        // Kilograms.
+        f64 mass;
+        // What it is made from. The first is attached to nothing.
+        ShipModel const* models;
+        // How many, at least one.
+        i32 model_count;
+        // The pilot's, or null for a ship with no seat to fly from.
+        Viewpoint const* pilot_eye;
+        // What the view domes show, or null.
+        Viewpoint const* sensor;
+    };
+    static_assert(sizeof(ShipSpawn) == 160);
+    static_assert(offsetof(ShipSpawn, id) == 0);
+    static_assert(offsetof(ShipSpawn, owner) == 4);
+    static_assert(offsetof(ShipSpawn, flown) == 8);
+    static_assert(offsetof(ShipSpawn, luminance) == 12);
+    static_assert(offsetof(ShipSpawn, x) == 16);
+    static_assert(offsetof(ShipSpawn, y) == 24);
+    static_assert(offsetof(ShipSpawn, z) == 32);
+    static_assert(offsetof(ShipSpawn, rotation_w) == 40);
+    static_assert(offsetof(ShipSpawn, rotation_x) == 48);
+    static_assert(offsetof(ShipSpawn, rotation_y) == 56);
+    static_assert(offsetof(ShipSpawn, rotation_z) == 64);
+    static_assert(offsetof(ShipSpawn, velocity_x) == 72);
+    static_assert(offsetof(ShipSpawn, velocity_y) == 80);
+    static_assert(offsetof(ShipSpawn, velocity_z) == 88);
+    static_assert(offsetof(ShipSpawn, spin_x) == 96);
+    static_assert(offsetof(ShipSpawn, spin_y) == 104);
+    static_assert(offsetof(ShipSpawn, spin_z) == 112);
+    static_assert(offsetof(ShipSpawn, mass) == 120);
+    static_assert(offsetof(ShipSpawn, models) == 128);
+    static_assert(offsetof(ShipSpawn, model_count) == 136);
+    static_assert(offsetof(ShipSpawn, pilot_eye) == 144);
+    static_assert(offsetof(ShipSpawn, sensor) == 152);
+
+    // A place on the ground of a scene that has one.
+    struct GroundPose
+    {
+        // In: metres in the scene's frame, y over the ground there. Out: the same place in the
+        // world's frame. As are the two after.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // Out: from the scene's frame into the world's, a unit quaternion.
+        f64 rotation_w;
+        // See rotation_w.
+        f64 rotation_x;
+        // See rotation_w.
+        f64 rotation_y;
+        // See rotation_w.
+        f64 rotation_z;
+    };
+    static_assert(sizeof(GroundPose) == 56);
+    static_assert(offsetof(GroundPose, x) == 0);
+    static_assert(offsetof(GroundPose, y) == 8);
+    static_assert(offsetof(GroundPose, z) == 16);
+    static_assert(offsetof(GroundPose, rotation_w) == 24);
+    static_assert(offsetof(GroundPose, rotation_x) == 32);
+    static_assert(offsetof(GroundPose, rotation_y) == 40);
+    static_assert(offsetof(GroundPose, rotation_z) == 48);
 
     // What a ship's instruments read.
     struct ShipData
@@ -347,18 +656,31 @@ namespace encke::mods::wire
         // All that .NET knows of an exception that is about to stop the game, for the crash report.
         // It is in the log already.
         void (*fault)(char const* text, i32 length) noexcept;
+        // Puts a star in the world. This and the three after it only during sim_start.
+        void (*add_star)(StarSpawn const* star) noexcept;
+        // Puts a planet or a moon in the world.
+        void (*add_body)(BodySpawn const* body) noexcept;
+        // Puts a ship in the world. Its models load while the game runs.
+        void (*add_ship)(ShipSpawn const* ship) noexcept;
+        // Where a place in the scene is in the world. False in a scene without ground, and then
+        // nothing is written.
+        bool (*on_ground)(GroundPose* pose) noexcept;
     };
-    static_assert(sizeof(EngineApi) == 16);
+    static_assert(sizeof(EngineApi) == 48);
     static_assert(offsetof(EngineApi, log) == 0);
     static_assert(offsetof(EngineApi, fault) == 8);
+    static_assert(offsetof(EngineApi, add_star) == 16);
+    static_assert(offsetof(EngineApi, add_body) == 24);
+    static_assert(offsetof(EngineApi, add_ship) == 32);
+    static_assert(offsetof(EngineApi, on_ground) == 40);
 
     // What the engine may call in .NET, from the main thread.
     struct ManagedApi
     {
-        // Begins a game: new simulation halves of the mods, in place of any there were.
-        // client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called
-        // fault.
-        i32 (*sim_start)() noexcept;
+        // Begins a game: new simulation halves of the mods, in place of any there were, which put
+        // the ships and all else in the world. client_start follows, on all but a server. Returns
+        // 0, or -1 if a mod threw, having called fault.
+        i32 (*sim_start)(char const* scene, i32 length) noexcept;
         // One step of the simulation, before the physics' own. Returns 0, or -1 if a mod threw,
         // having called fault: the game stops then, and the ships are as they were.
         i32 (*sim_step)(SimStep const* step) noexcept;

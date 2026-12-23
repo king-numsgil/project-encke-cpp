@@ -51,6 +51,11 @@ namespace encke::physics
     struct ShipSpace
     {
         f64 mass = 0.0;
+
+        // What its body sets off with, once made: in the world, m/s, and in
+        // the ship's frame, rad/s.
+        f64vec3 velocity{0.0};
+        f64vec3 spin{0.0};
     };
 
     // One convex piece of a ship, at its entity's world pose relative to

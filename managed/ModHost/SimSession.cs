@@ -14,17 +14,20 @@ internal sealed unsafe class SimSession
     /// <summary>What the client halves send.</summary>
     public CommandQueue Commands { get; } = new();
 
-    /// <summary>Creates every mod's <see cref="ISimMod"/>, in load order.</summary>
+    /// <summary>Creates every mod's <see cref="ISimMod"/>, in load order, which build the world between them.</summary>
+    /// <param name="mods">The mods.</param>
+    /// <param name="scene">Which scene to start in.</param>
     /// <returns>The session, or null if one threw, which the engine has been told.</returns>
-    public static SimSession? Start(LoadedMods mods)
+    public static SimSession? Start(LoadedMods mods, string scene)
     {
         var session = new SimSession(mods);
+        var world = new SimWorld(scene);
         foreach (ModHalf half in mods.SimHalves)
         {
             try
             {
                 var instance = (ISimMod)Activator.CreateInstance(half.Type)!;
-                instance.OnSimStart(new SimContext(half.Mod, session.Commands));
+                instance.OnSimStart(new SimContext(half.Mod, session.Commands, world));
                 session._halves.Add((half.Mod, instance));
             }
             catch (Exception e)
@@ -34,6 +37,7 @@ internal sealed unsafe class SimSession
                 return null;
             }
         }
+        world.Close();
         session.Commands.Seal();
         return session;
     }

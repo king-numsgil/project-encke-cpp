@@ -1,0 +1,9 @@
+{
+    "id": "tug",
+    "name": "A tug, and a stronger drive",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "dependencies": {
+        "base": "0.1.0"
+    }
+}

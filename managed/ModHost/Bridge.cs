@@ -124,13 +124,13 @@ internal static unsafe class Bridge
     }
 
     [UnmanagedCallersOnly]
-    private static int SimStart()
+    private static int SimStart(byte* scene, int length)
     {
         try
         {
             // The client halves hold the old game's command senders.
             s_client = null;
-            s_sim = s_mods is null ? null : SimSession.Start(s_mods);
+            s_sim = s_mods is null ? null : SimSession.Start(s_mods, Encoding.UTF8.GetString(scene, length));
             return s_sim is null ? -1 : 0;
         }
         catch (Exception e)

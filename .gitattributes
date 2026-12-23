@@ -3,3 +3,8 @@ assets/**/*.bin filter=lfs diff=lfs merge=lfs -text
 assets/**/*.ktx2 filter=lfs diff=lfs merge=lfs -text
 assets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/**/*.glb filter=lfs diff=lfs merge=lfs -text
+mods/**/*.png filter=lfs diff=lfs merge=lfs -text
+mods/**/*.bin filter=lfs diff=lfs merge=lfs -text
+mods/**/*.ktx2 filter=lfs diff=lfs merge=lfs -text
+mods/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+mods/**/*.glb filter=lfs diff=lfs merge=lfs -text

@@ -256,12 +256,12 @@ The game is a mod itself, in `mods/base`, and others go beside it.
 ```
 src/        the engine: core, platform, vulkan, ui, world, assets, render, physics, scenario, terrain, mods
 managed/    C#: the API mods are written against, and the loader
-mods/       the game
+mods/       the game, its ships and their models, in Git LFS
 shaders/    Slang, compiled to SPIR-V at build time; shared modules in lib/
 tests/      Catch2, mirroring src/
 scenarios/  scripted runs and captures, and the offline comparison script
 ports/      the FastNoise2 and Jolt vcpkg overlay ports, and FastNoise2's patches
-assets/     ambientCG textures, glTF models and the torchship, in Git LFS; CREDITS.md says where they came from
+assets/     ambientCG textures and glTF models, in Git LFS; CREDITS.md says where they came from
 docs/       each subsystem's design
 cmake/      CPM.cmake
 ```
@@ -271,8 +271,8 @@ cmake/      CPM.cmake
 
 ## Licence
 
-The code is MIT; see `LICENSE`. The torchship in `assets/torchship/` is MIT
-too, made for this project. The other assets are not covered by it: each carries
+The code is MIT; see `LICENSE`. The torchship in
+`mods/base/models/torchship/` is MIT too, made for this project. The other assets are not covered by it: each carries
 its own licence, listed in `assets/textures/CREDITS.md` and
 `assets/models/CREDITS.md`. The textures are CC0 from
 [ambientCG](https://ambientcg.com/). The DamagedHelmet, from the Khronos glTF

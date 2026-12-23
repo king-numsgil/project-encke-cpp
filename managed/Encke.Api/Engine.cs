@@ -17,6 +17,34 @@ internal static unsafe class Engine
     /// <summary>Keeps a copy of the engine's table. ModHost does this before any mod is loaded.</summary>
     public static void Connect(EngineApi* api) => s_api = *api;
 
+    // What SimWorld adds. Without an engine, as in tests, there is no world.
+
+    public static void AddStar(StarSpawn* star)
+    {
+        if (s_api.AddStar != null)
+        {
+            s_api.AddStar(star);
+        }
+    }
+
+    public static void AddBody(BodySpawn* body)
+    {
+        if (s_api.AddBody != null)
+        {
+            s_api.AddBody(body);
+        }
+    }
+
+    public static void AddShip(ShipSpawn* ship)
+    {
+        if (s_api.AddShip != null)
+        {
+            s_api.AddShip(ship);
+        }
+    }
+
+    public static bool OnGround(GroundPose* pose) => s_api.OnGround != null && s_api.OnGround(pose);
+
     /// <summary>
     /// Logs why the game is about to stop, whole, and hands it to the engine
     /// for the crash report.

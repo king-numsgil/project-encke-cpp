@@ -23,7 +23,8 @@ public interface ISimMod
     /// <summary>
     /// Called once as a game begins, before its first step and before any
     /// client half starts. Every mod this one depends on has already been
-    /// through its own. Say here which commands to take.
+    /// through its own. Say here which commands to take, and put in the world
+    /// what the game begins with.
     /// </summary>
     /// <param name="context">What the simulation half can reach. It stays valid until the game ends.</param>
     void OnSimStart(SimContext context);
@@ -47,10 +48,11 @@ public interface ISimMod
 /// <summary>What a mod's simulation half can reach, handed to it in <see cref="ISimMod.OnSimStart"/>.</summary>
 public sealed class SimContext
 {
-    internal SimContext(ModContext mod, CommandQueue queue)
+    internal SimContext(ModContext mod, CommandQueue queue, SimWorld world)
     {
         Mod = mod;
         Commands = new SimCommands(mod.Id, queue);
+        World = world;
     }
 
     /// <summary>The mod itself: its id, version, folder and log. The same object its other halves are given.</summary>
@@ -58,4 +60,7 @@ public sealed class SimContext
 
     /// <summary>What players ask for.</summary>
     public SimCommands Commands { get; }
+
+    /// <summary>What there is: ships, planets, stars. Every mod adds to the same one.</summary>
+    public SimWorld World { get; }
 }

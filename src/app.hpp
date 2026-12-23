@@ -105,15 +105,15 @@ namespace encke
         // pinned, no overlay), then its settings.
         void start_scenario(size_t index);
 
-        // The settings, camera and ships' poses to come back to, before the
-        // first scenario.
-        void remember_start();
+        // The settings to come back to, before the first scenario.
+        void remember_settings();
 
         // Between two scenarios in one run: as close to a fresh start as the
-        // world allows. Spawned bodies go, the character goes, the terrain
-        // thaws, the camera returns to its start pose and every setting to
-        // what it was before the first scenario. The octree, the assets and
-        // the ground already built stay, which is the point.
+        // world allows. Spawned bodies go, the character goes, a new game
+        // puts its ships where they start, the terrain thaws, the camera
+        // returns to its start pose and every setting to what it was before
+        // the first scenario. The octree and the assets stay, which is the
+        // point.
         void reset_for_next_scenario();
 
         // The current scenario has run out of steps: records whether it
@@ -137,9 +137,10 @@ namespace encke
 
         // -- app_mods.cpp --
 
-        // New simulation and client halves of every mod, for a game that is
-        // beginning: at startup, and for each scenario. False, and the game is
-        // to stop, if one threw.
+        // A game begins, at startup and for each scenario: new simulation and
+        // client halves of every mod, which put its ships and all else in the
+        // scene, in place of what the last game had there. Then the physics
+        // takes the scene in. False, and the game is to stop, if a mod threw.
         bool start_game();
 
         // Tells the mods which actions there are, whenever that changes.
@@ -325,13 +326,11 @@ namespace encke
         // Every scenario asked for, and the one being run.
         scenario::Runner runner_;
 
-        // What reset_for_next_scenario() returns to: the settings, the camera
-        // and every ship's root as they were before the first scenario, and
-        // the bodies scenarios have spawned since.
-        scenario::Settings                         scenario_defaults_;
-        Transform                                  start_camera_;
-        vector<std::pair<entt::entity, Transform>> start_poses_;
-        vector<entt::entity>                       spawned_;
+        // What reset_for_next_scenario() returns to, the settings as they were
+        // before the first scenario, and the bodies scenarios have spawned
+        // since, which it takes away.
+        scenario::Settings   scenario_defaults_;
+        vector<entt::entity> spawned_;
 
         // Actions a step left held, injected every frame until another
         // step takes them or the scenario ends.

@@ -1,0 +1,18 @@
+// What the game adds to the field, the engine's test scene, which has its ground,
+// props, Sun and Moon already. scenes/space.json explains the keys.
+{
+    "ships": {
+        "torchship": {
+            "loadout": "base:torchship",
+            "player": 1,
+
+            // Parked: an object that can come to rest.
+            "flown": false,
+
+            // On its tail at the south side of the floor, its bow up: metres
+            // from the middle of it. The hull's lowest point is 0.23 m over the
+            // ship's origin, so the origin goes that far under the ground.
+            "on_ground": [1.3218, -0.23, 43.607]
+        }
+    }
+}

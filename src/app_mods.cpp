@@ -4,27 +4,172 @@
 
 #include "mods/mod_host.hpp"
 #include "physics/ship_flight.hpp"
+#include "world/transform.hpp"
 
-// What passes between the engine and the mods in a frame: the player's input
-// before the physics, and every step of the simulation in it. The displays'
-// pages are Instruments', and a mod's exception is app_crash.cpp's.
+// What passes between the engine and the mods: what is in the world as a game
+// begins, and in each frame the player's input before the physics, and every
+// step of the simulation. The displays' pages are Instruments', and a mod's
+// exception is app_crash.cpp's.
 namespace encke
 {
     namespace
     {
         // The player at this computer, until there are others.
         constexpr u32 kLocalPlayer = 1;
+
+        namespace wire = mods::wire;
+
+        string text(char const* start, i32 length)
+        {
+            return string{start, static_cast<size_t>(length)};
+        }
+
+        ModelSpawn::Collision collision(wire::ColliderKind kind)
+        {
+            switch (kind)
+            {
+            case wire::ColliderKind::Triangles:
+                return ModelSpawn::Collision::Mesh;
+            case wire::ColliderKind::Hulls:
+                return ModelSpawn::Collision::Hulls;
+            case wire::ColliderKind::None:
+                break;
+            }
+            return ModelSpawn::Collision::None;
+        }
+
+        // A camera's pose, whose -Z looks ahead; `back` turns it about, for
+        // the sensor, whose +Z does.
+        optional<Transform> pose(wire::Viewpoint const* view, bool back)
+        {
+            if (view == nullptr)
+            {
+                return nullopt;
+            }
+            f64vec3 const ahead{view->ahead_x, view->ahead_y, view->ahead_z};
+            f64vec3 const up{view->up_x, view->up_y, view->up_z};
+            return Transform{.position = f64vec3{view->x, view->y, view->z},
+                             .rotation = look_rotation(back ? -ahead : ahead, up)};
+        }
+
+        // What the mods add, into the scene.
+        class GameWorld final : public mods::World
+        {
+        public:
+            GameWorld(Scene& scene, AssetManager& assets) : scene_{scene}, assets_{assets} {}
+
+            void add_star(wire::StarSpawn const& star) override
+            {
+                scene_.add_star(f64vec3{star.x, star.y, star.z},
+                                Star{.luminous_intensity = star.luminous_intensity,
+                                     .colour             = f32vec3{star.red, star.green, star.blue}});
+            }
+
+            void add_body(wire::BodySpawn const& body) override
+            {
+                BodyPlan plan{
+                    .position        = f64vec3{body.x, body.y, body.z},
+                    .radius          = body.radius,
+                    .surface_gravity = body.surface_gravity,
+                    .colour          = f32vec3{body.red, body.green, body.blue},
+                    .roughness       = body.roughness,
+                    .sky_fill        = body.sky_fill,
+                    .segments        = static_cast<u32>(body.segments),
+                    .atmosphere      = nullopt,
+                };
+                if (wire::AtmosphereSpawn const* const air = body.atmosphere)
+                {
+                    plan.atmosphere = Atmosphere{
+                        .height                = air->height,
+                        .rayleigh_scattering   = f32vec3{air->rayleigh_red, air->rayleigh_green, air->rayleigh_blue},
+                        .rayleigh_scale_height = air->rayleigh_scale_height,
+                        .mie_scattering        = f32vec3{air->mie_scattering},
+                        .mie_absorption        = f32vec3{air->mie_absorption},
+                        .mie_scale_height      = air->mie_scale_height,
+                        .mie_g                 = air->mie_g,
+                        .ozone_absorption      = f32vec3{air->ozone_red, air->ozone_green, air->ozone_blue},
+                        .ozone_peak            = air->ozone_peak,
+                        .ozone_width           = air->ozone_width,
+                    };
+                }
+                scene_.add_body(assets_, plan);
+            }
+
+            void add_ship(wire::ShipSpawn const& ship) override
+            {
+                ShipPlan plan{
+                    .id        = ship.id,
+                    .players   = ship.owner == kLocalPlayer,
+                    .flown     = ship.flown,
+                    .position  = f64vec3{ship.x, ship.y, ship.z},
+                    .rotation  = f64quat{ship.rotation_w, ship.rotation_x, ship.rotation_y, ship.rotation_z},
+                    .velocity  = f64vec3{ship.velocity_x, ship.velocity_y, ship.velocity_z},
+                    .spin      = f64vec3{ship.spin_x, ship.spin_y, ship.spin_z},
+                    .mass      = ship.mass,
+                    .luminance = ship.luminance,
+                    .models    = {},
+                    .pilot_eye = pose(ship.pilot_eye, false),
+                    .sensor    = pose(ship.sensor, true),
+                };
+                for (wire::ShipModel const& model : span{ship.models, static_cast<size_t>(ship.model_count)})
+                {
+                    plan.models.push_back(ShipPlan::Model{
+                        .file      = text(model.file, model.file_length),
+                        .position  = f64vec3{model.x, model.y, model.z},
+                        .indoors   = model.indoors,
+                        .collision = collision(model.collider),
+                        .on        = model.on >= 0 ? optional{static_cast<size_t>(model.on)} : nullopt,
+                        .node      = text(model.node, model.node_length),
+                    });
+                }
+                scene_.add_ship(assets_, plan);
+            }
+
+            bool on_ground(wire::GroundPose& pose) override
+            {
+                optional<Transform> const place = scene_.on_ground(f64vec3{pose.x, pose.y, pose.z});
+                if (!place.has_value())
+                {
+                    return false;
+                }
+                pose = wire::GroundPose{
+                    .x          = place->position.x,
+                    .y          = place->position.y,
+                    .z          = place->position.z,
+                    .rotation_w = place->rotation.w,
+                    .rotation_x = place->rotation.x,
+                    .rotation_y = place->rotation.y,
+                    .rotation_z = place->rotation.z,
+                };
+                return true;
+            }
+
+        private:
+            Scene&        scene_;
+            AssetManager& assets_;
+        };
     }
 
     bool App::start_game()
     {
         array<mods::wire::DisplayInfo, instruments::kMfds.size()> const displays =
             instruments::Instruments::displays();
-        if (!mods_->start_sim() || !mods_->start_client(displays))
+
+        GameWorld world{scene_, assets_};
+        scene_.begin_game();
+        bool const built = mods_->start_sim(name(scene_kind_), &world);
+        // Whatever there is of it, or there is no camera to report with.
+        scene_.finish_game();
+        if (!built || !mods_->start_client(displays))
         {
             stop_for_fault();
             return false;
         }
+
+        // The physics takes in what stands still, from world transforms the
+        // first frame has not composed yet; models' parts follow as they spawn.
+        propagate_transforms(scene_.registry);
+        physics_.add_static_colliders(scene_.registry);
         return true;
     }
 

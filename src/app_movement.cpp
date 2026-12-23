@@ -53,7 +53,8 @@ namespace encke
 
     bool App::set_movement(Movement movement)
     {
-        if (movement != Movement::Jetpack && movement != home_movement())
+        if ((movement != Movement::Jetpack && movement != home_movement()) ||
+            (movement == Movement::Seat && scene_.ship == entt::null))
         {
             log::error("movement: this scene has no place to %s",
                        movement == Movement::Walk ? "walk" : "sit and fly from");

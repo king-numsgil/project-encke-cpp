@@ -124,7 +124,8 @@ does.
   its volume, each a convex piece kept as planes in the ship's frame. The
   rest are its hull, each a convex hull or box, which `take_shapes` makes
   into one `StaticCompoundShape` and a dynamic body on the ship's root of
-  `ShipSpace::mass` (270 t for the torchship, wet), inertia scaled to it.
+  `ShipSpace::mass` (270 t for the torchship, wet), inertia scaled to it. It
+  sets off with `ShipSpace`'s velocity and spin.
 - With a body, the ship's frame follows it step by step (`follow_ships`):
   pose, velocity, spin, and acceleration from the change in velocity. A ship
   without hull pieces holds still where its Transform is, and its frame is
@@ -161,7 +162,8 @@ has the way there and back.
 
 In `mods/base/Flight`, `PilotInput` turns actions into commands, `Helm` says who
 may use the controls, and `FlightController` is the controller, a pure function
-with its own test. Limits are in `mods/base/config/flight.json`, but for
+with its own test. Limits are the ship's engine module's
+(`mods/base/modules/torchship_engines.json`), over the mass of the whole ship, but for
 `flight.max_speed` in `physics.json`, which is Jolt's.
 
 - The pilot's directions are those of the view domes, lying back for a burn:

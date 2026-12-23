@@ -173,7 +173,8 @@ namespace encke::physics
             return;
         }
 
-        f64 const          mass  = registry.get<ShipSpace>(space.ship).mass;
+        ShipSpace const&   ship  = registry.get<ShipSpace>(space.ship);
+        f64 const          mass  = ship.mass;
         JPH::AABox const   box   = result.Get()->GetLocalBounds();
         f64 const          bound = std::max(glm::length(from_jolt_vector(box.mMin)),
                                             glm::length(from_jolt_vector(box.mMax)));
@@ -193,6 +194,10 @@ namespace encke::physics
             settings.mMaxLinearVelocity = static_cast<f32>(config::physics().flight.max_speed);
             settings.mAllowSleeping     = false;
         }
+        settings.mLinearVelocity  = to_jolt_vector(ship.velocity);
+        settings.mAngularVelocity = to_jolt_vector(registry.get<Transform>(space.ship).rotation * ship.spin);
+        // It had this velocity already, as far as the gravity aboard goes.
+        space.velocity = ship.velocity;
         add_body(registry, space.ship, settings, bound);
         space.body = true;
         space.hull.clear();

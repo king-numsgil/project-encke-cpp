@@ -1,0 +1,93 @@
+// What is in the world as the game begins in space: the torchship at rest 400 km
+// over a plain Earth. Every key is in World/SceneFile.cs.
+//
+// Everything has a name, for other entries and for patches to find it by.
+// Latitudes are degrees north. Longitudes are degrees east of the world's +X,
+// toward its -Z; nothing turns yet, so that is all there is to them.
+{
+    "bodies": {
+        "earth": {
+            // Its centre, far from the world's own middle on purpose: nothing
+            // may depend on being near it.
+            "at": [1000000, -6121000, -700000],
+            "radius": 6371000,
+
+            // m/s^2. It pulls on nothing, so that the ship floats where it is
+            // left, until there are orbits to put it in.
+            "surface_gravity": 0,
+
+            // One colour, sRGB, without terrain.
+            "colour": [0.22, 0.33, 0.42],
+            "roughness": 0.9,
+
+            // How much light a shaded side gets from above, of what comes up
+            // from the ground.
+            "sky_fill": 0.1,
+
+            // Around its equator. The horizon is cut from flat pieces, and these
+            // cut 120 m off it.
+            "segments": 512,
+
+            // The Earth's, from Hillaire's paper of 2020. Metres, and
+            // coefficients per metre.
+            "atmosphere": {
+                "height": 100000,
+                "rayleigh_scattering": [5.802e-6, 13.558e-6, 33.1e-6],
+                "rayleigh_scale_height": 8000,
+                "mie_scattering": 3.996e-6,
+                "mie_absorption": 4.40e-7,
+                "mie_scale_height": 1200,
+                "mie_g": 0.8,
+                "ozone_absorption": [0.650e-6, 1.881e-6, 0.085e-6],
+                "ozone_peak": 25000,
+                "ozone_width": 30000
+            }
+        },
+
+        "moon": {
+            // At first quarter, 90 degrees east of the Sun along the ecliptic,
+            // and as far north of that as it gets. Metres between centres.
+            "around": { "body": "earth", "latitude": 24.815863057187695, "longitude": 61.278629166999515, "distance": 384400000 },
+            "radius": 1737400,
+            "surface_gravity": 0,
+            "colour": [0.36, 0.35, 0.33],
+            "roughness": 0.95,
+            "sky_fill": 0.1,
+            "segments": 48
+        }
+    },
+
+    "stars": {
+        "sun": {
+            // So that it stands 40 degrees up, seen from the ship.
+            "around": { "body": "earth", "latitude": 12.034100210537465, "longitude": -34.3774677078494, "distance": 149602223104.82297 },
+
+            // Candela: 1.3e5 lux at the Earth.
+            "luminous_intensity": 2.98e27,
+            "colour": [1.0, 0.97, 0.93]
+        }
+    },
+
+    "ships": {
+        "player": {
+            "loadout": "base:torchship",
+
+            // Whose it is: 1 is the player at this computer, who starts in its
+            // seat, and 0 nobody.
+            "player": 1,
+            "flown": true,
+
+            // Facing east, the nose down on the horizon, which from here is 20
+            // degrees under level. "heading" is degrees from north by way of
+            // east, "pitch" above the level.
+            "over": {
+                "body": "earth",
+                "latitude": 62.03211369774729,
+                "longitude": -34.37746770784939,
+                "altitude": 400000,
+                "heading": 90,
+                "pitch": -20
+            }
+        }
+    }
+}

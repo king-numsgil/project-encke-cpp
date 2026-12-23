@@ -1,0 +1,54 @@
+// A kind of ship: a hull with its decks laid out, and slots for what its owner
+// equips it with. A loadout, in loadouts/, says what is in them. Every key is in
+// Shipbuilding/ShipFiles.cs. Lengths are metres in the ship's frame: +Y toward
+// the bow, -Z over the pilot's head when lying back for a burn.
+{
+    "name": "Torchship",
+
+    // Kilograms, tanks full, without what is in the slots.
+    "mass": 270000.0,
+
+    // cd/m^2 of its models' glow at a strength of 1; the panels are exported at
+    // 6 and the screens under 3.
+    "luminance": 500.0,
+
+    // What it is made from. "file" is from this mod's folder, or another's with
+    // the mod's id and a colon before it. "indoors" is inside the hull, where no
+    // light from outside comes. "collider" is what somebody aboard bumps into:
+    // "none", each part's "triangles", or the "hulls" around them. What the hull
+    // is to the world outside are shapes in its own file.
+    "models": {
+        "hull":  { "file": "models/torchship/torchship.gltf", "indoors": false, "collider": "none" },
+        "decks": { "file": "models/torchship/torchship_interior.gltf", "indoors": true, "collider": "triangles" },
+
+        // Attached "on" a model above, at one of its nodes.
+        "pilot_seat": {
+            "file": "models/torchship/seat/control_seat.gltf",
+            "indoors": true,
+            "collider": "hulls",
+            "on": "decks",
+            "node": "Seat_Pilot"
+        },
+        "tactical_seat": {
+            "file": "models/torchship/seat/control_seat.gltf",
+            "indoors": true,
+            "collider": "hulls",
+            "on": "decks",
+            "node": "Seat_Tactical"
+        }
+    },
+
+    // Where modules go. A module goes in a slot that says the same in "fits",
+    // with its own origin "at" that place. A hull with a mission deck has a slot
+    // for it as well, for modules that bring a deck's models.
+    "slots": {
+        "engines": { "fits": "torchship_engines", "at": [0, 0, 0] }
+    },
+
+    // The middle of the pilot's view dome, facing the way the seat does.
+    "pilot_eye": { "at": [0, 26.712, 1.459], "ahead": [0, 0, 1], "up": [0, 1, 0] },
+
+    // What the view domes show: from 10 cm past the spike the hull ends in,
+    // clear of it, along the direction of travel.
+    "sensor": { "at": [0, 35.4, 0], "ahead": [0, 1, 0], "up": [0, 0, -1] }
+}
