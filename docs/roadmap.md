@@ -1,0 +1,257 @@
+# Roadmap
+
+Where Encke is going: a hardcore-ish ship sim, played alone or by a few
+friends, whose whole game is a C# mod on a native engine. Settled in
+discussion on 2026-12-23; nothing here is built yet. The other files in
+`docs/` describe what exists.
+
+**Decided** is the author's choice or agreement. **Proposed** has not been
+discussed, or not far enough to count as settled; confirm it before building
+on it. A decision that changes is edited here, with the reason.
+
+## The game
+
+Decided:
+
+- The player hauls, fights, explores and keeps a ship alive. Ships start from
+  cold and dark, as in DCS. Rogue System is the main inspiration for ship
+  systems.
+- It takes the player's time seriously. A session is a few hours, can be
+  saved and left at any moment, mid-burn included, and never demands ten.
+- Someone starts a universe, invites friends, then saves and quits. Both
+  crews aboard one ship and a ship each. No MMO.
+- One person can run a small hull. Larger ones want a crew.
+- Ship systems are managed in the world, on the ship's displays and controls,
+  as far as possible. Menus and settings are what is left for a separate UI.
+- No time warp, which a shared clock rules out. The GDD has gameplay for long
+  journeys.
+
+The GDD is in the author's notes, outside this repository, and has not been
+reconciled with this file. Ask before reading it.
+
+## Engine and game
+
+Decided:
+
+- The game is a mod, as Vintage Story's survival game is, loaded like any
+  other and with no access others lack. What the API cannot do, our own game
+  finds out first.
+- C++ keeps the engine: renderer, terrain, Jolt, assets, input. Mods cannot
+  change it.
+- Content is JSON, which other mods can add to and patch: ships, parts,
+  bindings and terrain graphs. Behaviour is C#.
+- Terrain graphs in JSON list their nodes. The engine already loads
+  FastNoise2's encoded strings, but nobody can patch one.
+- Custom shaders and render passes are left out of the first version of the
+  API: each would freeze a part of the renderer.
+- Mods are fully trusted. .NET has no sandbox, and auditing a mod is the
+  player's business, as in most modded games.
+- The game gets a UI layer of its own eventually. It is a project in itself.
+
+Proposed:
+
+- Orbit integration belongs to the engine.
+- Engine components stay in EnTT. A mod's own components live in C#, keyed by
+  entity.
+- The API stays explicitly unstable until a second, different ship has been
+  built on it.
+
+## The .NET host
+
+Embedding .NET 10 was tried in `F:\Programming\clr-test\clr_host`, outside
+this repository. Its `README.md` and `MODDING_PLAN.md` have the reasoning and
+the measurements. It runs from clang64 and MinGW GCC binaries. Under
+clang-sanitize, a null dereference and an integer division by zero in a mod
+come back as .NET exceptions, with ASan's default options.
+
+Decided there, and still standing:
+
+- hostfxr is found and loaded by hand, without nethost. One runtime per
+  process, for good.
+- One named lookup, `Bootstrap`; everything after crosses in tables of
+  function pointers. The tables start with a version, a hash of the IDL.
+- `ModHost` loads mods. `Encke.Api` is what mods compile against: the
+  wrappers and the double-precision math, laid out as GLM's.
+- The wire is internal to `Encke.Api` and generated from one IDL, with size
+  and offset checks on both sides. It carries blittable types only and text
+  is UTF-8. A struct larger than 8 bytes goes by pointer.
+- No exception crosses in either direction. Managed entry points catch
+  everything and return a status; native callbacks are `noexcept`.
+- Globalization is invariant, so numbers read and print the same on every
+  player's machine.
+- Versions are semver, read from metadata and checked before anything loads,
+  with every refusal reported at once.
+- Exit order: mods save, native teardown, `_cexit()`, then .NET's
+  `Environment.Exit` with the exit code. Scenarios rely on that code.
+
+Changed since:
+
+- **Reloading is a restart.** No hot reload; at best the menu offers one,
+  which can relaunch the process. Load contexts therefore need not be
+  collectible, and the plan's rules about what pins a mod no longer apply.
+- **Mods may reference each other directly**, the game included, which is a
+  regular mod. They load in dependency order. A library is then an ordinary
+  mod, not a kind of its own.
+- Still one load context per mod, so that two can ship different versions of
+  one package.
+
+Watch for:
+
+- EnTT stores a component in pages, so a pool cannot go out as one
+  `ReadOnlySpan<T>`: a span per page, or a copy.
+- .NET seeds string hashes per process. Anything ordered by them makes a
+  scenario's captures differ between runs.
+- C# that runs every frame must not allocate, or the collector shows as
+  hitches.
+- A mod that throws is disabled. If it is the game, the engine is left
+  running nothing: go to the menu and show the error.
+- The CLR has threads of its own. C# is called from the main thread only
+  until there is a reason otherwise.
+
+## Multiplayer
+
+Decided: the server is authoritative. Lockstep was wanted and given up, since
+it needs every mod to be bit-exact on every machine. Determinism serves the
+scenarios. Networking comes last, but nothing before it may assume a single
+player:
+
+- A mod has a sim half, called at a fixed step, and a client half, called
+  each frame. The sim half has no drawing, input or camera.
+- Clients send what the player asks for, as `physics::FlightControls` does,
+  never results. `docs/input.md` plans the same: a command per physics step.
+- The API has no "the ship" or "the player"; calls take an id. `Scene::ship`,
+  `Scene::pilot_eye` and `PhysicsWorld`'s one character assume a single one,
+  and must not show through.
+- Objects have stable ids, not `entt::entity`, and content has names such as
+  `base:torchship`.
+- Sim state is declared as data, for saves first and replication later.
+
+The host's game is the server, so both halves share a process at first. A
+dedicated server can wait. Joining checks that mods and data match.
+
+## Ships
+
+Decided:
+
+- Ships are authored models with parts that can be switched, perhaps deck by
+  deck. The players do not build them.
+- A ship is a **definition**, a **loadout** and a **state**. Saving writes all
+  three. When a player leaves, theirs are written and taken out of the world.
+  A rebuy is the same definition and loadout with a fresh state.
+- So every object has an owner, and can be saved on its own.
+- A system has **states** (off, warming, running, failed), **stats**
+  (temperature, feed rate, integrity) and **knobs**. JSON declares them, C#
+  gives them behaviour. Components connect through ports: power, coolant,
+  propellant, data. Voltages are not simulated.
+- Every knob has an id and there is one way to turn it, whoever does: a click,
+  a binding, a crewmate, a mod or automation.
+- Automation is gear: a module allowed to work certain knobs, set up on a
+  display, better in higher grades. It is part of the loadout.
+
+Proposed:
+
+- "A list of modules" is the format from the start, with the torchship as one
+  module. Its decks are exported separately, but the `VOL_D2_D4` volume spans
+  three; a deck that can be swapped needs its own volume, hull and
+  connection points.
+- Systems tick at a fixed rate slower than physics.
+
+## Failure, repair and loss
+
+Decided:
+
+- Things break for reasons the player can trace: heat, neglect, damage, a bad
+  start. Slipspace, unstable by nature, is the exception; see the GDD.
+- Some parts wear with use, such as a fusion reactor's activated shielding.
+  Their status is on a display, with alerts well in advance.
+- Repairs are limited from the seat, done by hand with spares aboard, or need
+  a drydock, as shielding does.
+- A lost ship is bought back, as in Elite. Insurance covers part of the price,
+  50, 75 or 90 %, by who sold the ship and whether premiums were paid. The
+  figures are a first idea.
+- A free basic ship is always there, so one bad evening does not end a save.
+
+## Leaving and returning
+
+Decided:
+
+- A player who leaves vanishes with what they own. It stays in the save, safe
+  and earning nothing.
+- Their ship stays while anyone is aboard, and vanishes with the last to
+  leave. A countdown on screen was considered and is probably no fun.
+- A ship is saved with its position and velocity. On return, a stable orbit is
+  checked for and kept, and the ship is nudged clear of anything near.
+  Failing that it goes to the nearest safe place.
+
+## Written for people
+
+Decided, and part of every step below: whatever touches C# is documented as
+it is written, for a person who has not seen the engine. The author is the
+first of them, and means to mod his own game.
+
+A step is not done until:
+
+- everything public in `Encke.Api` has an XML doc comment giving units, frame
+  of reference, which half may call it, and what happens on failure;
+- the game mod's code is commented as the example others will copy;
+- the JSON a step adds has every key described;
+- `docs/modding/` has a page on what the step added, with a small working
+  example.
+
+Proposed: the build fails on a public member of `Encke.Api` without a comment
+(CS1591 as an error), and the examples in `docs/modding/` are compiled with
+the tests, so they cannot go stale.
+
+## The steps
+
+The order is decided. Each ends on something that can be checked.
+
+### Foundations
+
+1. **.NET in Encke.** Loader, versions, clean exit, an almost empty game mod.
+   Done when every scenario captures as before.
+2. **MFD pages in C#.** A small drawing API (text, line, rectangle, arc), not
+   ImGui, and the client half of a mod. Done when the flight page matches the
+   C++ one.
+3. **Flight control in C#.** The sim half, commands, ids for players and
+   ships; `physics::fly` moves over. Done when `flight.json` still matches.
+4. **Ships as data.** Definition, loadout and state, in JSON that mods can
+   patch. Done when the game mod builds the space scene and no C++ names the
+   torchship.
+
+### The core
+
+5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
+   by hand. Power and cooling first.
+6. **Saves.** At any moment, each ship on its own. Before the cold start,
+   since adding them later means going back over every system.
+7. **Cold start.** From a dark ship to a lit engine, with failures that can be
+   caused and traced. Stop here and judge whether it is fun.
+
+### A place to play
+
+8. **Life aboard.** Out of the seat, ladders, repairs by hand, automation.
+9. **Somewhere to go.** Gravity, orbits, a station, docking, the GDD's travel.
+10. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
+11. **Multiplayer.** Hosting and joining, crews, leaving and returning.
+
+Later: combat, slipspace, planets with terrain, larger ships, a stable public
+API.
+
+## Risks
+
+- Multiplayer is last, so a sim that quietly reads the client's state would
+  not show until then. Proposed: after step 7, the two halves talk only
+  through serialised messages, still in one process.
+- Step 5 needs art. A switch that can be clicked has to be a node of its own,
+  and the panels beside the seat are plain parts of its model.
+- No step has the menus. Saves need a basic one by step 6; it can be ImGui
+  until the UI layer exists.
+- The API will change once real gameplay leans on it. That is cheap while the
+  game is its only user.
+
+## Open
+
+- What replaces the parked field scene, and when terrain comes back.
+- What happens to a save when a mod it used is gone.
+- Whether decks are the unit of part switching.

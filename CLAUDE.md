@@ -83,6 +83,7 @@ design changes: a new decision, a gap closed or found.
 | `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, the shared image, the star angles, the marker arrows |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
+| `docs/roadmap.md` | what is planned, not built: the game as a C# mod, the .NET host, ships, saves, multiplayer; decisions and the steps in order. Read it before designing a gameplay feature |
 
 ```
 src/
