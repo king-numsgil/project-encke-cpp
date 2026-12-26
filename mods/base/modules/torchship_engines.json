@@ -18,12 +18,12 @@
 
         // The RCS along any axis, astern included: a station at each end of the
         // ship, newtons each, pushing the whole ship's mass.
-        "rcs_station_newtons": 32000.0,
+        "rcs_station_newtons": 50000.0,
 
         // The RCS about any axis: half a turn from rest to rest in this many
         // seconds, speeding up all the first half and slowing all the second.
         // The rate it peaks at, 18 degrees a second at 20 s, is what the stick
         // hard over asks for under flight assist.
-        "half_turn_seconds": 20.0
+        "half_turn_seconds": 15.0
     }
 }
