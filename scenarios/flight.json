@@ -29,13 +29,17 @@
         { "op": "settle" },
         { "op": "capture", "file": "outside.png" },
 
-        // Nose up for two seconds, let go and stopped by the assist, then a
-        // roll left turning when it is captured.
+        // The turns are timed for the ship's half_turn_seconds, 15 in
+        // mods/base/modules/torchship_engines.json. If that changes, their
+        // frames change in proportion, and each ends where it did.
+
+        // Nose up for a second and a half, let go and stopped by the assist,
+        // then a roll left turning when it is captured.
         { "op": "set", "movement": "seat" },
-        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 120 },
-        { "op": "wait", "frames": 150 },
+        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 90 },
+        { "op": "wait", "frames": 120 },
         { "op": "capture", "file": "pitched.png" },
-        { "op": "action", "action": "attitude", "value": [-1, 0, 0], "frames": 120 },
+        { "op": "action", "action": "attitude", "value": [-1, 0, 0], "frames": 90 },
         { "op": "capture", "file": "rolling.png" },
 
         // Ten seconds on the main drive.
@@ -44,11 +48,11 @@
 
         // Nose down 16 degrees off its heading, so the prograde marker stands
         // over the crosshair; then half round, to the retrograde one.
-        { "op": "action", "action": "attitude", "value": [0, -1, 0], "frames": 180 },
-        { "op": "wait", "frames": 190 },
+        { "op": "action", "action": "attitude", "value": [0, -1, 0], "frames": 135 },
+        { "op": "wait", "frames": 145 },
         { "op": "capture", "file": "prograde.png" },
-        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 600 },
-        { "op": "wait", "frames": 610 },
+        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 450 },
+        { "op": "wait", "frames": 460 },
         { "op": "capture", "file": "retrograde.png" },
 
         // The lever at 60%, boosted, captured while it burns.
