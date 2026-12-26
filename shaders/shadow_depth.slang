@@ -1,5 +1,6 @@
 // Depth-only pass into one shadow map: a sun cascade or a spot light. No
-// fragment stage; the rasteriser writes depth by itself.
+// fragment stage; the rasteriser writes depth by itself. But for materials with
+// holes in them, which have a pipeline of their own, at the end.
 //
 // The instance index is (shadow view * max objects + object), pre-flattened
 // on the CPU into each indirect draw's firstInstance, and addresses the
@@ -16,6 +17,7 @@
 // draw.
 
 import lib.bindless;
+import lib.cutout;
 import lib.gpu_types;
 import lib.morph;
 
@@ -35,4 +37,39 @@ float4 vertex_main(VertexIn input, uint instance : SV_VulkanInstanceID, uint ver
                        .position;
     }
     return mul(load_shadow_matrix(instance), float4(position, 1.0f));
+}
+
+struct CutoutIn
+{
+    float3 position : POSITION;
+    float2 uv       : TEXCOORD;   // a glTF's, which nothing stretches
+};
+
+struct CutoutOut
+{
+    float4 position : SV_Position;
+    float2 uv       : TEXCOORD0;
+    nointerpolation uint object : OBJECT;
+};
+
+[shader("vertex")]
+CutoutOut cutout_vertex(CutoutIn input, uint instance : SV_VulkanInstanceID)
+{
+    CutoutOut output;
+    output.position = mul(load_shadow_matrix(instance), float4(input.position, 1.0f));
+    output.uv       = input.uv;
+    output.object   = instance % load_frame().counts.z;
+    return output;
+}
+
+// Both sides, as the G-buffer draws them. The noise stays the same from frame to
+// frame: the lighting's filter averages it, and nothing else would.
+[shader("fragment")]
+void cutout_fragment(CutoutOut input, bool front : SV_IsFrontFace)
+{
+    GpuObject object = load_object(input.object);
+    if (!cutout_solid(object, input.uv, input.position.xy, 0.0f) || (!front && !is_double_sided(object)))
+    {
+        discard;
+    }
 }

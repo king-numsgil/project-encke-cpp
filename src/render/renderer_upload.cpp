@@ -110,7 +110,7 @@ namespace encke
         f64mat4 const     view   = camera.view();
 
         // Shadows are planned from the main camera, which every view shares.
-        shadows_.upload(render_list_, streamer_, aspect, frame_);
+        shadows_.upload(render_list_, assets, streamer_, aspect, frame_);
         atmosphere_.plan(render_list_.atmosphere);
 
         upload_terrain_palette(assets, resources);
@@ -283,6 +283,7 @@ namespace encke
         // projection carries it, in the third column: last frame's, kept for
         // motion vectors, never does.
         f64vec2 jitter{0.0};
+        u32     jitter_point = 0;
         u32vec2 history{0u};
         if (taa_)
         {
@@ -290,7 +291,8 @@ namespace encke
             {
                 target.jitter_index = 0;
             }
-            u32 const point = target.jitter_index % tuning.taa.jitter_count + 1;
+            jitter_point    = target.jitter_index % tuning.taa.jitter_count;
+            u32 const point = jitter_point + 1;
             jitter          = (f64vec2{halton(point, 2), halton(point, 3)} - 0.5) * 2.0 /
                      f64vec2{static_cast<f64>(extent.width), static_cast<f64>(extent.height)};
             ++target.jitter_index;
@@ -398,7 +400,7 @@ namespace encke
                                             : BindlessSet::kInvalid,
                                         clamped},
             .sky_reprojection = f32mat4{sky_reprojection},
-            .post             = f32vec4{taa_ ? tuning.taa.sharpness : 0.0f, 0.0f, 0.0f, 0.0f},
+            .post             = f32vec4{taa_ ? tuning.taa.sharpness : 0.0f, static_cast<f32>(jitter_point), 0.0f, 0.0f},
             .terrain          = u32vec4{terrain_handle, config::kSurfaceMapFace, config::kSurfaceMapBorder, 0u},
             .debug            = u32vec4{debug_handle, 0u, 0u, 0u},
             .screen_projection = f32mat4{screen != nullptr ? screen->projection : f64mat4{1.0}},
@@ -462,6 +464,7 @@ namespace encke
             f32vec4 texture_scale{0.0f};
             bool    hide_emission = false;
             u32     second_uv_occlusion = gpu::kNoTexture;
+            optional<Cutout> cutout;
             if (MaterialAsset const* material = assets.material(renderable.material))
             {
                 // An emissive factor meant to be masked by a map would light
@@ -471,6 +474,7 @@ namespace encke
                 {
                     textures            = live->maps;
                     second_uv_occlusion = live->second_uv_occlusion;
+                    cutout              = material->cutout;   // as streamer_.cuts_holes says
                 }
                 hide_emission = static_cast<bool>(material->emission) && !live.has_value();
 
@@ -506,6 +510,11 @@ namespace encke
             {
                 // Its mesh's part of the same stream holds the second UVs.
                 morph_masks = u32vec4{second_uv_occlusion, 0u, 64u, streamer_.terrain_vertices()};
+            }
+            if (cutout.has_value())
+            {
+                morph_masks.z  |= cutout->double_sided ? 128u | 256u : 128u;
+                period_offset.x = cutout->cutoff;
             }
 
             // Shaded from its body's surface map once the map's textures have
@@ -596,7 +605,7 @@ namespace encke
                     continue;
                 }
                 f64 const nearest = std::max(glm::length(centre) - radius, 0.0);
-                gbuffer_order_.emplace_back(nearest, draw_command(*range, index));
+                (cutout.has_value() ? cutout_order_ : gbuffer_order_).emplace_back(nearest, draw_command(*range, index));
             }
         }
 
@@ -609,8 +618,16 @@ namespace encke
         gbuffer_order_.clear();
 
         // Every object is one draw at most, so these still fit.
+        std::ranges::stable_sort(cutout_order_, {}, [](auto const& entry) { return entry.first; });
+        target.cutout_draws = 0;
+        for (auto const& [distance, command] : cutout_order_)
+        {
+            draws[target.gbuffer_draws + target.cutout_draws++] = command;
+        }
+        cutout_order_.clear();
+
         target.impostor_draws = static_cast<u32>(impostor_order_.size());
-        std::ranges::copy(impostor_order_, draws + target.gbuffer_draws);
+        std::ranges::copy(impostor_order_, draws + target.gbuffer_draws + target.cutout_draws);
         impostor_order_.clear();
 
         // Only this frame's objects carry over, so a destroyed entity's entry

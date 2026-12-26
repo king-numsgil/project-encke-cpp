@@ -202,8 +202,11 @@ uncompressed. About 300 MiB of that is emission maps, nearly all black.
 - One texel density for everything a person stands beside, higher on the panels.
 - Block-compressed textures (KTX2), about a quarter of the memory. **Engine:** it
   reads PNG and JPG only.
-- Opaque materials only. The engine has no glass, so no windows for now.
-- Keep one-sided faces, hidden faces removed, and tangents exported.
+- No glass, so no windows for now. Gratings can have real holes, cut by the
+  texture's alpha (glTF's `MASK`), as one flat layer seen from both sides, on a
+  material of their own. Frames and beams stay solid geometry: a cut layer has
+  no thickness.
+- Keep one-sided faces everywhere else, hidden faces removed, and tangents exported.
 
 ## The files
 

@@ -19,6 +19,7 @@ retrieved 2026-09-22.
 project's development and demonstration, but not in anything sold or
 otherwise used commercially. Replace it before that.
 
-## SecondUv
+## SecondUv and Fence
 
-This project's own, written by its `make.py`: a test of the second UV set.
+This project's own, each written by its `make.py`: tests of the second UV set
+and of holes cut by alpha.

@@ -93,8 +93,9 @@ namespace encke
         record_instruments(command);
         timestamps_.mark(command, "instruments");
 
-        // The main view's, for the passes every view shares: shadows read only
-        // the shadow matrices, the LUT builds only the air.
+        // The main view's, for the passes every view shares: shadows read the
+        // shadow matrices, and of its objects what no view changes, their morph
+        // and their holes; the LUT builds only the air.
         gpu::Push push = view_push(main_, scene);
 
         // The pipeline layouts are identical in their set and push ranges, so
@@ -268,12 +269,21 @@ namespace encke
                                          static_cast<u32>(kDrawStride));
             }
 
+            // Materials with holes, behind whatever solid hides them.
+            if (view.cutout_draws > 0)
+            {
+                vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, cutout_pipeline_.handle());
+                vkCmdDrawIndexedIndirect(command, resources.draws.handle(), view.gbuffer_draws * kDrawStride,
+                                         view.cutout_draws, static_cast<u32>(kDrawStride));
+            }
+
             // Last, behind everything already drawn, whose depth rejects
             // most of their pixels before they trace anything.
             if (view.impostor_draws > 0)
             {
                 vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, impostor_pipeline_.handle());
-                vkCmdDrawIndexedIndirect(command, resources.draws.handle(), view.gbuffer_draws * kDrawStride,
+                vkCmdDrawIndexedIndirect(command, resources.draws.handle(),
+                                         (view.gbuffer_draws + view.cutout_draws) * kDrawStride,
                                          view.impostor_draws, static_cast<u32>(kDrawStride));
             }
 

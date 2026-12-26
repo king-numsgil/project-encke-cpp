@@ -280,12 +280,23 @@ namespace encke
                                            source.emissiveFactor[2]} *
                                    source.emissiveStrength;
 
-            if (source.alphaMode != fastgltf::AlphaMode::Opaque)
+            if (source.alphaMode == fastgltf::AlphaMode::Mask)
+            {
+                // Texture alpha times the factor against the cutoff. A factor
+                // of 0 cuts everything, unless the cutoff is 0 too.
+                f32 const factor = pbr.baseColorFactor[3];
+                f32 const cutoff = source.alphaCutoff;
+                material.cutout  = Cutout{
+                    .cutoff       = cutoff <= 0.0f ? 0.0f : (factor > 0.0f ? cutoff / factor : 2.0f),
+                    .double_sided = source.doubleSided,
+                };
+            }
+            else if (source.alphaMode != fastgltf::AlphaMode::Opaque)
             {
                 log::warn("gltf: material \"%s\" is not opaque; drawn opaque",
                           source.name.c_str());
             }
-            if (source.doubleSided)
+            if (source.doubleSided && !material.cutout.has_value())
             {
                 log::warn("gltf: material \"%s\" is double-sided; drawn back-face culled",
                           source.name.c_str());

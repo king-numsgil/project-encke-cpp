@@ -171,6 +171,10 @@ namespace encke
         GraphicsPipeline::Config impostor_config = gbuffer_config;
         impostor_config.fragment_entry           = "impostor_main";
 
+        GraphicsPipeline::Config cutout_config = gbuffer_config;
+        cutout_config.fragment_entry           = "cutout_main";
+        cutout_config.cull_mode                = VK_CULL_MODE_NONE;
+
         // Over the finished frame: tested against the G-buffer's depth,
         // which neither writes.
         GraphicsPipeline::Config const wire_config{
@@ -208,6 +212,7 @@ namespace encke
 
         return taa_pipeline_.init(*device_, compute("taa.spv", "compute_main")) &&
                gbuffer_pipeline_.init(*device_, gbuffer_config) &&
+               cutout_pipeline_.init(*device_, cutout_config) &&
                impostor_pipeline_.init(*device_, impostor_config) &&
                wire_pipeline_.init(*device_, wire_config) &&
                line_pipeline_.init(*device_, line_config) &&
@@ -567,6 +572,7 @@ namespace encke
         timestamps_.shutdown();
 
         gbuffer_pipeline_.shutdown();
+        cutout_pipeline_.shutdown();
         impostor_pipeline_.shutdown();
         tonemap_pipeline_.shutdown();
         wire_pipeline_.shutdown();

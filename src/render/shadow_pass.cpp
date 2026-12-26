@@ -12,6 +12,7 @@
 #include "vulkan/allocator.hpp"
 #include "vulkan/device.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace encke
@@ -43,20 +44,28 @@ namespace encke
 
         // Depth only. Clamped, so cascade casters nearer the sun than the near
         // plane flatten onto it and still cast; biased per pass.
-        return pipeline_.init(device, GraphicsPipeline::Config{
-                                          .spirv_name         = "shadow_depth.spv",
-                                          .fragment_entry     = nullptr,
-                                          .colour_formats     = {},
-                                          .depth_format       = kShadowFormat,
-                                          .bindings           = kVertexBindings,
-                                          .attributes         = kPositionAttributes,
-                                          .cull_mode          = VK_CULL_MODE_BACK_BIT,
-                                          .depth_clamp        = true,
-                                          .depth_bias         = true,
-                                          .alpha_blend        = false,
-                                          .set_layout         = bindless.layout(),
-                                          .push_constant_size = sizeof(gpu::Push),
-                                      });
+        GraphicsPipeline::Config const config{
+            .spirv_name         = "shadow_depth.spv",
+            .fragment_entry     = nullptr,
+            .colour_formats     = {},
+            .depth_format       = kShadowFormat,
+            .bindings           = kVertexBindings,
+            .attributes         = kPositionAttributes,
+            .cull_mode          = VK_CULL_MODE_BACK_BIT,
+            .depth_clamp        = true,
+            .depth_bias         = true,
+            .alpha_blend        = false,
+            .set_layout         = bindless.layout(),
+            .push_constant_size = sizeof(gpu::Push),
+        };
+
+        GraphicsPipeline::Config cutout_config = config;
+        cutout_config.vertex_entry             = "cutout_vertex";
+        cutout_config.fragment_entry           = "cutout_fragment";
+        cutout_config.attributes               = kPositionUvAttributes;
+        cutout_config.cull_mode                = VK_CULL_MODE_NONE;
+
+        return pipeline_.init(device, config) && cutout_pipeline_.init(device, cutout_config);
     }
 
     bool ShadowPass::create_maps(VulkanAllocator const& allocator, BindlessSet& bindless)
@@ -115,7 +124,8 @@ namespace encke
         return true;
     }
 
-    void ShadowPass::upload(RenderList const& list, AssetStreamer const& streamer, f64 aspect, u32 slot)
+    void ShadowPass::upload(RenderList const& list, AssetManager const& assets, AssetStreamer const& streamer,
+                            f64 aspect, u32 slot)
     {
         Starlight const star = list.star.value_or(Starlight{});
         plan_shadows(list.camera, star.direction, list.lights, aspect, plan_);
@@ -128,6 +138,13 @@ namespace encke
         u32 const     shadow_view_count = plan_.cascade_count + plan_.spot_count;
         auto* const   matrices          = static_cast<f32mat4*>(buffers.matrices.mapped());
         auto* const   draws             = static_cast<VkDrawIndexedIndirectCommand*>(buffers.draws.mapped());
+
+        has_holes_.clear();
+        for (RenderObject const& object : list.objects)
+        {
+            has_holes_.push_back(streamer.cuts_holes(object.renderable.material, assets) ? 1 : 0);
+        }
+
         for (u32 index = 0; index < shadow_view_count; ++index)
         {
             ShadowMapView const& map           = plan_.views[index];
@@ -152,12 +169,23 @@ namespace encke
                 f32mat4 const matrix{world_to_clip * caster.model};
                 std::memcpy(&matrices[matrix_slot], &matrix, sizeof(matrix));
 
+                if (has_holes_[object] != 0)
+                {
+                    cutout_order_.push_back(draw_command(*range, matrix_slot));
+                    continue;
+                }
                 draws[index * kMaxObjects + casters++] = draw_command(*range, matrix_slot);
             }
+
+            // Every object is one draw at most, so these still fit.
+            cutout_draws_[index] = static_cast<u32>(cutout_order_.size());
+            std::ranges::copy(cutout_order_, draws + index * kMaxObjects + casters);
+            cutout_order_.clear();
         }
         for (u32 index = shadow_view_count; index < kShadowViewCount; ++index)
         {
-            draws_[index] = 0;
+            draws_[index]        = 0;
+            cutout_draws_[index] = 0;
         }
     }
 
@@ -235,6 +263,15 @@ namespace encke
                                          index * kMaxObjects * kDrawStride,
                                          draws_[index], static_cast<u32>(kDrawStride));
             }
+            if (cutout_draws_[index] > 0)
+            {
+                // The layouts are alike, so the push constants stay.
+                vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, cutout_pipeline_.handle());
+                vkCmdDrawIndexedIndirect(command, frames_[slot].draws.handle(),
+                                         (index * kMaxObjects + draws_[index]) * kDrawStride,
+                                         cutout_draws_[index], static_cast<u32>(kDrawStride));
+                vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_.handle());
+            }
 
             vkCmdEndRendering(command);
         }
@@ -264,6 +301,7 @@ namespace encke
         }
 
         pipeline_.shutdown();
+        cutout_pipeline_.shutdown();
         for (FrameBuffers& buffers : frames_)
         {
             buffers.matrices.shutdown();

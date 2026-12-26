@@ -192,6 +192,7 @@ namespace encke
             .orm      = map(AmbientCgMap::Orm, "orm", TextureEncoding::Linear),
             .emission = TextureHandle{},
             .second_uv_occlusion = TextureHandle{},
+            .cutout   = nullopt,
             .tiling   = true,
             .tile     = tile,
         });
@@ -289,6 +290,7 @@ namespace encke
                 .orm      = orm(material.orm),
                 .emission = image(material.emission, TextureEncoding::Srgb),
                 .second_uv_occlusion = orm(material.second_uv_occlusion),
+                .cutout   = material.cutout,
                 .tiling   = false,
                 .tile     = f32vec2{1.0f},
             }));

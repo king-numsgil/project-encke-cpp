@@ -85,6 +85,10 @@ namespace encke
         // Only for meshes that bring a second set.
         TextureHandle second_uv_occlusion;
 
+        // Only on a material that does not tile: the shadow pass takes the
+        // mesh's UVs as they are.
+        optional<Cutout> cutout;
+
         // A tiling material repeats every `tile` metres, across and down, at
         // the object's scale; a non-tiling one is a glTF atlas whose UVs are
         // used as they are.

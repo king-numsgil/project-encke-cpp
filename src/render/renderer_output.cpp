@@ -151,12 +151,13 @@ namespace encke
 
             // The G-buffer's own draws, impostors left out: their mesh is a
             // proxy sphere, not the surface they trace.
-            if (wireframe_ != Wireframe::Off && main_.gbuffer_draws > 0)
+            u32 const drawn = main_.gbuffer_draws + main_.cutout_draws;
+            if (wireframe_ != Wireframe::Off && drawn > 0)
             {
                 streamer_.geometry().bind(command);
                 vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, wire_pipeline_.handle());
                 vkCmdPushConstants(command, wire_pipeline_.layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
-                vkCmdDrawIndexedIndirect(command, resources.draws.handle(), 0, main_.gbuffer_draws,
+                vkCmdDrawIndexedIndirect(command, resources.draws.handle(), 0, drawn,
                                          static_cast<u32>(kDrawStride));
             }
 

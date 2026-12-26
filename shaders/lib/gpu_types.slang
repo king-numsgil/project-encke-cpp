@@ -34,7 +34,7 @@ public struct GpuFrame
     public uint4    taa_images;      // x history to read (sampled), y to write (storage),
                                      // z EV100 image (sampled) or ~0, w linear clamped sampler
     public float4x4 sky_reprojection; // view direction now -> last frame's clip, rotation only
-    public float4   post;            // x CAS sharpness in tonemap, 0 skips it
+    public float4   post;            // x CAS sharpness in tonemap, 0 skips it; y TAA's jitter point, 0 without
     public uint4    terrain;         // x GpuTerrainMaterial buffer or ~0; y surface map face size, z border
     public uint4    debug;           // x GpuDebugVertex buffer, two per line, or ~0 with none
     public float4x4 screen_projection; // sensor-frame direction -> sensor clip, unjittered
@@ -125,7 +125,9 @@ public struct GpuObject
                                        // 2 terrain palette, 4 surface map, none not terrain;
                                        // 8 a view screen, 16 indoors, 32 a display, none terrain),
                                        // w TerrainVertex buffer; flag 64, not terrain: x an
-                                       // occlusion map for the second UVs the mesh has in w
+                                       // occlusion map for the second UVs the mesh has in w;
+                                       // 128, not terrain: holes where albedo's alpha is under
+                                       // period_offset.x; 256, with it: seen from both sides
     public float4   period_offset;     // terrain: xyz added to mesh positions for triplanar
                                        // and cube-projected UVs, w the cube face (0 x, 1 y, 2 z)
     public float4   surface_map;       // surface map: xyz chunk corner (body space = mesh + this), or

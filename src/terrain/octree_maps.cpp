@@ -88,6 +88,7 @@ namespace encke::terrain
             .orm        = assets_->add_texture(name + " surface", TextureEncoding::Linear, std::move(bake.surface)),
             .emission   = TextureHandle{},
             .second_uv_occlusion = TextureHandle{},
+            .cutout     = nullopt,
             .tiling     = false,
             .tile       = f32vec2{1.0f},
         };

@@ -17,6 +17,7 @@
 // factors alone, exactly as before textures.
 
 import lib.bindless;
+import lib.cutout;
 import lib.gpu_types;
 import lib.hud;
 import lib.instruments;
@@ -381,8 +382,10 @@ Ground terrain_ground(float4 materials, float2 uv, float3 normal, float4 tangent
     return blended;
 }
 
-[shader("fragment")]
-GBuffer fragment_main(VertexOut input)
+// `back` is the far side of a two-sided surface: the same shading, its normal
+// map included, with the normal turned to face the viewer. A bump on one side is
+// a dent on the other.
+GBuffer shade(VertexOut input, bool back)
 {
     GpuObject object = load_object(input.object);
 
@@ -518,10 +521,35 @@ GBuffer fragment_main(VertexOut input)
 
     GBuffer output;
     output.albedo_ao = float4(albedo, ao);
-    output.normal    = encode_normal(normal);
+    output.normal    = encode_normal(back ? -normal : normal);
     output.material  = float2(roughness, metallic);
     output.motion    = previous_uv - current_uv;
     output.emissive  = float4(emissive, (object.morph_masks.z & 16u) != 0u ? 0.0f : 1.0f);
+    return output;
+}
+
+[shader("fragment")]
+GBuffer fragment_main(VertexOut input)
+{
+    return shade(input, false);
+}
+
+// A material with holes in it, on a pipeline of its own: a shader that may
+// discard costs its draws the early depth test. That pipeline culls nothing, and
+// what is not two-sided loses its back faces here.
+[shader("fragment")]
+GBuffer cutout_main(VertexOut input, bool front : SV_IsFrontFace)
+{
+    GpuObject object = load_object(input.object);
+    bool      solid  = cutout_solid(object, input.uv, input.position.xy, load_frame().post.y);
+
+    // Shaded first: a discarded pixel's neighbours would lose their
+    // derivatives.
+    GBuffer output = shade(input, !front);
+    if (!solid || (!front && !is_double_sided(object)))
+    {
+        discard;
+    }
     return output;
 }
 

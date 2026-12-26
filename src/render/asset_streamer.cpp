@@ -195,6 +195,13 @@ namespace encke
         return pending ? nullopt : optional<MaterialTextures>{handles};
     }
 
+    bool AssetStreamer::cuts_holes(MaterialHandle handle, AssetManager const& assets) const
+    {
+        MaterialAsset const* const material = assets.material(handle);
+        return material != nullptr && material->cutout.has_value() &&
+               material_textures(*material, assets).has_value();
+    }
+
     void AssetStreamer::stream_textures(AssetManager const& assets)
     {
         VkImageLayout const read_only = VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;

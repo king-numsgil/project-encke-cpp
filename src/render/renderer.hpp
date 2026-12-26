@@ -332,9 +332,11 @@ namespace encke
 
         // Scratch for upload_view(). The G-buffer's draws in view, each with
         // its nearest distance, sorted front to back before they are written,
-        // so the depth test rejects hidden terrain before it is shaded; then
+        // so the depth test rejects hidden terrain before it is shaded; the same
+        // for materials with holes, drawn after them by cutout_pipeline_; then
         // impostors, drawn last, behind everything, by impostor_pipeline_.
         vector<std::pair<f64, VkDrawIndexedIndirectCommand>> gbuffer_order_;
+        vector<std::pair<f64, VkDrawIndexedIndirectCommand>> cutout_order_;
         vector<VkDrawIndexedIndirectCommand>                 impostor_order_;
 
         // Auto-exposure's histogram, GPU-only, shared by the views: each
@@ -362,6 +364,9 @@ namespace encke
         bool    capture_recorded_  = false;
 
         GraphicsPipeline gbuffer_pipeline_;
+        // The G-buffer's for materials with holes, which discard: off the main
+        // pipeline for the same reason as impostors. It culls nothing.
+        GraphicsPipeline cutout_pipeline_;
         // The G-buffer's for impostors, which write their own depth, so kept
         // off the main pipeline, where it would cost every draw its early
         // depth test.

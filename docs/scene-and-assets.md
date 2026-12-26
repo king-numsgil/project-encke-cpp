@@ -107,8 +107,13 @@ parented as in the file under one root, and an entity per primitive with the
   and made relative to its parent's again. Shear is logged and dropped.
 - A mirroring node transform is logged and drawn with the wrong winding;
   fixing it needs `vkCmdSetFrontFace` and a separate draw.
-- `doubleSided` is ignored, correctly for Blender exports, which set it on
-  every material with culling off by default.
+- `alphaMode` `MASK` cuts holes where the base colour's alpha is under
+  `alphaCutoff` (`docs/renderer.md`). `BLEND` is logged and drawn opaque. The
+  colour under the holes should be the bars' own, or mipmaps mix it into them.
+  Colliders are the triangles whole: a grating can be stood on, and nothing
+  fits through its holes.
+- `doubleSided` counts on a `MASK` material, and on no other: Blender sets it
+  on every material with culling off by default.
 - Node extras read: `joint` (`ModelNode::moving`), `physics`
   (`"convex_hull"`, or `"box"` with `half_extents`) as `ModelNode::shape`,
   and `"screen": "dome"` with `fov_deg` and `el_deg` as `ModelNode::dome`,
@@ -124,6 +129,8 @@ parented as in the file under one root, and an entity per primitive with the
   the second UV set, which `gltf_test.cpp` loads. Two of them have the same
   occlusion, one by each set; `scenarios/second_uv.json` and `first_uv.json`
   draw them at one place, and must capture the same bytes.
+- `assets/models/Fence/` likewise, a chain-link fence for holes, drawn by
+  `scenarios/fence.json`.
 
 ## The scenes
 

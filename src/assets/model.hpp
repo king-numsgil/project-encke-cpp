@@ -4,6 +4,16 @@
 
 namespace encke
 {
+    // Holes in a material where its albedo map's alpha is under `cutoff`:
+    // gratings, meshes, perforated plate. Only what is drawn has them, and its
+    // shadow; a collider is its triangles whole. Alone among materials, one of
+    // these may be drawn from both sides.
+    struct Cutout
+    {
+        f32  cutoff       = 0.5f;
+        bool double_sided = false;
+    };
+
     // A part's triangles kept on the CPU after its mesh has gone to the GPU,
     // in the mesh's own space, for a collider built from it.
     struct CollisionMesh

@@ -59,7 +59,9 @@ namespace encke::gpu
         // drawn and there is no motion vector.
         f32mat4 sky_reprojection;
 
-        // x CAS sharpening in tonemap, 0 to 1; 0 skips it. yzw unused.
+        // x CAS sharpening in tonemap, 0 to 1; 0 skips it. y which of TAA's
+        // jitter points this frame has, 0 without TAA: it turns the noise that
+        // cuts distant holes (lib/cutout). zw unused.
         f32vec4 post;
 
         // x the TerrainMaterial buffer, kTerrainMaterialCount of them, or
@@ -202,10 +204,13 @@ namespace encke::gpu
         // terrain, one of the ship's displays; w the bindless TerrainVertex
         // buffer. With flag 64, not terrain: x is an occlusion map, R, to read
         // with the second UV set the mesh has in that buffer
-        // (second_uv_vertex).
+        // (second_uv_vertex). 128, not terrain, has holes where the albedo
+        // map's alpha is under period_offset.x, and 256, beside it, is seen
+        // from both sides.
         u32vec4 morph_masks;
         // Terrain: xyz Geomorph::period_offset, added to mesh positions for
         // the triplanar rock and the cube-projected UVs; w Geomorph::face.
+        // With flag 128: x the alpha cutoff.
         f32vec4 period_offset;
         // Shaded from a body's surface map (BodyMap), whose albedo is then
         // textures.x and whose normal, roughness and height textures.z. A

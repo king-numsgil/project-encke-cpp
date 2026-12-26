@@ -1,0 +1,36 @@
+// Holes cut by a texture's alpha, on the chain-link fence of assets/models/Fence,
+// in the sun on the floor's far side. front.png: boxes seen through it, in its
+// shadow: a dark line, the top rail's, and under it the mesh's, a light shade
+// since its wires are about a texel of the shadow map. back.png, from the other side: the panel on
+// the left is one-sided and gone, its posts and the box beyond it left; the one
+// on the right is there, lit as a back is. close.png: wires, whole and rounded by
+// the normal map. along.png: down the fence, whose far end must fade to a
+// half-transparent veil, neither solid nor gone. far.png: the same, seen from
+// far enough that all of it is. no_taa.png: the noise that TAA averages there.
+{
+    "settings": { "ev100": 13 },
+    "steps": [
+        { "op": "model", "file": "models/Fence/fence.gltf", "position": [0, 0, -40] },
+        { "op": "camera", "position": [2, 1.8, -34], "target": [2, 0.9, -40] },
+        { "op": "settle" },
+        { "op": "capture", "file": "front.png" },
+
+        { "op": "camera", "position": [2, 1.7, -46], "target": [2, 0.9, -40] },
+        { "op": "settle" },
+        { "op": "capture", "file": "back.png" },
+
+        { "op": "camera", "position": [0.1, 1.5, -39.6], "target": [0, 1.45, -40] },
+        { "op": "settle" },
+        { "op": "capture", "file": "close.png" },
+
+        { "op": "camera", "position": [5, 1.6, -39], "target": [20, 1.1, -40.2] },
+        { "op": "settle" },
+        { "op": "capture", "file": "along.png" },
+
+        { "op": "camera", "position": [16, 4, -8], "target": [16, 1, -40] },
+        { "op": "settle" },
+        { "op": "capture", "file": "far.png" },
+        { "op": "set", "taa": false },
+        { "op": "capture", "file": "no_taa.png" }
+    ]
+}

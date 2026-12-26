@@ -42,6 +42,10 @@ namespace encke
         // Occlusion read with TEXCOORD_1, which cannot be packed into `orm`:
         // an occlusion of its own, with no metal_rough. `orm` then has none.
         GltfOrm second_uv_occlusion;
+
+        // alphaMode MASK. The cutoff is on the albedo image's alpha alone, the
+        // factor's divided out of it.
+        optional<Cutout> cutout;
     };
 
     // One triangle list with one material, in its mesh's own space: no node
@@ -106,8 +110,8 @@ namespace encke
     // files beside it; they are only located here, and decoded later with
     // decode_gltf_image and decode_gltf_orm. Unsupported features (texture
     // coordinate sets other than 0, but for occlusion's, which may be 1; alpha
-    // blending and masking, double-sided materials, mirroring node transforms,
-    // other primitive modes) are logged and ignored, not fatal. So is shear,
+    // blending, double-sided materials without alpha masking, mirroring node
+    // transforms, other primitive modes) are logged and ignored, not fatal. So is shear,
     // which is drawn approximately.
     bool load_gltf(string const& path, GltfModel& model);
 

@@ -57,6 +57,14 @@ namespace encke
          .offset = offsetof(Vertex, uv)},
     };
 
+    // The shadow pass's for materials with holes.
+    inline constexpr VkVertexInputAttributeDescription kPositionUvAttributes[]{
+        {.location = 0, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT,
+         .offset = offsetof(Vertex, position)},
+        {.location = 1, .binding = 0, .format = VK_FORMAT_R32G32_SFLOAT,
+         .offset = offsetof(Vertex, uv)},
+    };
+
     // The shadow pass reads position only, from the same vertex buffers.
     inline constexpr VkVertexInputAttributeDescription kPositionAttributes[]{
         {.location = 0, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT,

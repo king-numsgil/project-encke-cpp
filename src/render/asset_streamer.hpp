@@ -54,6 +54,10 @@ namespace encke
         // Once every texture it names has landed or failed; nullopt before.
         optional<MaterialTextures> material_textures(MaterialAsset const& material, AssetManager const& assets) const;
 
+        // Whether a material's holes are to be cut this frame: it has some, and
+        // its maps are here to say where. Solid until then.
+        bool cuts_holes(MaterialHandle handle, AssetManager const& assets) const;
+
         // Bindless: the sampler every material texture is read with, and the
         // pool's TerrainVertex stream.
         u32 material_sampler() const { return material_sampler_handle_; }

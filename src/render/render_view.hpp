@@ -20,7 +20,8 @@ namespace encke
         Buffer shadow_views;
         Buffer atmosphere;   // gpu::Atmosphere
 
-        // VkDrawIndexedIndirectCommand: the G-buffer's, then impostors.
+        // VkDrawIndexedIndirectCommand: the G-buffer's, then those with
+        // holes, then impostors.
         Buffer draws;
 
         u32 frame_handle        = BindlessSet::kInvalid;
@@ -97,6 +98,7 @@ namespace encke
 
         // How many indirect draws the upload wrote; read when recording.
         u32  gbuffer_draws  = 0;
+        u32  cutout_draws   = 0;
         u32  impostor_draws = 0;
         bool sky_view_drawn = false;   // the camera is in the air
     };

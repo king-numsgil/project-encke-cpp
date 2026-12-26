@@ -11,6 +11,7 @@
 
 namespace encke
 {
+    class AssetManager;
     class AssetStreamer;
     class VulkanAllocator;
     class VulkanDevice;
@@ -26,7 +27,8 @@ namespace encke
 
         // Fits this frame's maps, then writes each one's casters into the
         // slot's buffers.
-        void upload(RenderList const& list, AssetStreamer const& streamer, f64 aspect, u32 slot);
+        void upload(RenderList const& list, AssetManager const& assets, AssetStreamer const& streamer, f64 aspect,
+                    u32 slot);
 
         // Every map drawn, and left readable by every view's lighting, in
         // compute. Binds the geometry pool.
@@ -47,7 +49,7 @@ namespace encke
             Buffer matrices;
 
             // VkDrawIndexedIndirectCommand: shadow view v's casters at
-            // v * kMaxObjects.
+            // v * kMaxObjects, those with holes after the rest.
             Buffer draws;
 
             u32 matrices_handle = BindlessSet::kInvalid;
@@ -71,7 +73,15 @@ namespace encke
         // each. Read by record().
         ShadowPlan                           plan_;
         array<u32, config::kShadowViewCount> draws_{};
+        array<u32, config::kShadowViewCount> cutout_draws_{};
+
+        // Scratch for upload(): which objects have holes, and one map's draws
+        // of them.
+        vector<u8>                           has_holes_;
+        vector<VkDrawIndexedIndirectCommand> cutout_order_;
 
         GraphicsPipeline pipeline_;
+        // With a fragment stage, to cut the holes, and nothing culled.
+        GraphicsPipeline cutout_pipeline_;
     };
 }

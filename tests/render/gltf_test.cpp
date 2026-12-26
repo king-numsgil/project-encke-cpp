@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <sstream>
 
 namespace encke
@@ -33,15 +34,23 @@ namespace encke
             return uvs;
         }
 
-        // The panels' file with every `from` made `to`, gone with this.
+        // A chain-link fence: see assets/models/Fence/make.py.
+        string fence_path()
+        {
+            return asset_path("models/Fence/fence.gltf");
+        }
+
+        // A file with every `from` made `to`, gone with this.
         struct Edited
         {
-            std::filesystem::path path = std::filesystem::temp_directory_path() / "encke_gltf_test.gltf";
+            // Its own name: ctest may run several of these tests at once.
+            std::filesystem::path path = std::filesystem::temp_directory_path() /
+                                         ("encke_gltf_test_" + std::to_string(std::random_device{}()) + ".gltf");
 
-            Edited(string const& from, string const& to)
+            Edited(string const& from, string const& to, string const& source = second_uv_path())
             {
                 std::ostringstream text;
-                text << std::ifstream{second_uv_path(), std::ios::binary}.rdbuf();
+                text << std::ifstream{source, std::ios::binary}.rdbuf();
                 string edited = text.str();
                 for (size_t at = edited.find(from); at != string::npos; at = edited.find(from, at + to.size()))
                 {
@@ -121,6 +130,45 @@ namespace encke
         CHECK(panel(model, 0).second_uvs.empty());
         CHECK(model.materials[1].orm.occlusion == 0u);
         CHECK_FALSE(model.materials[1].second_uv_occlusion.any());
+    }
+
+    TEST_CASE("a masked material has holes, and two sides if it says so", "[gltf]")
+    {
+        GltfModel model;
+        REQUIRE(load_gltf(fence_path(), model));
+        REQUIRE(model.materials.size() == 6);
+
+        REQUIRE(model.materials[0].cutout.has_value());
+        CHECK(model.materials[0].cutout->cutoff == 0.5f);
+        CHECK(model.materials[0].cutout->double_sided);
+        REQUIRE(model.materials[1].cutout.has_value());
+        CHECK_FALSE(model.materials[1].cutout->double_sided);
+        CHECK_FALSE(model.materials[2].cutout.has_value());
+
+        // The holes come through decoding: the middle of a diamond's side is
+        // wire, and the middle of the tile's top edge a hole.
+        Pixels link;
+        REQUIRE(decode_gltf_image(*model.images, *model.materials[0].albedo, link));
+        CHECK(link.rgba[3] == 255);
+        CHECK(link.rgba[size_t{link.width / 2} * 4 + 3] == 0);
+    }
+
+    TEST_CASE("a blended material is opaque, without holes", "[gltf]")
+    {
+        Edited const file{"\"MASK\"", "\"BLEND\"", fence_path()};
+        GltfModel    model;
+        REQUIRE(load_gltf(file.path.string(), model));
+        CHECK_FALSE(model.materials[0].cutout.has_value());
+    }
+
+    TEST_CASE("a masked material's cutoff has the alpha factor divided out", "[gltf]")
+    {
+        GltfModel    model;
+        Edited const faded{"\"baseColorTexture\"", "\"baseColorFactor\": [1, 1, 1, 0.8], \"baseColorTexture\"",
+                           fence_path()};
+        REQUIRE(load_gltf(faded.path.string(), model));
+        REQUIRE(model.materials[0].cutout.has_value());
+        CHECK(model.materials[0].cutout->cutoff == 0.5f / 0.8f);
     }
 
     TEST_CASE("occlusion on a third UV set is read with the first", "[gltf]")

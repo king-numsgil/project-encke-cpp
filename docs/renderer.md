@@ -67,6 +67,19 @@ or a landing site has its lights.
 - G-buffer draws are frustum-culled and sorted front to back on the CPU, by
   each object's bounding sphere in f64 (`sphere_in_view`), terrain spheres
   grown by a parent voxel for the morph.
+- **Materials with holes** (`Cutout`, a glTF's `MASK`) have pipelines of their
+  own in the G-buffer and shadow passes, drawn after the solid ones, since a
+  shader that may discard costs its draws the early depth test. Those cull
+  nothing, so these alone may be two-sided; one that is not discards its back
+  faces. A back face is shaded as the front is and its normal turned round
+  last, so a bump on one side is a dent on the other.
+- The cutoff is the material's while the texture is not minified, and by two
+  texels a pixel an interleaved gradient noise instead (`lib/cutout.slang`).
+  Alpha averaged over a pixel is the share of it that is solid; one cutoff
+  makes a distant grating all solid or all gone, and mipmaps kept to a
+  constant coverage do too once a whole mesh of it fits a texel. The noise
+  turns with TAA's jitter, whose blend averages it. What is left in one frame
+  is a faint pattern, plain with TAA off.
 - The G-buffer is lean: octahedral normals in RG16_UNORM, motion vectors
   RG16F storing `uv_previous - uv_current` through `ndc_to_uv`. Motion is
   per-frame displacement, so it scales with frame time; uncapped it sits
@@ -231,6 +244,10 @@ point lights: one map instead of a cube of six.
 - The sampler binding is aliased as `SamplerState` and
   `SamplerComparisonState`; comparison belongs to the `VkSampler`, so this is
   legal, and slangc's warning 39001 is disabled.
+- Holes are cut in the maps too. Bars about a texel wide or less, which in the
+  sun's maps a grating's are, blur into an even partial shade. Their noise
+  stays the same from frame to frame, but is laid on the map's texels, so it
+  slides over the shade when a cascade moves.
 - **A spot must not sit in the plane of a face beside it**: that face is
   edge-on in the map, and depth clamp flattens it into an occluder cutting
   the pool in half. The mast lights hang 0.2 m toward their targets.
