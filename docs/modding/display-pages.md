@@ -17,7 +17,7 @@ public sealed class GaugeClientMod : IClientMod
     {
         // To everyone else the page is "gauge:speed".
         context.Displays.Register("speed", new SpeedPage());
-        context.Displays.ShowAtStart("MFD_L", "gauge:speed");
+        context.Displays.ShowAtStart("seat_left", "gauge:speed");
     }
 }
 ```
@@ -30,9 +30,9 @@ like this one, needs neither of the others.
 - `Register` adds a page. The pilot can bring it up on any display: **7**, **8**
   and **9** step the left, the centre and the right one through every page of
   every mod.
-- `ShowAtStart` puts it on a display from the start. The torchship has `MFD_L`,
-  `MFD_C` and `MFD_R`. If two mods want the same one, the last to load wins; leave
-  this out if your page need not be there from the start.
+- `ShowAtStart` puts it on a display from the start. The pilot's seat has
+  `seat_left`, `seat_centre` and `seat_right`. If two mods want the same one, the
+  last to load wins; leave this out if your page need not be there from the start.
 
 ## The page
 

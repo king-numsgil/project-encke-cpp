@@ -952,7 +952,7 @@
 		{
 			"extras":{
 				"export_kind":"screen",
-				"screen":"dome",
+				"screen":"seat_dome",
 				"fov_deg":[
 					120.0,
 					60.0
@@ -999,7 +999,7 @@
 		{
 			"extras":{
 				"export_kind":"screen",
-				"screen":"dome",
+				"screen":"seat_dome",
 				"fov_deg":[
 					120.0,
 					60.0
@@ -1092,7 +1092,7 @@
 		{
 			"extras":{
 				"placement":true,
-				"asset":"control_seat.gltf",
+				"asset":"seat/control_seat",
 				"role":"pilot"
 			},
 			"name":"Seat_Pilot",
@@ -1105,7 +1105,7 @@
 		{
 			"extras":{
 				"placement":true,
-				"asset":"control_seat.gltf",
+				"asset":"seat/control_seat",
 				"role":"tactical"
 			},
 			"name":"Seat_Tactical",

@@ -47,6 +47,20 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.Equal(new Vec3(0, 35.4, 0), ship.Plan.Sensor!.At);
     }
 
+    [Fact]
+    public void TheVeraRubinIsBuiltFromHerFiles()
+    {
+        BuiltShip ship = new Shipyard(Game(BaseFolder())).Build("base:vera_rubin");
+        Assert.Equal(700000, ship.Plan.Mass);
+        Assert.Equal(3 * 9.80665, ship.Limits!.DriveAcceleration);
+        Assert.All(ship.Plan.Models, m => Assert.True(File.Exists(m.File)));
+
+        // The seats are at nodes of the cockpit's file.
+        ShipModelPlan[] seats = [.. ship.Plan.Models.Where(m => m.On is not null)];
+        Assert.Equal(["Seat_Pilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"], seats.Select(m => m.Node));
+        Assert.All(seats, m => Assert.Equal("vera_rubin_cockpit.gltf", Path.GetFileName(ship.Plan.Models[m.On!.Value].File)));
+    }
+
     [Theory]
     [InlineData("""{ "engines": "tug:drive", "mission": "tug:lab" }""", null)]
     [InlineData("""{ "engines": "tug:drive" }""", "nothing is in the slot \"mission\"")]

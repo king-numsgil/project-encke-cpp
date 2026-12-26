@@ -12,7 +12,7 @@ public unsafe class DisplayTests
         public void Draw(DisplayCanvas canvas, in ShipInstruments ship) => draw?.Invoke(canvas);
     }
 
-    private static DisplayBoard Board() => new([new DisplayState("MFD_L", 512, 512), new DisplayState("MFD_C", 512, 512)]);
+    private static DisplayBoard Board() => new([new DisplayState("seat_left", 512, 512), new DisplayState("seat_centre", 512, 512)]);
 
     private static string? Showing(DisplayBoard board, int display) => board.Showing(board.Displays[display])?.FullName;
 
@@ -39,7 +39,7 @@ public unsafe class DisplayTests
         first.Register("flight", new Page());
         first.Register("drive", new Page());
         second.Register("flight", new Page());
-        first.ShowAtStart("MFD_L", "base:drive");
+        first.ShowAtStart("seat_left", "base:drive");
         board.Seal();
 
         Assert.Equal("base:drive", Showing(board, 0));
@@ -70,9 +70,9 @@ public unsafe class DisplayTests
     {
         DisplayBoard board = Board();
         new Displays("base", board).Register("flight", new Page());
-        new Displays("base", board).ShowAtStart("MFD_C", "base:flight");
+        new Displays("base", board).ShowAtStart("seat_centre", "base:flight");
         new Displays("mine", board).Register("better", new Page());
-        new Displays("mine", board).ShowAtStart("MFD_C", "mine:better");
+        new Displays("mine", board).ShowAtStart("seat_centre", "mine:better");
         Assert.Equal("mine:better", Showing(board, 1));
     }
 
@@ -85,8 +85,8 @@ public unsafe class DisplayTests
 
         Assert.Contains("already", Assert.Throws<ArgumentException>(() => displays.Register("flight", new Page())).Message);
         Assert.Contains("\"Flight\"", Assert.Throws<ArgumentException>(() => displays.Register("Flight", new Page())).Message);
-        Assert.Contains("MFD_L, MFD_C", Assert.Throws<ArgumentException>(() => displays.ShowAtStart("MFD_X", "base:flight")).Message);
-        Assert.Contains("base:flight", Assert.Throws<ArgumentException>(() => displays.ShowAtStart("MFD_L", "flight")).Message);
+        Assert.Contains("seat_left, seat_centre", Assert.Throws<ArgumentException>(() => displays.ShowAtStart("seat_nowhere", "base:flight")).Message);
+        Assert.Contains("base:flight", Assert.Throws<ArgumentException>(() => displays.ShowAtStart("seat_left", "flight")).Message);
 
         board.Seal();
         Assert.Throws<InvalidOperationException>(() => displays.Register("late", new Page()));

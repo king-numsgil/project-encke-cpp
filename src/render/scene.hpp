@@ -100,6 +100,13 @@ namespace encke
             Collision   collision = Collision::None;
         };
         vector<Attachment> attachments;
+
+        // A node that is a marker (ModelNode::asset) gets its model spawned
+        // there without being asked, colliding and lit as this one, unless an
+        // attachment above names the node: that goes there instead. These are
+        // the models this one is inside of by such markers, so that one that
+        // leads back to itself ends.
+        vector<ModelHandle> inside;
     };
 
     // A planet or a moon for a game to put in the scene: a sphere of one colour,
@@ -211,6 +218,9 @@ namespace encke
         // to `seconds` on the scene clock, then composes every
         // WorldTransform. Read world transforms after this.
         void update(f64 seconds, AssetManager const& assets);
+
+        // A model's nodes are still to be spawned, it or a model on it.
+        bool spawning() const;
 
         // The frame the scene is laid out in: its origin, in the world, is the
         // middle of the floor, and its rotation takes +Y to the floor's up.

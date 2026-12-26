@@ -183,7 +183,7 @@ executable; textures and models are read from `assets/` in the source tree,
 whose path is baked in at configure time.
 
 The mouse is captured, as in any first-person game; Alt frees it for the UI and
-Alt again takes it back. Opening F7 frees it too. You start in the torchship's
+Alt again takes it back. Opening F7 frees it too. You start in the Vera Rubin's
 pilot seat, at rest 400 km over a plain sphere of an Earth. `--scene field`
 starts on foot in the terrain scene instead. X switches between the seat, or
 walking, and the jetpack.

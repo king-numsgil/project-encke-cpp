@@ -10,6 +10,10 @@
     the box they fall in, and writes a diff image to out/<name>/diff/, black
     where the images agree and brighter where they differ more.
 
+    A handful of pixels off by the least there is ($closePixels and
+    $closeDelta below) is rounding: reported as close, with its diff image,
+    and passed. -A and -B allow none, being how two runs are compared.
+
     Exits 1 if any capture differs from its reference, so it can gate a
     commit. A capture with no reference is reported as new and does not fail.
 
@@ -31,6 +35,11 @@ $ErrorActionPreference = "Stop"
 $root      = $PSScriptRoot
 $outDir    = Join-Path $root "out"
 $refDir    = Join-Path $root "reference"
+
+# As far as a capture may be from its reference and pass, as "close": rounding,
+# such as a rebuild leaves in a thin line through TAA. Both must hold.
+$closePixels = 8
+$closeDelta  = 1
 
 # PowerShell decodes and encodes; the C# only walks bytes. Compiled C# that
 # names System.Drawing types fails on current .NET, which splits them across
@@ -126,8 +135,9 @@ function Test-SameBytes([string] $Left, [string] $Right)
     return (Get-FileHash $Left).Hash -eq (Get-FileHash $Right).Hash
 }
 
-# Compares one pair and prints a line; returns whether they match.
-function Compare-Pair([string] $Label, [string] $Left, [string] $Right, [string] $DiffPath)
+# Compares one pair and prints a line; returns whether they match, or, unless
+# $Exact, are close.
+function Compare-Pair([string] $Label, [string] $Left, [string] $Right, [string] $DiffPath, [switch] $Exact)
 {
     if (Test-SameBytes $Left $Right)
     {
@@ -154,14 +164,16 @@ function Compare-Pair([string] $Label, [string] $Left, [string] $Right, [string]
     $total = $result.Width * $result.Height
     $share = 100.0 * $result.Differing / $total
     $box   = "($($result.MinX),$($result.MinY))-($($result.MaxX),$($result.MaxY))"
-    Write-Host ("  DIFFERS   {0}: {1} pixels ({2:0.###}%), max delta {3}, in {4}" -f
-                $Label, $result.Differing, $share, $result.MaxDelta, $box) -ForegroundColor Red
+    $close = -not $Exact -and $result.Differing -le $closePixels -and $result.MaxDelta -le $closeDelta
+    Write-Host ("  {0}   {1}: {2} pixels ({3:0.###}%), max delta {4}, in {5}" -f
+                ($close ? "close  " : "DIFFERS"), $Label, $result.Differing, $share, $result.MaxDelta, $box) `
+        -ForegroundColor ($close ? "Yellow" : "Red")
     if ($DiffPath)
     {
         Write-Pixels $DiffPath $result.Image $result.Width $result.Height
         Write-Host "            diff: $DiffPath"
     }
-    return $false
+    return $close
 }
 
 if ($A -or $B)
@@ -170,7 +182,7 @@ if ($A -or $B)
     {
         throw "-A and -B go together."
     }
-    $same = Compare-Pair "$A vs $B" (Resolve-Path $A) (Resolve-Path $B) $null
+    $same = Compare-Pair "$A vs $B" (Resolve-Path $A) (Resolve-Path $B) $null -Exact
     exit ($same ? 0 : 1)
 }
 

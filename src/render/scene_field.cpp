@@ -302,6 +302,7 @@ namespace encke
                       .shapes_ship      = entt::null,
                       .indoors          = false,
                       .attachments      = {},
+                      .inside           = {},
                   });
         }
 

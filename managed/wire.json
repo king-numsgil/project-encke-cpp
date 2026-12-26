@@ -71,7 +71,7 @@
             "name": "DisplayInfo",
             "doc": "One of the ship's displays.",
             "fields": [
-                { "name": "name", "type": "utf8 const*", "doc": "The screen its model names, such as MFD_C. Not terminated; read during the call." },
+                { "name": "name", "type": "utf8 const*", "doc": "The screen its model names, such as seat_centre. Not terminated; read during the call." },
                 { "name": "name_length", "type": "i32", "doc": "In bytes." },
                 { "name": "width", "type": "f32", "doc": "In a display's units, of which it is 512 high whatever its resolution." },
                 { "name": "height", "type": "f32", "doc": "In the same units: 512." }

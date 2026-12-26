@@ -142,7 +142,7 @@
 		{
 			"extras":{
 				"export_kind":"screen",
-				"screen":"MFD_C"
+				"screen":"seat_centre"
 			},
 			"mesh":2,
 			"name":"CS_Screen_MFD_C",
@@ -155,7 +155,7 @@
 		{
 			"extras":{
 				"export_kind":"screen",
-				"screen":"MFD_L"
+				"screen":"seat_left"
 			},
 			"mesh":3,
 			"name":"CS_Screen_MFD_L",
@@ -168,7 +168,7 @@
 		{
 			"extras":{
 				"export_kind":"screen",
-				"screen":"MFD_R"
+				"screen":"seat_right"
 			},
 			"mesh":4,
 			"name":"CS_Screen_MFD_R",

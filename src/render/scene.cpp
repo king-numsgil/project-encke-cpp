@@ -150,6 +150,11 @@ namespace encke
         return root;
     }
 
+    bool Scene::spawning() const
+    {
+        return !registry.view<ModelSpawn const>().empty();
+    }
+
     void Scene::update(f64 seconds, AssetManager const& assets)
     {
         // Collected first: instantiating creates entities and removes the
@@ -163,6 +168,13 @@ namespace encke
                 settled.push_back(root);
             }
         }
+
+        // In the order the models were asked for, which is the order they
+        // load in: so entities come in one order, and what physics makes from
+        // them, whether models become Ready in one frame or over several.
+        std::ranges::sort(settled, {}, [this](entt::entity root) {
+            return std::pair{registry.get<ModelSpawn>(root).model.index, entt::to_entity(root)};
+        });
 
         for (entt::entity const root : settled)
         {

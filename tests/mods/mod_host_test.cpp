@@ -105,11 +105,11 @@ namespace encke::mods
             .on_ground = flat_ground,
         };
 
-        // The torchship's displays.
+        // The displays at the pilot's seat.
         constexpr array<wire::DisplayInfo, 3> kDisplays{{
-            {.name = "MFD_L", .name_length = 5, .width = 512.0f, .height = 512.0f},
-            {.name = "MFD_C", .name_length = 5, .width = 512.0f, .height = 512.0f},
-            {.name = "MFD_R", .name_length = 5, .width = 512.0f, .height = 512.0f},
+            {.name = "seat_left", .name_length = 9, .width = 512.0f, .height = 512.0f},
+            {.name = "seat_centre", .name_length = 11, .width = 512.0f, .height = 512.0f},
+            {.name = "seat_right", .name_length = 10, .width = 512.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -365,8 +365,9 @@ namespace encke::mods
             CHECK(ship.owner == 1);
             CHECK(ship.flown);
             CHECK(ship.seat);
-            CHECK(ship.mass == 270'000.0);
-            CHECK(ship.nodes == vector<string>{"", "", "Seat_Pilot", "Seat_Tactical"});
+            CHECK(ship.mass == 700'000.0);
+            CHECK(ship.nodes == vector<string>{"", "", "", "", "", "", "", "", "Seat_Pilot", "Seat_Copilot",
+                                               "Seat_Rear_L", "Seat_Rear_R"});
             for (string const& file : ship.files)
             {
                 CHECK(std::filesystem::exists(file));
@@ -389,7 +390,7 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "game"));
         CHECK(std::ranges::any_of(g_lines, [](Line const& line) {
-            return line.text == "mods: tug patches base:modules/torchship_engines.json: replace /flight/drive_g";
+            return line.text == "mods: tug patches base:modules/vera_rubin_engines.json: replace /flight/drive_g";
         }));
         REQUIRE(Flown::begin(host));
         REQUIRE(g_ships.size() == 2);
@@ -485,7 +486,7 @@ namespace encke::mods
         CHECK_FALSE(Frame{host, 150.0, 0}.drawn);
         CAPTURE(g_fault);
         CHECK(g_fault.starts_with("System.InvalidOperationException: too fast"));
-        CHECK(g_fault.contains("while drawing the page brittle:speed on MFD_C"));
+        CHECK(g_fault.contains("while drawing the page brittle:speed on seat_centre"));
         CHECK(g_fault.contains("mod: brittle 1.2.3"));
         CHECK(g_fault.contains("BrittleMod.cs:line"));                  // where
         CHECK(g_fault.contains("System.ArgumentException: the cause"));   // the inner one

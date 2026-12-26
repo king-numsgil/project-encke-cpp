@@ -20,7 +20,7 @@
 
         // Beside the seat: the cabin, which takes no light from outside.
         { "op": "set", "movement": "jetpack" },
-        { "op": "camera", "position": [1.3, 27.6, 0.8], "target": [0, 26.9, 2.2] },
+        { "op": "camera", "position": [0.1, 29.2, 0.6], "target": [-1.25, 28.4, 2.2] },
         { "op": "settle" },
         { "op": "capture", "file": "cabin.png" },
 
@@ -30,7 +30,7 @@
         { "op": "capture", "file": "outside.png" },
 
         // The turns are timed for the ship's half_turn_seconds, 15 in
-        // mods/base/modules/torchship_engines.json. If that changes, their
+        // mods/base/modules/vera_rubin_engines.json. If that changes, their
         // frames change in proportion, and each ends where it did.
 
         // Nose up for a second and a half, let go and stopped by the assist,

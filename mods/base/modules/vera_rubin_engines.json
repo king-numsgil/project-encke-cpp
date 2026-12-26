@@ -1,0 +1,20 @@
+// The Vera Rubin's torch and RCS. modules/torchship_engines.json says what each key
+// is for. All of it stands in until her engines are simulated: the thrust and the
+// turning are the torchship's, for her mass.
+{
+    "name": "Vera Rubin engines",
+    "fits": "vera_rubin_engines",
+
+    // Counted in the ship's.
+    "mass": 0,
+
+    "flight": {
+        "drive_g": 3.0,
+        "boost_g": 6.0,
+
+        // The torchship's 50 kN for 270 t, at 700 t.
+        "rcs_station_newtons": 130000.0,
+
+        "half_turn_seconds": 15.0
+    }
+}

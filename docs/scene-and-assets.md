@@ -45,11 +45,17 @@ runs on the one `AssetWorker`, whose job returns a finishing closure that
   flat factors, and emission is held at zero (or its factor would light the
   whole surface). A material never samples a half-uploaded set.
 - Loads are deduplicated: ambientCG sets by name, models by path, textures by
-  a key naming what they decode from (a glTF image by file and index, an ORM
-  by file, both sources and the occlusion strength).
+  a key naming what they decode from: the image file and how its texels are
+  read, or for an ORM both files and the occlusion strength. So models that
+  name the same image files share them, as the Vera Rubin's fifteen do. An image
+  embedded in a glTF is keyed by that file and its index, and is not shared.
 - Models load on the worker and spawn deferred: `Scene::spawn` makes the root
   with a `ModelSpawn`, and `Scene::update` instantiates the nodes the frame
   the model is Ready. A model that fails leaves its root empty.
+- Models Ready in one frame are instantiated in the order they were asked for,
+  which is the order the worker finishes them in. So entities, and the bodies
+  physics makes from them, come in one order however loading falls across
+  frames. `settle` waits for `Scene::spawning()` to end.
 - One asset worker, on purpose: the cores are for terrain meshing, which is
   far heavier. A job that throws fails its asset; an exception leaving a
   `jthread` is `std::terminate`.
@@ -116,9 +122,16 @@ parented as in the file under one root, and an entity per primitive with the
   on every material with culling off by default.
 - Node extras read: `joint` (`ModelNode::moving`), `physics`
   (`"convex_hull"`, or `"box"` with `half_extents`) as `ModelNode::shape`,
-  and `"screen": "dome"` with `fov_deg` and `el_deg` as `ModelNode::dome`,
+  and `"screen": "seat_dome"` with `fov_deg` and `el_deg` as `ModelNode::dome`,
   whose parts get a `ViewScreen`. A shape node is never drawn and is left
   out of the bounds.
+- **A node with an `asset` extra is a marker**: another model goes there, the
+  file it names beside this one, without `.gltf`. It loads with the model
+  (`ModelNode::asset`) and is spawned at the node, colliding and lit as the model
+  the marker is in, markers of its own included; one that leads back to a model
+  it is inside of is logged and left empty. An attachment that names the node
+  goes there in its place, which is how the Vera Rubin's seats collide as hulls
+  while her decks are triangles.
 - `ModelSpawn` can fit the model to a size, rest it on its root, scale its
   emission to a luminance, attach further models at named nodes (the
   torchship's seats), and say how its parts collide and which ship its shape
@@ -132,6 +145,11 @@ parented as in the file under one root, and an entity per primitive with the
 - `assets/models/Fence/` likewise, a chain-link fence for holes, drawn by
   `scenarios/fence.json`, and `GratedFloors/`, three grated floors round a
   column, lit through each other by lamps alone in `grated_floors.json`.
+- `mods/base/models/vera-rubin/` is the player's ship in space, and is to replace
+  the torchship, which is left in the field.
+  `VERA_RUBIN.md` there is her manual, written by her exporter with the rest of
+  the folder: never edit any of it here. `ships/vera_rubin.json` is what the game
+  makes of her, and `scenarios/vera_rubin.json` looks at her.
 
 ## The scenes
 
@@ -145,7 +163,7 @@ octree is never updated, so nothing is meshed, baked or loaded for it.
 
 `Scene::build_space` makes nothing but the unit meshes. What is there comes from the
 game, in `mods/base/scenes/space.json`, through `Scene::add_star`, `add_body` and
-`add_ship` (`render/scene_game.cpp`; `docs/mods.md` has the way there): the torchship
+`add_ship` (`render/scene_game.cpp`; `docs/mods.md` has the way there): the Vera Rubin
 at rest 400 km up, nose on the horizon, over an Earth that is one finely tessellated
 sphere of a flat colour under its atmosphere, with the Moon and the Sun as the field
 has them. Nothing pulls on anything. `origin()` and `rotation()` are the ship's pose

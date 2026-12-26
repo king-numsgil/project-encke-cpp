@@ -1,0 +1,74 @@
+// The Vera Rubin, G-10737, a Galatea-class torchship. ships/torchship.json says
+// what each key is for, and models/vera-rubin/VERA_RUBIN.md what is in her files.
+// Lengths are metres in the ship's frame: +Y toward the bow, y = 0 the lowest
+// point of the tail, and the ground at y = -2.5 when she stands on her legs.
+{
+    "name": "Vera Rubin",
+
+    // Kilograms: 293 t of neon and 48 t of pellets aboard, and 50 t of cargo.
+    "mass": 700000.0,
+
+    // cd/m^2 of a glow of strength 1. Her lamps are exported at 4 and 6.
+    "luminance": 500.0,
+
+    // Eight files that fit together at one origin. The engines, power rings and
+    // electronics are not listed: nodes in these files say which model goes there,
+    // and the engine puts it there.
+    "models": {
+        "hull":        { "file": "models/vera-rubin/vera_rubin_hull.gltf", "indoors": false, "collider": "none" },
+
+        // Not "indoors", as it is seen from outside, through the tail, with the
+        // Sun on the engines. What is outdoors cannot be stood on yet.
+        "hotbay":      { "file": "models/vera-rubin/vera_rubin_hotbay.gltf", "indoors": false, "collider": "none" },
+
+        "engineering": { "file": "models/vera-rubin/vera_rubin_engineering.gltf", "indoors": true, "collider": "triangles" },
+        "cargo":       { "file": "models/vera-rubin/vera_rubin_cargo.gltf", "indoors": true, "collider": "triangles" },
+        "quarters":    { "file": "models/vera-rubin/vera_rubin_quarters.gltf", "indoors": true, "collider": "triangles" },
+        "commons":     { "file": "models/vera-rubin/vera_rubin_commons.gltf", "indoors": true, "collider": "triangles" },
+        "workshop":    { "file": "models/vera-rubin/vera_rubin_workshop.gltf", "indoors": true, "collider": "triangles" },
+        "cockpit":     { "file": "models/vera-rubin/vera_rubin_cockpit.gltf", "indoors": true, "collider": "triangles" },
+
+        // The cockpit's own nodes ask for these seats too. They are listed for
+        // their colliders: nearly all of a seat moves, and as "triangles" what
+        // moves has none.
+        "pilot_seat": {
+            "file": "models/vera-rubin/vera_rubin_seat_pilot.gltf",
+            "indoors": true,
+            "collider": "hulls",
+            "on": "cockpit",
+            "node": "Seat_Pilot"
+        },
+        "copilot_seat": {
+            "file": "models/vera-rubin/vera_rubin_seat_pilot.gltf",
+            "indoors": true,
+            "collider": "hulls",
+            "on": "cockpit",
+            "node": "Seat_Copilot"
+        },
+        "rear_seat_left": {
+            "file": "models/vera-rubin/vera_rubin_seat_rear.gltf",
+            "indoors": true,
+            "collider": "hulls",
+            "on": "cockpit",
+            "node": "Seat_Rear_L"
+        },
+        "rear_seat_right": {
+            "file": "models/vera-rubin/vera_rubin_seat_rear.gltf",
+            "indoors": true,
+            "collider": "hulls",
+            "on": "cockpit",
+            "node": "Seat_Rear_R"
+        }
+    },
+
+    "slots": {
+        "engines": { "fits": "vera_rubin_engines", "at": [0, 0, 0] }
+    },
+
+    // The middle of the pilot's view dome: the node Seat_Pilot, and the dome's
+    // "eye" from there.
+    "pilot_eye": { "at": [-1.25, 28.451, 1.309], "ahead": [0, 0, 1], "up": [0, 1, 0] },
+
+    // 10 cm past the nose.
+    "sensor": { "at": [0, 37.9, 0], "ahead": [0, 1, 0], "up": [0, 0, -1] }
+}

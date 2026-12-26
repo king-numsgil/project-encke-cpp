@@ -165,6 +165,41 @@ namespace encke
                                                     .shapes_ship      = spawn.shapes_ship,
                                                     .indoors          = spawn.indoors,
                                                     .attachments      = {},
+                                                    .inside           = {},
+                                                });
+        }
+
+        // Likewise at each marker, but where an attachment went.
+        vector<ModelHandle> inside = spawn.inside;
+        inside.push_back(spawn.model);
+        for (size_t index = 0; index < model.nodes.size(); ++index)
+        {
+            ModelNode const& node = model.nodes[index];
+            if (!node.asset || std::ranges::contains(spawn.attachments, node.name, &ModelSpawn::Attachment::node))
+            {
+                continue;
+            }
+            if (std::ranges::contains(inside, node.asset))
+            {
+                log::warn("scene: the marker %s asks for a model it is inside of; left empty", node.name.c_str());
+                continue;
+            }
+            entt::entity const child = registry.create();
+            registry.emplace<Transform>(child, Transform{.parent = nodes[index]});
+            registry.emplace<ModelSpawn>(child, ModelSpawn{
+                                                    .model            = node.asset,
+                                                    .scale            = scale,
+                                                    .fit              = std::nullopt,
+                                                    .rest_on_root     = false,
+                                                    .luminance        = spawn.luminance,
+                                                    .collision        = spawn.collision,
+                                                    .no_collision     = {},
+                                                    .collision_space  = spawn.collision_space,
+                                                    .collide_in_world = spawn.collide_in_world,
+                                                    .shapes_ship      = spawn.shapes_ship,
+                                                    .indoors          = spawn.indoors,
+                                                    .attachments      = {},
+                                                    .inside           = inside,
                                                 });
         }
     }

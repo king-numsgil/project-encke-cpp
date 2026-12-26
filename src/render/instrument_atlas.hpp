@@ -32,9 +32,9 @@ namespace encke::instruments
     // By slot, which InstrumentScreen and the pages (ui/instruments/pages)
     // go by.
     inline constexpr array<Mfd, 3> kMfds{{
-        {"MFD_L", {0, 1024, 512, 512}},
-        {"MFD_C", {512, 1024, 512, 512}},
-        {"MFD_R", {1024, 1024, 512, 512}},
+        {"seat_left", {0, 1024, 512, 512}},
+        {"seat_centre", {512, 1024, 512, 512}},
+        {"seat_right", {1024, 1024, 512, 512}},
     }};
 
     inline optional<u32> mfd_named(string_view screen)

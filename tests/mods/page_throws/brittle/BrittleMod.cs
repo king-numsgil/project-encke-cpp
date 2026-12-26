@@ -7,7 +7,7 @@ public sealed class BrittleClientMod : IClientMod
     public void OnClientStart(ClientContext context)
     {
         context.Displays.Register("speed", new SpeedPage());
-        context.Displays.ShowAtStart("MFD_C", "brittle:speed");
+        context.Displays.ShowAtStart("seat_centre", "brittle:speed");
     }
 }
 

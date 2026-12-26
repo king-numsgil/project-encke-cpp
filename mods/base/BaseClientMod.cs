@@ -24,9 +24,9 @@ public sealed class BaseClientMod : IClientMod
         displays.Register("drive", new DrivePage());
         displays.Register("standby", new StandbyPage());
 
-        displays.ShowAtStart("MFD_L", "base:drive");
-        displays.ShowAtStart("MFD_C", "base:flight");
-        displays.ShowAtStart("MFD_R", "base:standby");
+        displays.ShowAtStart("seat_left", "base:drive");
+        displays.ShowAtStart("seat_centre", "base:flight");
+        displays.ShowAtStart("seat_right", "base:standby");
     }
 
     /// <inheritdoc/>

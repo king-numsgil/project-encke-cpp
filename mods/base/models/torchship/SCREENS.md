@@ -48,7 +48,7 @@ The dome follows **pitch only**, not the seat's roll (±30 deg) or its 0.13 m cr
 
 | extra | value | meaning |
 |---|---|---|
-| `screen` | `"dome"` | kind |
+| `screen` | `"seat_dome"` | kind |
 | `fov_deg` | `[120, 60]` | horizontal, vertical coverage |
 | `el_deg` | `[-15, 45]` | elevation of bottom and top edges, from the eye |
 | `radius_m` | `0.9` | nominal eye-to-screen distance (actual surface is 0.906 m) |

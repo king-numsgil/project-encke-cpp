@@ -1,0 +1,7 @@
+// The Vera Rubin as she is equipped. loadouts/torchship.json says what each key is for.
+{
+    "ship": "base:vera_rubin",
+    "modules": {
+        "engines": "base:vera_rubin_engines"
+    }
+}

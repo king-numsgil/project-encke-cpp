@@ -40,8 +40,9 @@ namespace encke
         {
             bool      moving = false;   // a `joint`: a part that turns or slides
             NodeShape shape;            // a `physics` shape, never drawn
-            optional<DomeScreen> dome;  // a `"screen": "dome"`
+            optional<DomeScreen> dome;  // a `"screen": "seat_dome"`
             string screen;              // what `screen` names
+            string asset;               // what `asset` names
         };
 
         // Two numbers of an extras array, or nullopt.
@@ -69,7 +70,7 @@ namespace encke
         void read_dome(simdjson::dom::object const& extras, std::size_t index, NodeExtras& out)
         {
             std::string_view screen;
-            if (extras["screen"].get(screen) != simdjson::SUCCESS || screen != "dome")
+            if (extras["screen"].get(screen) != simdjson::SUCCESS || screen != "seat_dome")
             {
                 return;
             }
@@ -113,6 +114,12 @@ namespace encke
             if ((*extras)["screen"].get(screen) == simdjson::SUCCESS)
             {
                 out.screen = string{screen};
+            }
+
+            std::string_view asset;
+            if ((*extras)["asset"].get(asset) == simdjson::SUCCESS)
+            {
+                out.asset = string{asset};
             }
 
             std::string_view physics;
@@ -182,7 +189,8 @@ namespace encke
                                            "supported", index);
                                 return;
                             }
-                            source.path = (directory / uri.uri.fspath()).string();
+                            source.path =
+                                (directory / uri.uri.fspath()).lexically_normal().generic_string();
                         },
                         [&](auto const&) {
                             log::error("gltf image %zu: unsupported image source", index);
@@ -696,6 +704,7 @@ namespace encke
                 node.shape  = extras[source_index].shape;
                 node.dome   = extras[source_index].dome;
                 node.screen = extras[source_index].screen;
+                node.asset  = extras[source_index].asset;
             }
             locals.push_back(to_glm(fastgltf::getTransformMatrix(source)));
             if (source.meshIndex.has_value())
@@ -819,6 +828,11 @@ namespace encke
                   model.meshes.size(), primitive_count, instances, vertex_count,
                   model.materials.size());
         return true;
+    }
+
+    string gltf_image_path(GltfImages const& images, u32 index)
+    {
+        return index < images.sources.size() ? images.sources[index].path : string{};
     }
 
     bool decode_gltf_image(GltfImages const& images, u32 index, Pixels& pixels)

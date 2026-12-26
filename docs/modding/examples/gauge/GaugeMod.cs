@@ -10,7 +10,7 @@ public sealed class GaugeClientMod : IClientMod
     {
         // To everyone else the page is "gauge:speed".
         context.Displays.Register("speed", new SpeedPage());
-        context.Displays.ShowAtStart("MFD_L", "gauge:speed");
+        context.Displays.ShowAtStart("seat_left", "gauge:speed");
     }
 }
 

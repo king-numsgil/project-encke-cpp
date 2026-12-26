@@ -128,7 +128,7 @@ internal unsafe struct BootstrapArguments
 internal unsafe struct DisplayInfo
 {
     /// <summary>
-    /// The screen its model names, such as MFD_C. Not terminated; read during the call.
+    /// The screen its model names, such as seat_centre. Not terminated; read during the call.
     /// </summary>
     public byte* Name;
     /// <summary>

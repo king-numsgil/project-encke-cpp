@@ -63,9 +63,10 @@ own physics space aboard; glTF models through fastgltf; a Dear ImGui overlay.
 The test scene is a floor flattened into the ground 930 km from the north
 pole, with props, lamps, the Khronos helmet on a table, and the torchship
 standing on its tail beside the field. That scene and its terrain are parked
-behind `--scene field`; the engine starts in `--scene space`, the torchship
-floating 400 km over a plain sphere of an Earth, flown from its seat. The game's
-mod puts the ship in both, and everything else in space.
+behind `--scene field`; the engine starts in `--scene space`, the Vera Rubin
+floating 400 km over a plain sphere of an Earth, flown from its seat. She is to
+replace the torchship, a prototype. The game's mod puts the ships in both, and
+everything else in space.
 Scenarios get the field unless they set `"scene": "space"`.
 
 ## Where the detail lives
@@ -209,8 +210,9 @@ Each of these has cost a debugging session. They fail without an error.
 exit code 1 if a step failed. Files live in `scenarios/`; captures go to
 `scenarios/out/<name>/`, and `scenarios/compare.ps1` compares them with
 `scenarios/reference/<name>/` byte for byte, then pixel by pixel with a diff
-image. `-Accept` promotes out to reference; `-A x.png -B y.png` compares two
-files.
+image. A few pixels off by one, the rounding a rebuild can leave in a thin line
+through TAA, pass as `close`. `-Accept` promotes out to reference; `-A x.png
+-B y.png` compares two files, exactly.
 
 `--scenario` can be given more than once: the files run in turn in one
 process, so startup and the first settle are paid once. Between files

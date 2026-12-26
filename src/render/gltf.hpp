@@ -89,8 +89,9 @@ namespace encke
         optional<u32> mesh;     // into GltfModel::meshes
         bool          moving = false;   // has a `joint` in its extras
         NodeShape     shape;            // from a `physics` in its extras
-        optional<DomeScreen> dome;      // from `"screen": "dome"` in its extras
+        optional<DomeScreen> dome;      // from `"screen": "seat_dome"` in its extras
         string               screen;    // the `screen` in its extras, whatever it names
+        string               asset;     // the `asset` in its extras: a file beside this one, less ".gltf"
     };
 
     struct GltfModel
@@ -114,6 +115,11 @@ namespace encke
     // transforms, other primitive modes) are logged and ignored, not fatal. So is shear,
     // which is drawn approximately.
     bool load_gltf(string const& path, GltfModel& model);
+
+    // The file image `index` of a loaded model is read from, spelled the same
+    // by every model beside it, so that they can share it. Empty for one
+    // embedded in the model's own file.
+    string gltf_image_path(GltfImages const& images, u32 index);
 
     // Decodes image `index` of a loaded model. Safe on any thread. Logs and
     // returns false on failure.

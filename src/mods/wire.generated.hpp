@@ -103,7 +103,7 @@ namespace encke::mods::wire
     // One of the ship's displays.
     struct DisplayInfo
     {
-        // The screen its model names, such as MFD_C. Not terminated; read during the call.
+        // The screen its model names, such as seat_centre. Not terminated; read during the call.
         char const* name;
         // In bytes.
         i32 name_length;

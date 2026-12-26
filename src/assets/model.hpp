@@ -39,7 +39,7 @@ namespace encke
     };
 
     // A node whose mesh is a view dome: its glTF extras say `"screen":
-    // "dome"`, with `fov_deg` and `el_deg`. The mesh is a patch of a sphere
+    // "seat_dome"`, with `fov_deg` and `el_deg`. The mesh is a patch of a sphere
     // about the viewer's eye, its UVs angular (SCREENS.md beside the model):
     // u runs from `azimuth` on the viewer's left to -`azimuth` on the right,
     // v from `elevation_high` at the top to `elevation_low`. Radians, in the
@@ -96,9 +96,13 @@ namespace encke
 
         optional<DomeScreen> dome;
 
-        // The `screen` its glTF extras name, such as "MFD_C"; empty for a
-        // node that is none.
+        // The `screen` its glTF extras name, such as "seat_centre"; empty for
+        // a node that is none.
         string screen;
+
+        // A marker: another model goes here, the file beside this one that the
+        // `asset` in its glTF extras names. None for most nodes.
+        ModelHandle asset;
     };
 
     struct Model

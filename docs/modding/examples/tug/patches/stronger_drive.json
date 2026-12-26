@@ -1,6 +1,6 @@
 // The game's own engines pull 4 g instead of 3.
 {
-    "target": "base:modules/torchship_engines.json",
+    "target": "base:modules/vera_rubin_engines.json",
     "changes": [
         { "op": "replace", "path": "/flight/drive_g", "value": 4.0 }
     ]

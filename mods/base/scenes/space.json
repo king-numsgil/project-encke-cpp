@@ -1,4 +1,4 @@
-// What is in the world as the game begins in space: the torchship at rest 400 km
+// What is in the world as the game begins in space: the Vera Rubin at rest 400 km
 // over a plain Earth. Every key is in World/SceneFile.cs.
 //
 // Everything has a name, for other entries and for patches to find it by.
@@ -70,7 +70,7 @@
 
     "ships": {
         "player": {
-            "loadout": "base:torchship",
+            "loadout": "base:vera_rubin",
 
             // Whose it is: 1 is the player at this computer, who starts in its
             // seat, and 0 nobody.

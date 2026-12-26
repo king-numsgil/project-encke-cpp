@@ -200,8 +200,11 @@ namespace encke
         return handle;
     }
 
-    ModelHandle AssetManager::load_model(string const& path)
+    ModelHandle AssetManager::load_model(string const& file)
     {
+        // One spelling, however it was asked for: a marker's is put together
+        // from its model's.
+        string const path = std::filesystem::path{file}.lexically_normal().generic_string();
         if (auto const found = model_paths_.find(path); found != model_paths_.end())
         {
             return found->second;
@@ -231,8 +234,11 @@ namespace encke
                     return failed;
                 }
                 return [this, handle, path, source] {
+                    // Before the slot is looked up: it may load further
+                    // models, which moves the slots.
+                    Model       model = register_gltf(path, *source);
                     ModelAsset& asset = models_[handle.index];
-                    asset.model       = register_gltf(path, *source);
+                    asset.model       = std::move(model);
                     asset.state       = AssetState::Ready;
                 };
             },
@@ -245,10 +251,17 @@ namespace encke
     {
         string const stem = std::filesystem::path{path}.stem().string();
 
-        // Keyed by the file and what is decoded from it, so an image used by
-        // several materials, or an ORM several materials pack alike, decodes
-        // once. `images` is shared: the jobs outlive `source`.
+        // Keyed by the image files and what is decoded from them, so an image
+        // used by several materials, or an ORM several materials pack alike,
+        // decodes once, whichever models the materials are in. An embedded
+        // image is its model's own. `images` is shared: the jobs outlive
+        // `source`.
         std::shared_ptr<GltfImages const> const images = source.images;
+
+        auto key_of = [&](u32 index) {
+            string file = gltf_image_path(*images, index);
+            return file.empty() ? path + "#" + std::to_string(index) : file;
+        };
 
         auto image = [&](optional<u32> index, TextureEncoding encoding) -> TextureHandle {
             if (!index.has_value())
@@ -257,7 +270,7 @@ namespace encke
             }
             string const name = stem + " image " + std::to_string(*index);
             char const*  tag  = encoding == TextureEncoding::Srgb ? ":srgb" : ":linear";
-            return load_texture(path + "#" + std::to_string(*index) + tag, name, encoding,
+            return load_texture(key_of(*index) + tag, name, encoding,
                                 [images, image = *index](Pixels& pixels) {
                                     return decode_gltf_image(*images, image, pixels);
                                 });
@@ -272,7 +285,10 @@ namespace encke
                 return index.has_value() ? std::to_string(*index) : string{"-"};
             };
             string const which = part(parts.occlusion) + "+" + part(parts.metal_rough);
-            return load_texture(path + "#orm:" + which + ":" + std::to_string(parts.occlusion_strength),
+            // "|" is in no file's name.
+            auto key = [&](optional<u32> index) { return index.has_value() ? key_of(*index) : string{"-"}; };
+            return load_texture("orm|" + key(parts.occlusion) + "|" + key(parts.metal_rough) + "|" +
+                                    std::to_string(parts.occlusion_strength),
                                 stem + " orm " + which, TextureEncoding::Linear,
                                 [images, parts](Pixels& pixels) {
                                     return decode_gltf_orm(*images, parts, pixels);
@@ -349,6 +365,7 @@ namespace encke
             }
         }
 
+        std::filesystem::path const directory = std::filesystem::path{path}.parent_path();
         for (GltfNode const& node : source.nodes)
         {
             model.nodes.push_back(ModelNode{
@@ -362,6 +379,8 @@ namespace encke
                 .shape    = node.shape,
                 .dome     = node.dome,
                 .screen   = node.screen,
+                .asset    = node.asset.empty() ? ModelHandle{}
+                                               : load_model((directory / (node.asset + ".gltf")).string()),
             });
         }
 

@@ -1,0 +1,28 @@
+// The Vera Rubin, the player's ship in space, to look at: her eight files at one
+// origin, and what their nodes ask for in its place, engines, seats, power rings
+// and electronics. Positions are in her frame, +Y the bow, the tail at 0.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false },
+    "steps": [
+        // From her side, then up at her tail and the engines in it.
+        { "op": "camera", "position": [25, 24, -36], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "outside.png" },
+        { "op": "camera", "position": [6, -14, -14], "target": [0, 2, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "tail.png" },
+
+        // The cockpit from behind the seats, with both view domes.
+        { "op": "camera", "position": [0, 28.9, -2.6], "target": [0, 28, 2.5], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "cockpit.png" },
+
+        // Eye height on two of the decks: Commons and Engineering.
+        { "op": "camera", "position": [0, 22.7, -1.4], "target": [1.5, 22.2, 3], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "commons.png" },
+        { "op": "camera", "position": [0, 13.8, -1.4], "target": [1.5, 13.3, 3], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "engineering.png" }
+    ]
+}

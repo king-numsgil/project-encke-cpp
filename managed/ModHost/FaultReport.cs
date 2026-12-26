@@ -16,7 +16,7 @@ internal sealed class FaultReport
 
     private readonly StringBuilder _text = new();
 
-    /// <param name="what">What was being done, such as "drawing the page base:flight on MFD_C".</param>
+    /// <param name="what">What was being done, such as "drawing the page base:flight on seat_centre".</param>
     /// <param name="mod">The mod at fault, by id and version, or null if it is ModHost itself.</param>
     /// <param name="e">What was thrown.</param>
     public FaultReport(string what, string? mod, Exception e)

@@ -639,6 +639,7 @@ find_package(Catch2 3 CONFIG REQUIRED)
 include(Catch)
 
 add_executable(encke_tests
+    tests/assets/asset_manager_test.cpp
     tests/core/crash_report_test.cpp
     tests/core/json_test.cpp
     tests/input/bindings_test.cpp
@@ -654,6 +655,7 @@ add_executable(encke_tests
     tests/platform/input_log_test.cpp
     tests/render/camera_test.cpp
     tests/render/gltf_test.cpp
+    tests/render/scene_models_test.cpp
     tests/render/seat_camera_test.cpp
     tests/render/walk_camera_test.cpp
     tests/config/config_test.cpp
@@ -694,6 +696,9 @@ set_source_files_properties(
 # Every flag, define and link option comes through encke_core, so the tests
 # build exactly as the app does. Catch2WithMain supplies main().
 target_link_libraries(encke_tests PRIVATE encke_core Catch2::Catch2WithMain)
+
+# What tests share, by its full path from tests/.
+target_include_directories(encke_tests PRIVATE tests)
 
 # Its own, not REUSE_FROM encke_core: Catch2's include directories differ,
 # and clang rejects a PCH built under other flags.

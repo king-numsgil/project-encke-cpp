@@ -86,5 +86,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 - The two side displays say STANDBY. The navball is to be a small 3D render
   shown as an image on a page.
+- Pages are drawn square and stretched over the screen, and the Vera Rubin's are
+  wider than high, the centre one most: its text comes out wide.
 - No touching the displays, and no choosing pages in flight.
 - The large panels beside the seat are plain parts of its model, not screens.

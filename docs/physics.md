@@ -124,7 +124,7 @@ does.
   its volume, each a convex piece kept as planes in the ship's frame. The
   rest are its hull, each a convex hull or box, which `take_shapes` makes
   into one `StaticCompoundShape` and a dynamic body on the ship's root of
-  `ShipSpace::mass` (270 t for the torchship, wet), inertia scaled to it. It
+  `ShipSpace::mass` (270 t for the torchship, 700 t for the Vera Rubin, wet), inertia scaled to it. It
   sets off with `ShipSpace`'s velocity and spin.
 - With a body, the ship's frame follows it step by step (`follow_ships`):
   pose, velocity, spin, and acceleration from the change in velocity. A ship
@@ -154,7 +154,7 @@ does.
 ## Flying a ship
 
 A `ShipFlight` beside a ship's `ShipSpace` makes it flown: the space scene's
-torchship has one, the field's does not. What its engines do is the game's to
+Vera Rubin has one, the field's torchship does not. What its engines do is the game's to
 say, in C#: before every step `Impl::fly_ships` hands each flown ship's velocity
 and spin to the function given to `PhysicsWorld::set_flight`, and applies the
 acceleration and spin that come back. Without one, ships coast. `docs/mods.md`
@@ -163,7 +163,7 @@ has the way there and back.
 In `mods/base/Flight`, `PilotInput` turns actions into commands, `Helm` says who
 may use the controls, and `FlightController` is the controller, a pure function
 with its own test. Limits are the ship's engine module's
-(`mods/base/modules/torchship_engines.json`), over the mass of the whole ship, but for
+(`mods/base/modules/vera_rubin_engines.json`), over the mass of the whole ship, but for
 `flight.max_speed` in `physics.json`, which is Jolt's.
 
 - The pilot's directions are those of the view domes, lying back for a burn:
@@ -176,7 +176,7 @@ with its own test. Limits are the ship's engine module's
 - The torch pushes ahead only, 3 g with the lever full, 6 g while `boost` is
   held, which costs nothing yet. Below the lever's
   centre the RCS pushes astern, about an eightieth of that. The RCS is sized for
-  a 15 s flip, a 50 kN station at each end; roll is given the same angular
+  a 15 s flip, a 130 kN station at each end; roll is given the same angular
   acceleration as pitch and yaw, a guess.
 - Thrust is a force through the centre of mass. Spin is set outright, since
   the controller has kept it to what the RCS can do; so Jolt's inertia for the
@@ -304,6 +304,9 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from
   the culler.
+- The Vera Rubin's hot bay has no colliders. It is not `indoors`, so that the Sun
+  reaches the engines seen through her tail, and only what is indoors collides
+  aboard. Her legs and fins are drawn, and collide, extended in flight.
 - Near the torchship the collision view passes `kMaxDebugLines` and drops
   shapes.
 - LOD 1 collision lacks the octaves under 1 m that the drawn LOD 0 ground

@@ -152,6 +152,7 @@ namespace encke
                 .shapes_ship      = root,
                 .indoors          = model.indoors,
                 .attachments      = {},
+                .inside           = {},
             };
             for (size_t other = index + 1; other < plan.models.size(); ++other)
             {
@@ -238,6 +239,7 @@ namespace encke
                                   .shapes_ship      = entt::null,
                                   .indoors          = indoors,
                                   .attachments      = {},
+                                  .inside           = {},
                               }));
     }
 

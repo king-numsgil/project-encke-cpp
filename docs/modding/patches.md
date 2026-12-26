@@ -4,7 +4,7 @@ Ships and scenes are JSON, in the game's mod, `mods/base`. A mod can add files o
 the same kinds, and it can change the game's without touching them, by **patches**.
 This guide builds `tug`, which does both, without any code:
 
-- the torchship's drive pulls 4 g instead of 3;
+- the drive of the player's ship, the Vera Rubin, pulls 4 g instead of 3;
 - a second ship, with engines of its own, floats beside it.
 
 All of it is in [`examples/tug/`](examples/tug/). To try it, copy that folder to
@@ -32,7 +32,7 @@ Every `.json` file in a mod's `patches` folder is one. This is
 
 ```json
 {
-    "target": "base:modules/torchship_engines.json",
+    "target": "base:modules/vera_rubin_engines.json",
     "changes": [
         { "op": "replace", "path": "/flight/drive_g", "value": 4.0 }
     ]
@@ -85,7 +85,7 @@ The keys are explained in the game's own files:
 [`loadouts/torchship.json`](../../mods/base/loadouts/torchship.json).
 
 They name each other by id: `tug:tug_engines` among modules is the file
-`modules/tug_engines.json` in the mod `tug`. The tug is the game's torchship with
+`modules/tug_engines.json` in the mod `tug`. The tug is the game's older torchship with
 other engines, so it needs only two files: those engines, and a loadout with them in.
 
 ```json

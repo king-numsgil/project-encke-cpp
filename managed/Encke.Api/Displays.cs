@@ -22,8 +22,8 @@ public sealed class Displays
     }
 
     /// <summary>
-    /// The names of the displays there are, from the left: for the torchship
-    /// <c>MFD_L</c>, <c>MFD_C</c> and <c>MFD_R</c>.
+    /// The names of the displays there are, from the left: at the pilot's seat
+    /// <c>seat_left</c>, <c>seat_centre</c> and <c>seat_right</c>.
     /// </summary>
     public IReadOnlyList<string> Names => _board.DisplayNames;
 

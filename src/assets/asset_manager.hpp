@@ -112,8 +112,9 @@ namespace encke
     // in update(), which is the only thread that may call anything here.
     //
     // Everything that reads a file is deduplicated: asking again for the
-    // same ambientCG set, model, or glTF image (by file and index) returns
-    // the first handle, and decodes nothing.
+    // same ambientCG set, model, or image file returns the first handle, and
+    // decodes nothing. Models that name the same image files share them; an
+    // image embedded in a glTF is that model's alone.
     //
     // Nothing here touches Vulkan: the renderer takes Ready data with
     // take_ready_*() and keeps its own GPU state by handle. Meshes can be
@@ -167,8 +168,9 @@ namespace encke
 
         // A glTF, parsed and converted on the worker. When it is Ready its
         // meshes are Ready too and its textures are decoding. Failed, logged,
-        // if the file does not load.
-        ModelHandle load_model(string const& path);
+        // if the file does not load. The models its markers name
+        // (ModelNode::asset) are asked for as it becomes Ready.
+        ModelHandle load_model(string const& file);
 
         // Applies whatever the worker has finished. Once a frame.
         void update();
