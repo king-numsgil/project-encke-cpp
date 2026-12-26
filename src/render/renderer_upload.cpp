@@ -389,7 +389,8 @@ namespace encke
             .env_sky       = f32vec4{sky, 0.0f},
             .env_ground    = f32vec4{ground, 0.0f},
             .counts        = u32vec4{light_count, shadow_plan.cascade_count, kMaxObjects,
-                                     shadow_plan.planet ? config::kPlanetShadowView : gpu::kNoShadow},
+                                     shadow_plan.views[config::kPlanetShadowView].drawn ? config::kPlanetShadowView
+                                                                                        : gpu::kNoShadow},
             // The cascades were fitted to the main view; any other picks by
             // which map holds each pixel.
             .shadow        = f32vec4{shadow_far, shadow_far * (1.0f - tuning.shadows.fade_fraction),
@@ -429,6 +430,7 @@ namespace encke
             .planet_direction = f32vec4{f32vec3{glm::normalize(planet_view)}, static_cast<f32>(planet.sin_radius)},
             .planet_radiance  = f32vec4{planet.radiance, planet_air ? 1.0f - render_list_.ambient_share : 0.0f},
             .planet_shadow    = f32vec4{static_cast<f32>(planet_blur), static_cast<f32>(planet_reach), 0.0f, 0.0f},
+            .ship_shadows     = u32vec4{config::kFirstShipView, shadow_plan.ship_count, 0u, 0u},
         };
         std::memcpy(buffers.frame.mapped(), &frame, sizeof(frame));
 
@@ -450,7 +452,7 @@ namespace encke
             gpu::ShadowView const gpu_view{
                 .view_to_clip = f32mat4{world_to_clip * view_to_world},
                 .params       = f32vec4{static_cast<f32>(map.far_distance),
-                                        static_cast<f32>(map.texel), map.strength,
+                                        static_cast<f32>(map.texel), map.drawn ? map.strength : 0.0f,
                                         map.perspective ? 1.0f : 0.0f},
                 .image        = u32vec4{shadows_.map_handle(index), 0u, 0u, 0u},
             };

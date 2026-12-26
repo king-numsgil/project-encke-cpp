@@ -36,6 +36,17 @@ namespace encke
         bool indoors = false;
 
         optional<InstrumentScreen> display;
+
+        // The ship it is part of, a physics::ShipSpace, or null.
+        entt::entity ship = entt::null;
+    };
+
+    // A ship's frame, in which her parts hold still.
+    struct RenderShip
+    {
+        entt::entity entity = entt::null;
+        f64vec3      position{0.0};                  // world
+        f64quat      rotation{1.0, 0.0, 0.0, 0.0};   // into the world
     };
 
     struct RenderLight
@@ -67,6 +78,7 @@ namespace encke
         CameraView           camera;
         vector<RenderObject> objects;
         vector<RenderLight>  lights;
+        vector<RenderShip>   ships;
 
         // At the camera: the brightest star, and the nearest body's
         // environment. Nullopt when the scene has none, and then nothing

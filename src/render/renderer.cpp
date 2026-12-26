@@ -72,10 +72,10 @@ namespace encke
 
         log::info("renderer: clustered deferred, %ux%ux%u clusters, %u lights/cluster max",
                   config::kClustersX, config::kClustersY, config::kClustersZ, config::kMaxLightsPerCluster);
-        log::info("shadows: %u sun cascades at %u^2 to %.0f m, up to %u spots at %u^2",
+        log::info("shadows: %u sun cascades at %u^2 to %.0f m, up to %u ships at %u^2 and %u spots at %u^2",
                   config::kCascadeCount, config::kCascadeResolution,
-                  static_cast<f64>(config::render().shadows.distance), config::kMaxShadowedSpots,
-                  config::kSpotShadowResolution);
+                  static_cast<f64>(config::render().shadows.distance), config::kMaxShadowedShips,
+                  config::kShipShadowResolution, config::kMaxShadowedSpots, config::kSpotShadowResolution);
 
         return on_swapchain_changed(swapchain);
     }

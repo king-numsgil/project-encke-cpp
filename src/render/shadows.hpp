@@ -13,8 +13,10 @@ namespace encke
         f64mat4 light_view{1.0};    // world -> light view, looking down -Z
         f64mat4 projection{1.0};    // light view -> map clip, reversed-Z
 
-        // Cascade: half-width of the orthographic box. Spot: light range.
+        // Orthographic: half-width of the box, and how far it reaches from the
+        // light. Spot: light range, and unused.
         f64 extent = 0.0;
+        f64 depth  = 0.0;
 
         // Cascade: far view distance of the frustum slice it covers.
         f64 far_distance = 0.0;
@@ -25,6 +27,14 @@ namespace encke
         f32  strength    = 1.0f;    // fades a spot's shadow out at its range limit
         bool perspective = false;
 
+        // One of the sun's, all of it in the shadow of a planet: the lighting
+        // pass has no sunlight there to shadow, so nothing belongs in it.
+        bool sunless = false;
+
+        // Planned, and something to draw in it, which the shadow pass finds
+        // out. One that is not drawn shadows nothing, as an empty one would.
+        bool drawn = false;
+
         // Whether an object with this world bounding sphere can put anything
         // into the map. Conservative.
         bool may_cast(f64vec3 const& centre, f64 radius) const;
@@ -32,22 +42,29 @@ namespace encke
 
     struct ShadowPlan
     {
-        // Cascades first, nearest to farthest, then the planet's, then the
-        // chosen spots.
+        // Cascades first, nearest to farthest, then the planet's, the chosen
+        // ships', and the chosen spots.
         array<ShadowMapView, config::kShadowViewCount> views{};
         u32 cascade_count = 0;
+        u32 ship_count    = 0;
         u32 spot_count    = 0;
 
-        // Whether the planet's light has anything to shadow it. Its map is
-        // drawn either way, empty without.
+        // Whether the planet's light has anything to shadow it.
         bool planet = false;
+
+        // The ship alone in view kFirstShipView + i.
+        array<entt::entity, config::kMaxShadowedShips> ships{};
 
         // Index into the frame's RenderList::lights behind spot view
         // kFirstSpotView + i.
         array<u32, config::kMaxShadowedSpots> spot_lights{};
 
-        // Every map drawn this frame is before this one.
+        // Every map planned this frame is before this one.
         u32 view_count() const { return config::kFirstSpotView + spot_count; }
+
+        // Whether an object belongs in a map, wherever it is. A ship with a map
+        // of her own is in no cascade: what the sun lights looks in both.
+        bool holds(u32 view, RenderObject const& object, f64vec3 const& camera) const;
     };
 
     // Whether an object goes in the planet's map: an outdoor model near the
@@ -59,12 +76,8 @@ namespace encke
     bool sphere_in_view(f64vec3 const& centre, f64 radius, f64 focal_x, f64 focal_y);
 
     // Fits the sun's cascades to the camera's frustum, texel-snapped so they
-    // do not shimmer as the camera moves, and picks which of `lights`, the
-    // frame's extracted ones, get a map this frame.
-    // `to_sun` is the direction toward the star, world space, unit. The planet's
-    // map, when `planet` gives light, is fitted around what of `objects` casts in
-    // it.
-    void plan_shadows(CameraView const& camera, f64vec3 const& to_sun, optional<Planetlight> const& planet,
-                      span<RenderObject const> objects, span<RenderLight const> lights, f64 aspect,
-                      ShadowPlan& plan);
+    // do not shimmer as the camera moves; a map around each of the nearest
+    // ships; the planet's, when it gives light, around what casts in it; and
+    // picks which of the lights get a map this frame.
+    void plan_shadows(RenderList const& list, f64 aspect, ShadowPlan& plan);
 }

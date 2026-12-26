@@ -16,9 +16,10 @@ namespace encke
     class VulkanAllocator;
     class VulkanDevice;
 
-    // The shadow maps, depth only: the sun's cascades, the planet's, then the
-    // chosen spot lights'. Planned once a frame from the main camera (render/shadows);
-    // every view looks its pixels up in the same maps.
+    // The shadow maps, depth only: the sun's cascades, the planet's, the chosen
+    // ships', then the chosen spot lights'. Planned once a frame from the main
+    // camera (render/shadows); every view looks its pixels up in the same maps.
+    // One with nothing in it is not drawn.
     class ShadowPass
     {
     public:

@@ -1,0 +1,17 @@
+// The Vera Rubin in the Earth's shadow, 400 km over the middle of its night side.
+// Exposed for daylight, then for the dark: her own lamps are all the light there
+// is. Positions are in her frame, +Y the bow, the tail at 0.
+// sunset.json has her at the shadow's edge.
+{
+    "settings": { "scene": "space", "game": "space_night", "stats": false, "frame_limit": false, "ev100": 13 },
+    "steps": [
+        { "op": "camera", "position": [25, 24, -36], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "daylight.png" },
+        { "op": "set", "ev100": 3 },
+        { "op": "capture", "file": "dark.png" },
+        { "op": "camera", "position": [6, -14, -14], "target": [0, 2, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "tail.png" }
+    ]
+}

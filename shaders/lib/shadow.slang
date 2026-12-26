@@ -13,8 +13,9 @@ import lib.bindless;
 import lib.gpu_types;
 import lib.screen;
 
-// 3x3 bilinear comparison taps: a 4x4-texel footprint, smoothly weighted.
-float pcf(uint image, float2 uv, float reference)
+// 3x3 bilinear comparison taps, `spread` texels apart: at 1, a 4x4-texel
+// footprint, smoothly weighted.
+float pcf(uint image, float2 uv, float reference, float spread)
 {
     Texture2D<float4>      map     = g_textures[NonUniformResourceIndex(image)];
     SamplerComparisonState compare = g_compare_samplers[NonUniformResourceIndex(push.shadow_sampler)];
@@ -22,7 +23,7 @@ float pcf(uint image, float2 uv, float reference)
     uint width;
     uint height;
     map.GetDimensions(width, height);
-    float2 texel = 1.0f / float2(width, height);
+    float2 texel = spread / float2(width, height);
 
     float lit = 0.0f;
     for (int y = -1; y <= 1; ++y)
@@ -39,8 +40,14 @@ float pcf(uint image, float2 uv, float reference)
 // normal. The receiver is pushed along its normal by `offset_texels` of the
 // map's footprint at that point, which removes acne on surfaces facing away
 // from the light without the peter-panning a large depth bias would cause.
-float visibility(GpuShadowView view, float3 position, float3 normal, float offset_texels)
+float visibility(GpuShadowView view, float3 position, float3 normal, float offset_texels, float spread = 1.0f)
 {
+    // Not drawn: nothing casts in it.
+    if (view.params.z <= 0.0f)
+    {
+        return 1.0f;
+    }
+
     float4 clip = mul(view.view_to_clip, float4(position, 1.0f));
 
     // A spot's texels grow with distance from the light, which clip.w is.
@@ -59,7 +66,9 @@ float visibility(GpuShadowView view, float3 position, float3 normal, float offse
         return 1.0f;
     }
 
-    return pcf(view.image.x, uv, ndc.z);
+    // Behind the map's box, as the ground under a ship is, a point is in the
+    // shadow of anything in the map at all: over depth 0, which is empty.
+    return pcf(view.image.x, uv, max(ndc.z, 0.0f), spread);
 }
 
 // Which cascade covers a view distance, or the cascade count past the last.
@@ -101,18 +110,43 @@ public uint cascade_holding(float3 position, GpuFrame frame)
     return count;
 }
 
+// The nearest ships' maps, each around one ship and her alone, whatever her
+// distance. Seen from far off, many of a map's texels fall in a pixel, and the taps
+// spread to cover it, or the shadows would shimmer.
+float ship_visibility(float3 position, float3 normal, GpuFrame frame)
+{
+    float pixel = -position.z * 2.0f / (frame.projection[1][1] * frame.screen.y);
+
+    float lit = 1.0f;
+    for (uint ship = 0; ship < frame.ship_shadows.y; ++ship)
+    {
+        GpuShadowView view   = load_shadow_view(frame.ship_shadows.x + ship);
+        float         spread = max(0.5f * pixel / view.params.y, 1.0f);
+        lit *= visibility(view, position, normal, frame.shadow.z * spread, spread);
+    }
+    return lit;
+}
+
+// Those ships are in no cascade, and nothing else is in their maps, so what the
+// sun lights is what neither puts in the shade.
 public float sun_visibility(float3 position, float3 normal, GpuFrame frame)
 {
+    float ships = ship_visibility(position, normal, frame);
+    if (ships <= 0.0f)
+    {
+        return 0.0f;
+    }
+
     float distance = -position.z;
     uint  cascade  = frame.shadow.w > 0.5f ? cascade_holding(position, frame) : cascade_of(distance, frame);
     if (cascade >= frame.counts.y)
     {
-        return 1.0f;
+        return ships;
     }
 
     float lit  = visibility(load_shadow_view(cascade), position, normal, frame.shadow.z);
     float fade = saturate((distance - frame.shadow.y) / max(frame.shadow.x - frame.shadow.y, 1e-3f));
-    return lerp(lit, 1.0f, fade);
+    return ships * lerp(lit, 1.0f, fade);
 }
 
 static const uint kPlanetTaps = 16u;

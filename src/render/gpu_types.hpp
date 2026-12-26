@@ -107,6 +107,10 @@ namespace encke::gpu
         f32vec4 planet_direction;
         f32vec4 planet_radiance;
         f32vec4 planet_shadow;
+
+        // The sun's maps of single ships, which are in no cascade: x the first
+        // one's shadow view, y how many. zw unused.
+        u32vec4 ship_shadows;
     };
 
     // One end of a debug line, in view space like everything else. The
@@ -178,7 +182,8 @@ namespace encke::gpu
         f32mat4 view_to_clip;
         // x: cascade far view distance (unused for spots)
         // y: texel footprint in metres; for a spot, per metre from the light
-        // z: strength, 0 to 1, for fading out at the range limit
+        // z: strength, 0 to 1, for fading out at the range limit; 0 for a map
+        //    not drawn this frame, which must not be sampled
         // w: 1 for perspective (spot), 0 for orthographic (cascade)
         f32vec4 params;
         u32vec4 image;               // x bindless sampled image
@@ -297,7 +302,7 @@ namespace encke::gpu
         u32 tonemap;
     };
 
-    static_assert(sizeof(Frame) == 624);
+    static_assert(sizeof(Frame) == 640);
     static_assert(sizeof(DebugVertex) == 16);
     static_assert(sizeof(TerrainMaterial) == 48);
     static_assert(sizeof(Atmosphere) == 160);

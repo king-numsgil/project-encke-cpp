@@ -25,7 +25,7 @@ the scene, `renderer_record.cpp` records the scene passes and
 
 | Pass | Kind | Does |
 | --- | --- | --- |
-| shadows | raster | depth only: the sun's cascades, the planet's map, then each chosen spot's |
+| shadows | raster | depth only: the sun's cascades, the planet's map, the nearest ships', then each chosen spot's |
 | sensor | all | when a view screen is near: the sensor's G-buffer to exposure, tonemapped into its display |
 | G-buffer | raster | albedo/ao, octahedral normal, roughness/metallic, motion, depth; emissive seeds HDR |
 | sky ambient | compute | with air: LUTs when it changed, the environment around the camera, the sky-view LUT |
@@ -237,9 +237,32 @@ point lights: one map instead of a cube of six.
 - Cascades are bounding spheres of their frustum slice, snapped to whole
   texels in f64 world space against a fixed anchor, so turning does not
   resize the map and the grid does not slide.
-- What is `Indoors` is left out of the cascades: the sun does not reach it, and
+- The nearest `kMaxShadowedShips` ships each have a map of the sun's to
+  themselves and are in no cascade: a cascade is fitted to the view, and most of
+  them held all of a ship, drawn again for each. What the sun lights looks in the
+  cascades and in every ship's map, and is lit if none shades it, so a ship and
+  the ground shade each other with nothing to switch between space and landing.
+  - The map is fitted in the ship's frame, so it neither changes size nor slides
+    over her as she turns.
+  - A point beyond the map's box, as the ground under her is, is in the shadow
+    of anything in it, so her shadow falls at any distance, past the cascades'
+    reach too. Its edge is as sharp there as on her hull, which is too sharp.
+  - Seen from far off its taps spread to a pixel's width, or it would shimmer.
+- A map nothing casts in is not drawn, and its strength is 0, for the shaders not
+  to sample it. In space that is every cascade. A planet under a ship has to be
+  told from one between her and the sun for that (`ShadowMapView::may_cast`),
+  so a plain sphere's bounds are its radius and not its box's corners.
+- Nor is one drawn that lies wholly in a planet's shadow
+  (`AtmosphereView::shadows`, `ShadowMapView::sunless`), where the transmittance
+  LUT leaves no sunlight to shadow. Only a planet with air counts, since the
+  lighting pass knows of no other: one without has to be in the maps itself, and
+  so shades only as far as they reach. `scenarios/night.json` has the Vera Rubin
+  in the Earth's shadow and `sunset.json` at its edge.
+- What is `Indoors` is in none of the sun's maps: the sun does not reach it, and
   the hull around it casts its shadow. On the Vera Rubin it is nearly half of the
-  triangles, and most cascades hold all of her. Spots draw it.
+  triangles. Spots draw it.
+- `scenarios/ship_shadow.json` has a ship and the ground shading each other, and
+  `ship_shadow_space.json` a ship herself.
 - Maps are reversed-Z like everything else, so rasterisation bias is
   negative; the comparison sampler's border is depth 0, off the map reads
   lit. Depth clamp is on, so casters nearer the sun than the near plane still
@@ -402,6 +425,12 @@ agree; only validation checks.
 - No cascade blending; caster culling is bounding spheres; a spot losing its
   slot switches its shadow off in one frame; spots are limited to about 120
   degrees of cone.
+- Shadows do not soften with the distance to what casts them. A ship past the
+  nearest `kMaxShadowedShips` goes back in the cascades, in one frame, and her
+  shadow with her ends where they do.
+- A planet with no air casts only through the maps, so a ship behind the Moon is
+  lit past the cascades' reach. Planetlight is not stopped by another planet in
+  the way: moonlight reaches a ship with the Earth between.
 - No aerial-perspective volume; the sun's disk has no limb darkening; no
   clouds, stars or night light; one ambient environment a frame, at the
   camera, with no horizon occlusion, so grooves at grazing angles reflect
@@ -420,7 +449,7 @@ agree; only validation checks.
   dome's edges than its middle, which is about half as sharp per degree
   as the main view at 1080p.
 - No cascades are fitted to the sensor; past what the main camera's
-  cascades hold, its view is unshadowed.
+  cascades hold, only ships' shadows are in its view.
 - No lamps on the ship's decks: its panels and screens glow but light nothing,
   and `cabin_ambient` stands in, flat. Lamps are to be placed in an editor. The
   hot bay has four, by hand, under `lights` in `ships/vera_rubin.json`: point

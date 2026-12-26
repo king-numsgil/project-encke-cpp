@@ -60,6 +60,10 @@
         // are still rendered at their true depth. Anything nearer than that is
         // clamped to the near plane by depth clamp, which keeps it casting.
         "caster_margin": 200.0,
+        // A ship within this many metres of the camera may have a map to
+        // itself, whose shadows do not end at `distance`. Past it she is
+        // hardly wider than her shadows' edges.
+        "ship_distance": 3000.0,
         // A spot's near plane, metres.
         "spot_near": 0.05,
         // Rasterisation bias is negative because depth is reversed: pushing an

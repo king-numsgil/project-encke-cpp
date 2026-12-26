@@ -69,6 +69,16 @@ namespace encke
         f64        radius = 0.0;
         f32vec3    ground_albedo{0.0f};   // the body's, for light it bounces into the air
         Atmosphere atmosphere;
+
+        // What of the body shadows its air and what is beyond it lies this far
+        // under the radius, metres: kGroundDepth in shaders/lib/atmosphere.slang,
+        // which has the reason.
+        static constexpr f64 kGroundDepth = 10'000.0;
+
+        // Whether a sphere is wholly in the body's shadow, `to_star` the unit
+        // direction toward the star: whether the lighting pass gives every
+        // point in it no starlight at all.
+        bool shadows(f64vec3 const& point, f64 around, f64vec3 const& to_star) const;
     };
 
     // The star lighting a point: toward it, unit, and its illuminance there.

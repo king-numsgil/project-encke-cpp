@@ -1,0 +1,17 @@
+// The Vera Rubin's shadows on herself in space, from close by to further off than
+// the sun's cascades reach. Positions are in her frame, +Y the bow, the tail at 0;
+// the Sun is on her -Z side.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false, "ev100": 14, "lamps": false },
+    "steps": [
+        { "op": "camera", "position": [4, 5, -12], "target": [5, 5, -4], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "close.png" },
+        { "op": "camera", "position": [-30, 10, -40], "target": [0, 16, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "whole.png" },
+        { "op": "camera", "position": [-120, 10, -170], "target": [0, 16, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "far.png" }
+    ]
+}

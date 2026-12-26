@@ -39,6 +39,7 @@ namespace encke::config
             f32 split_lambda;
             f32 fade_fraction;
             f64 caster_margin;
+            f64 ship_distance;
             f64 spot_near;
             f32 bias_constant;
             f32 bias_slope;

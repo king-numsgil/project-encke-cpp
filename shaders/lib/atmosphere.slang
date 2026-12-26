@@ -21,7 +21,8 @@ public static const float kPi = 3.14159265358979f;
 // by kilometres; the solid that shadows the air and ends a view ray is taken
 // to lie this far inside it, so a valley below the radius is not in the
 // planet's own shadow. Anything between is air at sea-level density, dark
-// enough along a grazing ray that the difference does not show.
+// enough along a grazing ray that the difference does not show. In kilometres;
+// AtmosphereView::kGroundDepth in src/world/bodies.hpp must be the same.
 public static const float kGroundDepth = 10.0f;
 
 public bool atmosphere_present(GpuFrame frame)

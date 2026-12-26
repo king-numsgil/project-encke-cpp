@@ -17,15 +17,22 @@ namespace encke::config
     // The planet light's one map. Coarse, since its lookups are blurred wide.
     inline constexpr u32 kPlanetShadowResolution = 1024;
 
-    // The maps in order: the cascades, the planet's, then the spots.
+    // At most this many ships, nearest the camera first, have a map of the
+    // sun's to themselves. The rest are in the cascades. 64 MB each.
+    inline constexpr u32 kMaxShadowedShips     = 2;
+    inline constexpr u32 kShipShadowResolution = 4096;
+
+    // The maps in order: the cascades, the planet's, the ships', then the spots.
     inline constexpr u32 kPlanetShadowView = kCascadeCount;
-    inline constexpr u32 kFirstSpotView    = kPlanetShadowView + 1;
+    inline constexpr u32 kFirstShipView    = kPlanetShadowView + 1;
+    inline constexpr u32 kFirstSpotView    = kFirstShipView + kMaxShadowedShips;
     inline constexpr u32 kShadowViewCount  = kFirstSpotView + kMaxShadowedSpots;
 
     constexpr u32 shadow_resolution(u32 view)
     {
         return view < kCascadeCount        ? kCascadeResolution
                : view == kPlanetShadowView ? kPlanetShadowResolution
+               : view < kFirstSpotView     ? kShipShadowResolution
                                            : kSpotShadowResolution;
     }
 }

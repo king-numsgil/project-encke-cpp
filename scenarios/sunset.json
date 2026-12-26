@@ -1,0 +1,15 @@
+// The Vera Rubin about to go into the Earth's shadow: the last sunlight on her has
+// come through the air, and is dimmed and reddened by it. Positions are in her
+// frame, +Y the bow, -Z over the pilot's head; the Sun is on the horizon off one
+// of her sides. night.json has her in the shadow.
+{
+    "settings": { "scene": "space", "game": "space_sunset", "stats": false, "frame_limit": false, "ev100": 11 },
+    "steps": [
+        { "op": "camera", "position": [40, 17, -20], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "one_side.png" },
+        { "op": "camera", "position": [-40, 17, -20], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "other_side.png" }
+    ]
+}

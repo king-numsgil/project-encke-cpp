@@ -53,6 +53,15 @@ namespace encke
         }
     }
 
+    bool AtmosphereView::shadows(f64vec3 const& point, f64 around, f64vec3 const& to_star) const
+    {
+        // The star is so far that the shadow is a cylinder behind the body.
+        f64vec3 const from   = point - centre;
+        f64 const     along  = glm::dot(from, to_star);
+        f64 const     beside = glm::length(from - to_star * along);
+        return along + around < 0.0 && beside + around < radius - kGroundDepth;
+    }
+
     optional<Planetlight> planetlight_at(entt::registry const& registry, f64vec3 const& point)
     {
         optional<Planetlight> brightest;

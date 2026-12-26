@@ -10,12 +10,15 @@
 #include "config/render_sizes.hpp"
 #include "render/scene.hpp"
 
+#include <algorithm>
+
 namespace encke
 {
     void extract(Scene const& scene, AssetManager const& assets, RenderList& list)
     {
         list.objects.clear();
         list.lights.clear();
+        list.ships.clear();
         list.sensor.reset();
 
         // Per-frame, so once each per run.
@@ -82,6 +85,27 @@ namespace encke
             }
         }
 
+        for (auto const [entity, world, space] :
+             registry.view<WorldTransform const, physics::ShipSpace const>().each())
+        {
+            list.ships.push_back(
+                RenderShip{.entity = entity, .position = world.position, .rotation = world.rotation});
+        }
+
+        // The ship at the root of whatever an entity hangs from.
+        auto const ship_of = [&](entt::entity entity) {
+            if (list.ships.empty())
+            {
+                return entt::entity{entt::null};
+            }
+            while (registry.valid(entity) && !registry.all_of<physics::ShipSpace>(entity))
+            {
+                Transform const* const transform = registry.try_get<Transform>(entity);
+                entity = transform != nullptr ? transform->parent : entt::entity{entt::null};
+            }
+            return entity;
+        };
+
         for (auto const [entity, world, renderable] :
              registry.view<WorldTransform const, Renderable const>().each())
         {
@@ -116,18 +140,24 @@ namespace encke
             physics::RigidBody const* const body = registry.try_get<physics::RigidBody>(entity);
             bool const indoors = registry.all_of<Indoors>(entity) || (body != nullptr && body->space != entt::null);
 
+            // A body drawn as a plain sphere is as wide as its radius, not as
+            // its box's corners, which for a planet reach past what orbits it.
+            Body const* const sphere = body_map == nullptr ? registry.try_get<Body>(entity) : nullptr;
+            f64 const         reach  = glm::length(extent * size);
+
             list.objects.push_back(RenderObject{
                 .entity        = entity,
                 .model         = model_matrix(world),
                 .scale         = world.scale,
                 .bounds_centre = world.position + world.rotation * (centre * size),
-                .bounds_radius = glm::length(extent * size),
+                .bounds_radius = sphere != nullptr ? std::min(reach, sphere->radius) : reach,
                 .renderable    = renderable,
                 .geomorph      = geomorph != nullptr ? optional<Geomorph>{*geomorph} : nullopt,
                 .body_map      = body_map != nullptr ? optional<BodyMap>{*body_map} : nullopt,
                 .screen        = screen != nullptr ? optional<ViewScreen>{*screen} : nullopt,
                 .indoors       = indoors,
                 .display       = display != nullptr ? optional<InstrumentScreen>{*display} : nullopt,
+                .ship          = ship_of(entity),
             });
         }
 

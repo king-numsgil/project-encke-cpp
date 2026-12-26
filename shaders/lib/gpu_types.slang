@@ -50,6 +50,7 @@ public struct GpuFrame
     public float4   planet_radiance; // linear rgb, zero without one; w over 0 when it is the atmosphere's
                                      // planet: the share of its light to use, from ambient_main instead
     public float4   planet_shadow;   // x blur to each side, y how far off a caster gives that much (m)
+    public uint4    ship_shadows;    // x shadow view of the sun's first map of a single ship, y how many
 };
 
 // One end of a debug line: view-space position, colour as sRGB bytes, red
@@ -198,7 +199,7 @@ public struct Push
 };
 
 // Byte strides must match sizeof() on the C++ side.
-public static const uint kFrameStride      = 624;
+public static const uint kFrameStride      = 640;
 public static const uint kLightStride      = 64;
 public static const uint kShadowViewStride = 96;
 public static const uint kObjectStride     = 400;

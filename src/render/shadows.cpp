@@ -115,6 +115,7 @@ namespace encke
                 // Near and far swapped: reversed-Z, 1.0 at the eye.
                 view.projection   = glm::orthoRH_ZO(-radius, radius, -radius, radius, depth, 0.0);
                 view.extent       = radius;
+                view.depth        = depth;
                 view.far_distance = f;
                 view.texel        = texel;
                 view.strength     = 1.0f;
@@ -122,6 +123,92 @@ namespace encke
             }
 
             plan.cascade_count = config::kCascadeCount;
+        }
+
+        // An orthographic map of a sphere, looking away from the light. Near and
+        // far swapped: reversed-Z, 1.0 at the eye.
+        void fit_sphere(ShadowMapView& map, f64vec3 const& centre, f64 radius, f64vec3 const& to_light,
+                        u32 resolution)
+        {
+            f64vec3 right;
+            f64vec3 up;
+            basis(-to_light, right, up);
+
+            map            = ShadowMapView{};
+            map.light_view = glm::lookAt(centre + to_light * radius, centre, up);
+            map.projection = glm::orthoRH_ZO(-radius, radius, -radius, radius, 2.0 * radius, 0.0);
+            map.extent     = radius;
+            map.depth      = 2.0 * radius;
+            map.texel      = 2.0 * radius / static_cast<f64>(resolution);
+        }
+
+        bool casts_with_ship(RenderObject const& object, entt::entity ship)
+        {
+            return object.ship == ship && !object.indoors && object.bounds_radius > 0.0;
+        }
+
+        // A map around each of the nearest ships, and her parts alone. Fitted in
+        // her own frame, where they hold still, so that it does not change size
+        // or slide over her as she turns.
+        void plan_ships(CameraView const& camera, f64vec3 const& to_sun, span<RenderShip const> ships,
+                        span<RenderObject const> objects, ShadowPlan& plan)
+        {
+            struct Candidate
+            {
+                f64          distance;
+                entt::entity ship;
+                f64vec3      centre;
+                f64          radius;
+            };
+
+            vector<Candidate> candidates;
+            for (RenderShip const& ship : ships)
+            {
+                f64quat const into = glm::conjugate(ship.rotation);
+                f64vec3       low{std::numeric_limits<f64>::infinity()};
+                f64vec3       high{-std::numeric_limits<f64>::infinity()};
+                for (RenderObject const& object : objects)
+                {
+                    if (casts_with_ship(object, ship.entity))
+                    {
+                        f64vec3 const at = into * (object.bounds_centre - ship.position);
+                        low              = glm::min(low, at - object.bounds_radius);
+                        high             = glm::max(high, at + object.bounds_radius);
+                    }
+                }
+                if (low.x > high.x)
+                {
+                    continue;
+                }
+
+                f64vec3 const centre = ship.position + ship.rotation * ((low + high) * 0.5);
+                f64           radius = 0.0;
+                for (RenderObject const& object : objects)
+                {
+                    if (casts_with_ship(object, ship.entity))
+                    {
+                        radius = std::max(radius, glm::length(object.bounds_centre - centre) + object.bounds_radius);
+                    }
+                }
+
+                f64 const distance = glm::length(centre - camera.position) - radius;
+                if (distance <= config::render().shadows.ship_distance)
+                {
+                    // A little over, for the filter at the edges.
+                    candidates.push_back({distance, ship.entity, centre, radius * 1.01});
+                }
+            }
+
+            std::ranges::stable_sort(candidates, {}, &Candidate::distance);
+
+            plan.ship_count = static_cast<u32>(std::min<size_t>(candidates.size(), config::kMaxShadowedShips));
+            for (u32 slot = 0; slot < plan.ship_count; ++slot)
+            {
+                Candidate const& chosen = candidates[slot];
+                plan.ships[slot]        = chosen.ship;
+                fit_sphere(plan.views[config::kFirstShipView + slot], chosen.centre, chosen.radius, to_sun,
+                           config::kShipShadowResolution);
+            }
         }
 
         // One orthographic map around every caster. Centred on them and not
@@ -162,16 +249,8 @@ namespace encke
                 }
             }
 
-            f64vec3 right;
-            f64vec3 up;
-            basis(-planet->direction, right, up);
-
-            ShadowMapView& map = plan.views[config::kPlanetShadowView];
-            map.light_view     = glm::lookAt(centre + planet->direction * radius, centre, up);
-            // Near and far swapped: reversed-Z, 1.0 at the eye.
-            map.projection = glm::orthoRH_ZO(-radius, radius, -radius, radius, 2.0 * radius, 0.0);
-            map.extent     = radius;
-            map.texel      = 2.0 * radius / static_cast<f64>(config::kPlanetShadowResolution);
+            fit_sphere(plan.views[config::kPlanetShadowView], centre, radius, planet->direction,
+                       config::kPlanetShadowResolution);
         }
 
         void plan_spots(CameraView const& camera, span<RenderLight const> lights, f64 aspect,
@@ -267,7 +346,41 @@ namespace encke
 
         // Outside the box sideways. Nearer the sun than the box is fine: depth
         // clamp flattens it onto the near plane, still casting.
-        return std::abs(p.x) - radius <= extent && std::abs(p.y) - radius <= extent;
+        if (std::abs(p.x) - radius > extent || std::abs(p.y) - radius > extent)
+        {
+            return false;
+        }
+
+        // Wholly behind the box, as the planet under a ship is: what of the
+        // sphere stands over the box, inside the circle around it, tops out here.
+        f64 const beside = std::max(glm::length(f64vec2{p}) - extent * std::sqrt(2.0), 0.0);
+        return p.z + std::sqrt(std::max(radius * radius - beside * beside, 0.0)) >= -depth;
+    }
+
+    bool ShadowPlan::holds(u32 view, RenderObject const& object, f64vec3 const& camera) const
+    {
+        if (views[view].sunless)
+        {
+            return false;
+        }
+        if (view < config::kCascadeCount)
+        {
+            // What is indoors gets no sun, and the hull around it casts the
+            // shadow.
+            auto const mapped = span{ships}.first(ship_count);
+            return !object.indoors &&
+                   (object.ship == entt::null || std::ranges::find(mapped, object.ship) == mapped.end());
+        }
+        if (view == config::kPlanetShadowView)
+        {
+            return planet && casts_planet_shadow(object, camera);
+        }
+        if (view < config::kFirstSpotView)
+        {
+            u32 const slot = view - config::kFirstShipView;
+            return slot < ship_count && casts_with_ship(object, ships[slot]);
+        }
+        return true;
     }
 
     bool casts_planet_shadow(RenderObject const& object, f64vec3 const& camera)
@@ -280,12 +393,26 @@ namespace encke
                glm::length(object.bounds_centre - camera) - object.bounds_radius <= distance;
     }
 
-    void plan_shadows(CameraView const& camera, f64vec3 const& to_sun, optional<Planetlight> const& planet,
-                      span<RenderObject const> objects, span<RenderLight const> lights, f64 aspect,
-                      ShadowPlan& plan)
+    void plan_shadows(RenderList const& list, f64 aspect, ShadowPlan& plan)
     {
-        plan_cascades(camera, to_sun, aspect, plan);
-        plan_planet(camera, planet, objects, plan);
-        plan_spots(camera, lights, aspect, plan);
+        f64vec3 const to_sun = list.star.value_or(Starlight{}).direction;
+        plan_cascades(list.camera, to_sun, aspect, plan);
+        plan_planet(list.camera, list.planet, list.objects, plan);
+        plan_ships(list.camera, to_sun, list.ships, list.objects, plan);
+        plan_spots(list.camera, list.lights, aspect, plan);
+
+        // Around the middle of the light's end of the box, a sphere that holds
+        // all of the box. A planet without air darkens nothing on its own: it has
+        // to be in the maps.
+        for (u32 index = 0; index < config::kFirstSpotView; ++index)
+        {
+            ShadowMapView& map = plan.views[index];
+            if (index != config::kPlanetShadowView)
+            {
+                f64vec3 const eye{glm::inverse(map.light_view)[3]};
+                map.sunless = list.atmosphere.has_value() &&
+                              list.atmosphere->shadows(eye, 1.5 * map.extent + map.depth, to_sun);
+            }
+        }
     }
 }

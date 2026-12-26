@@ -129,8 +129,7 @@ namespace encke
     void ShadowPass::upload(RenderList const& list, AssetManager const& assets, AssetStreamer const& streamer,
                             f64 aspect, u32 slot)
     {
-        Starlight const star = list.star.value_or(Starlight{});
-        plan_shadows(list.camera, star.direction, list.planet, list.objects, list.lights, aspect, plan_);
+        plan_shadows(list, aspect, plan_);
 
         // Each map's casters: one indirect draw per caster, its
         // firstInstance the matrix slot, world -> map clip composed with
@@ -149,8 +148,8 @@ namespace encke
 
         for (u32 index = 0; index < shadow_view_count; ++index)
         {
-            ShadowMapView const& map           = plan_.views[index];
-            f64mat4 const        world_to_clip = map.projection * map.light_view;
+            ShadowMapView& map           = plan_.views[index];
+            f64mat4 const  world_to_clip = map.projection * map.light_view;
 
             u32& casters = draws_[index];
             casters      = 0;
@@ -161,14 +160,8 @@ namespace encke
                 RenderObject const&        caster = list.objects[object];
                 GeometryPool::Range const* range  = streamer.mesh_range(caster.renderable.mesh);
                 bool const impostor = caster.body_map.has_value() && caster.body_map->impostor;
-                // What is indoors gets no sun, and the hull around it casts the
-                // shadow. Lamps still see it.
-                bool const kept_out =
-                    index < config::kCascadeCount
-                        ? caster.indoors
-                        : index == config::kPlanetShadowView &&
-                              (!plan_.planet || !casts_planet_shadow(caster, list.camera.position));
-                if (range == nullptr || !range->resident || impostor || kept_out ||
+                if (range == nullptr || !range->resident || impostor ||
+                    !plan_.holds(index, caster, list.camera.position) ||
                     !map.may_cast(caster.bounds_centre, caster.bounds_radius))
                 {
                     continue;
@@ -190,6 +183,10 @@ namespace encke
             cutout_draws_[index] = static_cast<u32>(cutout_order_.size());
             std::ranges::copy(cutout_order_, draws + index * kMaxObjects + casters);
             cutout_order_.clear();
+
+            // An empty map and none at all give the same light, so in space,
+            // with the ship in her own, the cascades cost nothing.
+            map.drawn = casters + cutout_draws_[index] > 0;
         }
         for (u32 index = shadow_view_count; index < kShadowViewCount; ++index)
         {
@@ -201,6 +198,7 @@ namespace encke
     void ShadowPass::record(VkCommandBuffer command, gpu::Push const& push, AssetStreamer const& streamer, u32 slot)
     {
         u32 const shadow_view_count = plan_.view_count();
+        u32       drawn_count       = 0;
 
         // -- entry -----------------------------------------------------------
         // Single-copy, so the source stage covers last frame's reads, by
@@ -217,14 +215,18 @@ namespace encke
             array<Transition, kShadowViewCount> entry{};
             for (u32 index = 0; index < shadow_view_count; ++index)
             {
-                entry[index] = {maps_[index].handle(), VK_IMAGE_LAYOUT_UNDEFINED,
-                                VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, kCompute, 0,
-                                kDepthTests, kDepthWrite, VK_IMAGE_ASPECT_DEPTH_BIT};
+                if (plan_.views[index].drawn)
+                {
+                    entry[drawn_count++] = {maps_[index].handle(), VK_IMAGE_LAYOUT_UNDEFINED,
+                                            VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, kCompute, 0,
+                                            kDepthTests, kDepthWrite, VK_IMAGE_ASPECT_DEPTH_BIT};
+                }
             }
-            if (shadow_view_count > 0)
+            if (drawn_count == 0)
             {
-                barrier(command, span<Transition const>{entry.data(), shadow_view_count});
+                return;
             }
+            barrier(command, span<Transition const>{entry.data(), drawn_count});
         }
 
         // -- the maps --------------------------------------------------------
@@ -239,6 +241,10 @@ namespace encke
         vkCmdPushConstants(command, pipeline_.layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
         for (u32 index = 0; index < shadow_view_count; ++index)
         {
+            if (!plan_.views[index].drawn)
+            {
+                continue;
+            }
             u32 const        size = config::shadow_resolution(index);
             VkExtent2D const map_extent{size, size};
 
@@ -263,8 +269,6 @@ namespace encke
             vkCmdSetDepthBias(command, config::render().shadows.bias_constant, 0.0f,
                               config::render().shadows.bias_slope);
 
-            // Still begun and cleared with no casters: lighting samples every
-            // map the plan names.
             if (draws_[index] > 0)
             {
                 vkCmdDrawIndexedIndirect(command, frames_[slot].draws.handle(),
@@ -287,17 +291,19 @@ namespace encke
         // Readable by every view's lighting, in compute.
         {
             array<Transition, kShadowViewCount> reads{};
+            u32                                 count = 0;
             for (u32 index = 0; index < shadow_view_count; ++index)
             {
-                reads[index] = {maps_[index].handle(), VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-                                VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                                VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_ASPECT_DEPTH_BIT};
+                if (plan_.views[index].drawn)
+                {
+                    reads[count++] = {maps_[index].handle(), VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                                      VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                                      VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                                      VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+                                      VK_IMAGE_ASPECT_DEPTH_BIT};
+                }
             }
-            if (shadow_view_count > 0)
-            {
-                barrier(command, span<Transition const>{reads.data(), shadow_view_count});
-            }
+            barrier(command, span<Transition const>{reads.data(), count});
         }
     }
 

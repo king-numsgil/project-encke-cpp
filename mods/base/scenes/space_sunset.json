@@ -1,0 +1,55 @@
+// The Vera Rubin over the Earth as in space.json, but at the edge of its shadow:
+// the sunlight on her comes through the air, 15 km over the ground at its lowest.
+// For scenarios, whose settings ask for it by name.
+{
+    "bodies": {
+        "earth": {
+            "at": [1000000, -6121000, -700000],
+            "radius": 6371000,
+            "surface_gravity": 0,
+            "colour": [0.22, 0.33, 0.42],
+            "roughness": 0.9,
+            "sky_fill": 0.1,
+            "segments": 512,
+            "atmosphere": {
+                "height": 100000,
+                "rayleigh_scattering": [5.802e-6, 13.558e-6, 33.1e-6],
+                "rayleigh_scale_height": 8000,
+                "mie_scattering": 3.996e-6,
+                "mie_absorption": 4.40e-7,
+                "mie_scale_height": 1200,
+                "mie_g": 0.8,
+                "ozone_absorption": [0.650e-6, 1.881e-6, 0.085e-6],
+                "ozone_peak": 25000,
+                "ozone_width": 30000
+            }
+        }
+    },
+
+    "stars": {
+        "sun": {
+            "around": { "body": "earth", "latitude": 12.034100210537465, "longitude": -34.3774677078494, "distance": 149602223104.82297 },
+            "luminous_intensity": 2.98e27,
+            "colour": [1.0, 0.97, 0.93]
+        }
+    },
+
+    "ships": {
+        "player": {
+            "loadout": "base:vera_rubin",
+            "player": 1,
+            "flown": true,
+
+            // 109.41 degrees round from under the Sun, past the pole. The ground
+            // hides it from 110.05.
+            "over": {
+                "body": "earth",
+                "latitude": 58.5559,
+                "longitude": 145.6225322921506,
+                "altitude": 400000,
+                "heading": 90,
+                "pitch": 0
+            }
+        }
+    }
+}
