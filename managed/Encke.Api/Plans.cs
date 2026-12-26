@@ -76,8 +76,8 @@ public sealed record ViewpointPlan(Vec3 At, Vec3 Ahead, Vec3 Up);
 /// the hull that the world collides with.
 /// </summary>
 /// <param name="File">Its full path, from <see cref="ModContext.FindFile"/>.</param>
-/// <param name="Indoors">Inside the hull: no light from outside reaches it, and it collides with what is aboard.</param>
-/// <param name="Collider">How what is aboard collides with it. Only for one that is indoors.</param>
+/// <param name="Indoors">Inside the hull, where no light from outside reaches it. Not for what is seen from outside, such as an engine bay.</param>
+/// <param name="Collider">How what is aboard collides with it, indoors or not. To what is outside, only the physics shapes in its file are solid.</param>
 /// <param name="At">Where its origin goes, in metres and the ship's frame. Unused with <paramref name="On"/>.</param>
 /// <param name="On">Attaches it to an earlier model of the ship, by its place in the list; that one must not be attached itself.</param>
 /// <param name="Node">With <paramref name="On"/>, the name of the node it goes at.</param>

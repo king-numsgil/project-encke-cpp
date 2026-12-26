@@ -1,0 +1,79 @@
+// About the Vera Rubin on foot, on her legs in the field where the torchship
+// otherwise stands. Each deck is walked across from near its ladder until
+// something stops the character, then two of the hot bay's platforms. Last, onto the
+// cockpit's shut hatch, which moves and so has no collider, and out of the cargo
+// door. Her origin is at (1.3218, 2.5, 43.607): the deck floors are at 12.11, 15.08,
+// 18.04, 21.01, 23.97 and 26.94 in her frame, 2.5 higher here, and the eye is 1.7
+// over the feet. The log has where each walk ended.
+{
+    "settings": { "game": "field_vera_rubin", "ev100": 13 },
+    "steps": [
+        { "op": "camera", "position": [-28, 1.7, 14], "target": [1.3218, 20, 43.607] },
+        { "op": "settle" },
+        { "op": "capture", "file": "parked.png" },
+
+        { "op": "set", "movement": "walk", "ev100": 10 },
+
+        // Engineering, Cargo, Quarters, Commons, Workshop and the Cockpit.
+        { "op": "camera", "position": [1.3218, 16.36, 42.307], "target": [1.3218, 16.36, 47] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 90 },
+        { "op": "settle" },
+        { "op": "capture", "file": "engineering.png" },
+        { "op": "camera", "position": [1.3218, 19.33, 42.307], "target": [1.3218, 19.33, 47] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 90 },
+        { "op": "settle" },
+        { "op": "capture", "file": "cargo.png" },
+        { "op": "camera", "position": [1.3218, 22.29, 42.307], "target": [1.3218, 22.29, 47] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 90 },
+        { "op": "settle" },
+        { "op": "capture", "file": "quarters.png" },
+        { "op": "camera", "position": [1.3218, 25.26, 42.307], "target": [1.3218, 25.26, 47] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 90 },
+        { "op": "settle" },
+        { "op": "capture", "file": "commons.png" },
+        { "op": "camera", "position": [1.3218, 28.22, 42.307], "target": [1.3218, 28.22, 47] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 90 },
+        { "op": "settle" },
+        { "op": "capture", "file": "workshop.png" },
+        { "op": "camera", "position": [1.3218, 31.19, 45.007], "target": [1.3218, 31.19, 47] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 90 },
+        { "op": "settle" },
+        { "op": "capture", "file": "cockpit.png" },
+
+        // The hot bay's top and bottom platforms, round the torch, in daylight.
+        { "op": "set", "ev100": 13 },
+        { "op": "camera", "position": [4.2218, 11.85, 43.607], "target": [4.2218, 11.6, 40] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 20 },
+        { "op": "settle" },
+        { "op": "capture", "file": "platform_top.png" },
+        { "op": "camera", "position": [4.2218, 5.25, 43.607], "target": [4.2218, 5, 40] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 20 },
+        { "op": "settle" },
+        { "op": "capture", "file": "platform_bottom.png" },
+
+        // Through the cockpit's shut hatch, down the ladder's openings to
+        // Engineering, facing the ladder there.
+        { "op": "set", "ev100": 10 },
+        { "op": "camera", "position": [1.3218, 31.19, 42.507], "target": [1.3218, 31.19, 40] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 16 },
+        { "op": "settle" },
+        { "op": "capture", "file": "hatch.png" },
+
+        // Out of the cargo door and down to the ground.
+        { "op": "set", "ev100": 13 },
+        { "op": "camera", "position": [2.3218, 19.33, 43.607], "target": [10, 19.33, 43.607] },
+        { "op": "settle" },
+        { "op": "walk", "move": [0, 1], "frames": 180 },
+        { "op": "settle" },
+        { "op": "capture", "file": "outside.png" }
+    ]
+}

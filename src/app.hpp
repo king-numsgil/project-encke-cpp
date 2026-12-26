@@ -140,8 +140,10 @@ namespace encke
         // A game begins, at startup and for each scenario: new simulation and
         // client halves of every mod, which put its ships and all else in the
         // scene, in place of what the last game had there. Then the physics
-        // takes the scene in. False, and the game is to stop, if a mod threw.
-        bool start_game();
+        // takes the scene in. `scene` is what the game knows it as, which is
+        // the scene's own name unless a scenario says another. False, and the
+        // game is to stop, if a mod threw.
+        bool start_game(optional<string> const& scene);
 
         // Tells the mods which actions there are, whenever that changes.
         void name_actions();

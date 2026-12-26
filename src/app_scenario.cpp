@@ -114,6 +114,7 @@ namespace encke
             .octree        = false,
             .movement      = Movement::Jetpack,
             .scene         = nullopt,
+            .game          = nullopt,
             .srgb_ui       = nullopt,
             .collision_lod = nullopt,
         };
@@ -152,7 +153,7 @@ namespace encke
             }
         }
         spawned_.clear();
-        start_game();
+        start_game(runner_.at(runner_.index() + 1).settings.game);
         terrain_.set_frozen(false);
         frozen_pose_.reset();
         scene_.registry.get<Transform>(scene_.camera) = scene_.start_camera;
@@ -477,6 +478,8 @@ namespace encke
         log::info("captured %ux%u to %s; physics step %llu, ship at %.17g %.17g %.17g m/s", pixels.width,
                   pixels.height, file.c_str(), static_cast<unsigned long long>(physics_.steps()), velocity.x,
                   velocity.y, velocity.z);
+        // Where a walk ended, which a picture says only roughly.
+        log::info("captured from %s", scenario::to_json(camera_step()).c_str());
         return true;
     }
 }

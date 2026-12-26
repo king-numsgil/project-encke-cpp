@@ -1,0 +1,17 @@
+// The field with the Vera Rubin where scenes/field.json has the torchship, for
+// scenarios that walk about in her ("game": "field_vera_rubin"). scenes/space.json
+// explains the keys.
+{
+    "ships": {
+        "vera_rubin": {
+            "loadout": "base:vera_rubin",
+            "player": 1,
+
+            // Parked: an object that can come to rest.
+            "flown": false,
+
+            // On her legs, whose feet are 2.5 m under her origin.
+            "on_ground": [1.3218, 2.5, 43.607]
+        }
+    }
+}

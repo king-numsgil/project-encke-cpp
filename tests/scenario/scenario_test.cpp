@@ -199,6 +199,11 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "srgb_ui": true }] })", "test"));
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "collision_lod": 0 }] })", "test"));
         CHECK(parse(R"({ "settings": { "collision_lod": 0 } })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "game": "field" }] })", "test"));
+
+        optional<Scenario> const other = parse(R"({ "settings": { "game": "field_vera_rubin" } })", "test");
+        REQUIRE(other);
+        CHECK(other->settings.game == "field_vera_rubin");
     }
 
     TEST_CASE("a step written out reads back as the same step", "[scenario]")

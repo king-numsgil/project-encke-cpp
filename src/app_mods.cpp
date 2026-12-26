@@ -150,14 +150,14 @@ namespace encke
         };
     }
 
-    bool App::start_game()
+    bool App::start_game(optional<string> const& scene)
     {
         array<mods::wire::DisplayInfo, instruments::kMfds.size()> const displays =
             instruments::Instruments::displays();
 
         GameWorld world{scene_, assets_};
         scene_.begin_game();
-        bool const built = mods_->start_sim(name(scene_kind_), &world);
+        bool const built = mods_->start_sim(scene.has_value() ? string_view{*scene} : name(scene_kind_), &world);
         // Whatever there is of it, or there is no camera to report with.
         scene_.finish_game();
         if (!built || !mods_->start_client(displays))

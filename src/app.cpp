@@ -173,7 +173,7 @@ namespace encke
         });
 
         // The mods put the rest in the scene, the ship to sit in included.
-        if (!start_game())
+        if (!start_game(runner_.empty() ? nullopt : runner_.startup().game))
         {
             return false;
         }

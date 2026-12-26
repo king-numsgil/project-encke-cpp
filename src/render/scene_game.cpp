@@ -121,7 +121,7 @@ namespace encke
 
         // The ship is a physics::ShipSpace: in the world a dynamic body, the
         // compound of its models' hull shapes; aboard, a space of its own, whose
-        // volume is their `VOL_` shapes. Whatever is indoors collides there.
+        // volume is their `VOL_` shapes, and where their parts collide.
         entt::entity const root = registry.create();
         registry.emplace<Transform>(root, Transform{.position = plan.position, .rotation = plan.rotation});
         registry.emplace<physics::ShipSpace>(
@@ -147,8 +147,10 @@ namespace encke
                 .luminance        = plan.luminance,
                 .collision        = model.collision,
                 .no_collision     = {},
-                .collision_space  = model.indoors ? root : entt::entity{entt::null},
-                .collide_in_world = !model.indoors,
+                // Aboard, wherever it is seen from: outside, the ship is its
+                // hull shapes.
+                .collision_space  = root,
+                .collide_in_world = false,
                 .shapes_ship      = root,
                 .indoors          = model.indoors,
                 .attachments      = {},

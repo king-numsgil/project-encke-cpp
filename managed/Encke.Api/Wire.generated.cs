@@ -333,8 +333,8 @@ internal unsafe struct ShipModel
     /// </summary>
     public ColliderKind Collider;
     /// <summary>
-    /// Inside the hull: it collides aboard only, and no light from outside reaches it. One attached
-    /// to another goes by that one's.
+    /// Inside the hull, where no light from outside reaches it. One attached to another goes by
+    /// that one's.
     /// </summary>
     public bool Indoors;
     /// <summary>

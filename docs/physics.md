@@ -144,12 +144,15 @@ does.
   short of the volume with its centre, which is why crossing is by sphere.
   The door volumes are the portals.
 - A `StaticCollider` names the space it is fixed in and whether the world
-  has it too. The torchship's decks and seats are in the ship's alone; its
+  has it too. A ship's models are in the ship's alone, `indoors` or not, which is
+  about light: the Vera Rubin's hot bay is lit from outside and walked in. Her
   render hull collides nowhere, the `COL_` compound standing in for it.
 - `physics_world_test` hangs a turned ship over the pole with a floor only in
   its space, drops one box inside the volume and one beside it, and walks a
   character off the floor and out. `scenarios/torchship.json` drops crates on
   D2 and walks out the cargo door, byte-identical across runs.
+  `scenarios/vera_rubin_walk.json` walks each of her decks, the hot bay's
+  platforms, and out.
 
 ## Flying a ship
 
@@ -304,9 +307,10 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from
   the culler.
-- The Vera Rubin's hot bay has no colliders. It is not `indoors`, so that the Sun
-  reaches the engines seen through her tail, and only what is indoors collides
-  aboard. Her legs and fins are drawn, and collide, extended in flight.
+- The Vera Rubin's hatches are shut to look at and open to walk on, like every
+  moving part: her ladder openings are in line, so a step onto the cockpit's shut
+  hatch is a fall to Engineering. Her legs and fins are drawn, and collide,
+  extended in flight.
 - Near the torchship the collision view passes `kMaxDebugLines` and drops
   shapes.
 - LOD 1 collision lacks the octaves under 1 m that the drawn LOD 0 ground

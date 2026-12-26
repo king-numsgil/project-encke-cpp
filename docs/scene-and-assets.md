@@ -149,7 +149,9 @@ parented as in the file under one root, and an entity per primitive with the
   the torchship, which is left in the field.
   `VERA_RUBIN.md` there is her manual, written by her exporter with the rest of
   the folder: never edit any of it here. `ships/vera_rubin.json` is what the game
-  makes of her, and `scenarios/vera_rubin.json` looks at her.
+  makes of her, and `scenarios/vera_rubin.json` looks at her. The game's
+  `scenes/field_vera_rubin.json` stands her in the field in the torchship's place,
+  for scenarios whose settings say `"game": "field_vera_rubin"`.
 
 ## The scenes
 

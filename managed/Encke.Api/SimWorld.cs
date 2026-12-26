@@ -249,10 +249,6 @@ public sealed unsafe class SimWorld
                     throw new ArgumentException($"{model.File} is attached to a model, so it needs the name of a node there");
                 }
             }
-            if (model.Collider != ModelCollider.None && !model.Indoors)
-            {
-                throw new ArgumentException($"{model.File} is outdoors, where only the physics shapes in its file collide");
-            }
         }
     }
 

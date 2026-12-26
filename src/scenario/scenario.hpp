@@ -49,6 +49,12 @@ namespace encke::scenario
         // this says otherwise.
         optional<SceneKind> scene;
 
+        // Refused in a `set` step: what the game puts in the scene, by the name
+        // of its file in the game mod's scenes/, in place of the one named as
+        // the scene is. A name with no file stops the engine. Files that differ
+        // in it can share a process.
+        optional<string> game;
+
         // Startup only; refused in a `set` step. The UI draws through the
         // sRGB swapchain view as a GPU without the mutable-format extension
         // would.

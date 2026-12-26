@@ -18,8 +18,8 @@
         "hull":        { "file": "models/vera-rubin/vera_rubin_hull.gltf", "indoors": false, "collider": "none" },
 
         // Not "indoors", as it is seen from outside, through the tail, with the
-        // Sun on the engines. What is outdoors cannot be stood on yet.
-        "hotbay":      { "file": "models/vera-rubin/vera_rubin_hotbay.gltf", "indoors": false, "collider": "none" },
+        // Sun on the engines.
+        "hotbay":      { "file": "models/vera-rubin/vera_rubin_hotbay.gltf", "indoors": false, "collider": "triangles" },
 
         "engineering": { "file": "models/vera-rubin/vera_rubin_engineering.gltf", "indoors": true, "collider": "triangles" },
         "cargo":       { "file": "models/vera-rubin/vera_rubin_cargo.gltf", "indoors": true, "collider": "triangles" },

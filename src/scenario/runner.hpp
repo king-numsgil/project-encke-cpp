@@ -39,6 +39,9 @@ namespace encke::scenario
         void   start(size_t index);
         size_t index() const { return index_; }
 
+        // One in the order they run, there while index is under their number.
+        Scenario const& at(size_t index) const { return scenarios_[index]; }
+
         Scenario const&              current() const { return scenarios_[index_]; }
         std::filesystem::path const& output() const { return outputs_[index_]; }
 

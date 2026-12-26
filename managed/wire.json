@@ -138,7 +138,7 @@
                 { "name": "node", "type": "utf8 const*", "doc": "The node of that model it goes at. Unused for the ship." },
                 { "name": "node_length", "type": "i32", "doc": "In bytes." },
                 { "name": "collider", "type": "ColliderKind", "doc": "For what is aboard." },
-                { "name": "indoors", "type": "bool", "doc": "Inside the hull: it collides aboard only, and no light from outside reaches it. One attached to another goes by that one's." },
+                { "name": "indoors", "type": "bool", "doc": "Inside the hull, where no light from outside reaches it. One attached to another goes by that one's." },
                 { "name": "x", "type": "f64", "doc": "Where its origin goes in the ship's frame, metres. Unused for an attached one." },
                 { "name": "y", "type": "f64", "doc": "See x." },
                 { "name": "z", "type": "f64", "doc": "See x." }

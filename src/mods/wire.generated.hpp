@@ -252,8 +252,8 @@ namespace encke::mods::wire
         i32 node_length;
         // For what is aboard.
         ColliderKind collider;
-        // Inside the hull: it collides aboard only, and no light from outside reaches it. One
-        // attached to another goes by that one's.
+        // Inside the hull, where no light from outside reaches it. One attached to another goes by
+        // that one's.
         bool indoors;
         // Where its origin goes in the ship's frame, metres. Unused for an attached one.
         f64 x;
