@@ -78,13 +78,15 @@ namespace encke
         {
             registry.emplace<physics::StaticCollider>(
                 entity, physics::StaticCollider{
-                            .shape = physics::StaticCollider::Shape::Box, .mesh = nullptr, .space = entt::null, .world = true});
+                            .shape = physics::StaticCollider::Shape::Box, .mesh = nullptr, .space = entt::null, .world = true,
+                            .order = 0});
         }
         else if (mesh == sphere_mesh)
         {
             registry.emplace<physics::StaticCollider>(
                 entity, physics::StaticCollider{
-                            .shape = physics::StaticCollider::Shape::Sphere, .mesh = nullptr, .space = entt::null, .world = true});
+                            .shape = physics::StaticCollider::Shape::Sphere, .mesh = nullptr, .space = entt::null, .world = true,
+                            .order = 0});
         }
         return entity;
     }

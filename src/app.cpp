@@ -419,8 +419,13 @@ namespace encke
             scene_.update(seconds, assets_);
 
             // Colliders for model parts spawned by the update, at the world
-            // transforms it composed, before the next frame's step.
-            physics_.add_static_colliders(scene_.registry);
+            // transforms it composed, before the next frame's step. All at
+            // once, when the last model is in: made in the batches the files
+            // happen to load in, things come to rest a hair apart.
+            if (!scene_.spawning())
+            {
+                physics_.add_static_colliders(scene_.registry);
+            }
 
             draw_ui();
             using Instruments = instruments::Instruments;

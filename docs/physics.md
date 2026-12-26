@@ -105,8 +105,15 @@ The `collision_lod` scenario setting overrides it.
   with their subtrees, and so are nodes named by `no_collision`.
 - Colliders sit on child entities, so `add_static_colliders` reads
   `WorldTransform`. It runs after startup's `propagate_transforms` and again
-  after every `Scene::update`, making bodies for each `StaticCollider`
-  without a `StaticBody` yet. Shapes are cached by mesh and scale.
+  after every `Scene::update` that leaves no model still to spawn, making
+  bodies for each `StaticCollider` without a `StaticBody` yet. Shapes are
+  cached by mesh and scale.
+- All of a scene's models are taken in at once, in the order of
+  `StaticCollider::order`, which comes from where a part is in its ship's
+  files. Taken as each file loaded, the batches and the entities' order
+  depended on what was loaded already, and a character came to rest a hair
+  apart in a scenario run alone and after another. Until the last model has
+  loaded, nothing aboard is solid.
 
 ## Ships: a physics space aboard
 

@@ -90,6 +90,11 @@ namespace encke
         // it.
         bool indoors = false;
 
+        // Its place among the models of its ship, from which its colliders get
+        // theirs (physics::StaticCollider::order). An attachment's or a
+        // marker's comes from this and the node it is at.
+        u64 order = 0;
+
         // Further models spawned at named nodes of this one, at its scale
         // and luminance: a placement node carrying no geometry of its own,
         // such as a ship's seat.

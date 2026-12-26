@@ -301,6 +301,7 @@ namespace encke
                       .collide_in_world = true,
                       .shapes_ship      = entt::null,
                       .indoors          = false,
+                      .order            = 0,
                       .attachments      = {},
                       .inside           = {},
                   });

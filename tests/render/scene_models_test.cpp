@@ -3,6 +3,7 @@
 #include "render/scene.hpp"
 
 #include "assets/small_models.hpp"
+#include "physics/components.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -143,5 +144,55 @@ namespace encke
             return drawn;
         };
         CHECK(order(true) == order(false));
+    }
+
+    // A marker's model is spawned an update after the one it is in, so what is
+    // spawned before it depends on what has loaded by then, and so do entities.
+    TEST_CASE("colliders keep their places in line, however the models load", "[scene]")
+    {
+        Folder const folder;
+        folder.add("host", kHost, 3, "skin.png");
+        folder.add("seat", kTriangle, 1, "skin.png");
+        folder.add("late", R"({ "name": "part", "mesh": 0, "translation": [9, 0, 0] })", 1, "skin.png");
+
+        // Along x, in line; and the same by entity.
+        auto const line = [&](bool together) {
+            AssetManager assets;
+            Scene        scene;
+            assets.start();
+            auto const spawn = [&](char const* name, u64 order) {
+                ModelSpawn model = spawn_of(assets.load_model(folder.file(name)));
+                model.collision  = ModelSpawn::Collision::Mesh;
+                model.order      = order;
+                scene.spawn(f64vec3{0.0}, kUpright, model);
+            };
+            spawn("host", 1);
+            if (!together)
+            {
+                REQUIRE(load_all(assets));
+                REQUIRE(spawn_all(scene, assets));
+            }
+            spawn("late", 2);
+            REQUIRE(load_all(assets));
+            REQUIRE(spawn_all(scene, assets));
+
+            vector<std::pair<u64, f64>> by_order;
+            vector<std::pair<u64, f64>> by_entity;
+            for (auto const [entity, world, collider] :
+                 scene.registry.view<WorldTransform const, physics::StaticCollider const>().each())
+            {
+                by_order.emplace_back(collider.order, world.position.x);
+                by_entity.emplace_back(entt::to_entity(entity), world.position.x);
+            }
+            std::ranges::sort(by_order);
+            std::ranges::sort(by_entity);
+            CHECK(by_order.size() == 4);
+            CHECK(std::ranges::adjacent_find(by_order, {}, &std::pair<u64, f64>::first) == by_order.end());
+            return std::pair{by_order, by_entity};
+        };
+        auto const together = line(true);
+        auto const apart    = line(false);
+        CHECK(together.first == apart.first);
+        CHECK(together.second != apart.second);
     }
 }

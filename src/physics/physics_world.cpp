@@ -285,8 +285,11 @@ namespace encke::physics
         vector<entt::entity> made;
         u32                  bodies = 0;
         u32                  failed = 0;
-        for (entt::entity const entity :
-             in_entity_order(registry.view<StaticCollider const, WorldTransform const>(entt::exclude<StaticBody>)))
+        vector<entt::entity> waiting =
+            in_entity_order(registry.view<StaticCollider const, WorldTransform const>(entt::exclude<StaticBody>));
+        std::ranges::stable_sort(waiting, {},
+                                 [&](entt::entity e) { return registry.get<StaticCollider>(e).order; });
+        for (entt::entity const entity : waiting)
         {
             StaticCollider const& collider = registry.get<StaticCollider>(entity);
             WorldTransform const& world    = registry.get<WorldTransform>(entity);

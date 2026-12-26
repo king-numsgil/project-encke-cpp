@@ -102,6 +102,11 @@ namespace encke::physics
         // ship's.
         entt::entity space = entt::null;
         bool         world = true;
+
+        // Its place in line among those taken in at once, lowest first, and by
+        // entity where alike. A model's parts have one from where they are in
+        // its files, since their entities come in whatever order files load.
+        u64 order = 0;
     };
 
     // On an entity with a StaticCollider once its bodies have been made, so

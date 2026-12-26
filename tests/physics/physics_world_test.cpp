@@ -229,7 +229,8 @@ namespace encke::physics
         registry.emplace<StaticCollider>(floor, StaticCollider{.shape = StaticCollider::Shape::Box,
                                                                .mesh  = nullptr,
                                                                .space = ship,
-                                                               .world = false});
+                                                               .world = false,
+                                                               .order = 0});
         propagate_transforms(registry);
         WorldTransform const ship_world = registry.get<WorldTransform>(ship);
         auto const           in_ship    = [&](f64vec3 const& local) { return ship_world.position + turn * local; };

@@ -12,6 +12,22 @@
 // A loaded model's nodes as entities.
 namespace encke
 {
+    namespace
+    {
+        // A place in line under `parent`'s, the same on every run, and no other
+        // child's or part's but by a rare chance (SplitMix64's mixing).
+        u64 order_under(u64 parent, u64 child)
+        {
+            u64 mixed = parent * 0x9e3779b97f4a7c15u + child + 1u;
+            mixed     = (mixed ^ (mixed >> 30u)) * 0xbf58476d1ce4e5b9u;
+            mixed     = (mixed ^ (mixed >> 27u)) * 0x94d049bb133111ebu;
+            return mixed ^ (mixed >> 31u);
+        }
+
+        // Models on a node count from here, clear of the parts.
+        constexpr u64 kFirstModelChild = u64{1} << 32u;
+    }
+
     void Scene::instantiate(entt::entity root, Model const& model, ModelSpawn const& spawn)
     {
         f64vec3 const extent = model.max - model.min;
@@ -30,6 +46,7 @@ namespace encke
         // the time it is reached, and whether its parent collides.
         vector<entt::entity> nodes(model.nodes.size(), entt::entity{entt::null});
         vector<u8>           solid(model.nodes.size(), 0);
+        u64                  colliders = 0;
         for (size_t index = 0; index < model.nodes.size(); ++index)
         {
             ModelNode const& node = model.nodes[index];
@@ -134,6 +151,7 @@ namespace encke
                                    .mesh  = part.collision,
                                    .space = spawn.collision_space,
                                    .world = spawn.collide_in_world,
+                                   .order = order_under(spawn.order, colliders++),
                                });
                 }
             }
@@ -149,9 +167,9 @@ namespace encke
                 log::warn("scene: no node %s to attach a model to", attachment.node.c_str());
                 continue;
             }
+            size_t const       at    = static_cast<size_t>(found - model.nodes.begin());
             entt::entity const child = registry.create();
-            registry.emplace<Transform>(
-                child, Transform{.parent = nodes[static_cast<size_t>(found - model.nodes.begin())]});
+            registry.emplace<Transform>(child, Transform{.parent = nodes[at]});
             registry.emplace<ModelSpawn>(child, ModelSpawn{
                                                     .model        = attachment.model,
                                                     .scale        = scale,
@@ -164,6 +182,7 @@ namespace encke
                                                     .collide_in_world = spawn.collide_in_world,
                                                     .shapes_ship      = spawn.shapes_ship,
                                                     .indoors          = spawn.indoors,
+                                                    .order = order_under(spawn.order, kFirstModelChild + at),
                                                     .attachments      = {},
                                                     .inside           = {},
                                                 });
@@ -198,6 +217,7 @@ namespace encke
                                                     .collide_in_world = spawn.collide_in_world,
                                                     .shapes_ship      = spawn.shapes_ship,
                                                     .indoors          = spawn.indoors,
+                                                    .order = order_under(spawn.order, kFirstModelChild + index),
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });

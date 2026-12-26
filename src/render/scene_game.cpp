@@ -153,6 +153,7 @@ namespace encke
                 .collide_in_world = false,
                 .shapes_ship      = root,
                 .indoors          = model.indoors,
+                .order            = (u64{plan.id} << 32u) + index,
                 .attachments      = {},
                 .inside           = {},
             };
@@ -254,6 +255,7 @@ namespace encke
                                   .collide_in_world = false,
                                   .shapes_ship      = entt::null,
                                   .indoors          = indoors,
+                                  .order            = 0,
                                   .attachments      = {},
                                   .inside           = {},
                               }));
