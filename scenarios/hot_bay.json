@@ -1,0 +1,28 @@
+// The Vera Rubin's hot bay by the light of its four lamps ("lights" in
+// mods/base/ships/vera_rubin.json), and how much of it shows from outside.
+// Positions are in her frame, +Y the bow, the tail at 0; the gratings are at y 1,
+// 4.3 and 7.6. The planetshine scenarios look at the same bay with her lamps off.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false, "ev100": 11 },
+    "steps": [
+        // Eye height on each platform, then down past all three.
+        { "op": "camera", "position": [2.6, 9.4, -2.6], "target": [-3, 8.6, 1.5], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "top.png" },
+        { "op": "camera", "position": [2.6, 6.0, -2.6], "target": [-3, 5.4, 1.5], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "middle.png" },
+        { "op": "camera", "position": [3.4, 2.7, -3.4], "target": [-3, 2.0, -3.6], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "bottom.png" },
+        { "op": "camera", "position": [2.6, 9, -2.6], "target": [-1, 4, 1], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "down.png" },
+
+        // Up at the tail, exposed for daylight.
+        { "op": "set", "ev100": 13 },
+        { "op": "camera", "position": [6, -14, -14], "target": [0, 2, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "tail.png" }
+    ]
+}

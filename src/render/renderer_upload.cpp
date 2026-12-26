@@ -341,6 +341,19 @@ namespace encke
                                   static_cast<f32>(static_cast<f64>(illuminance) * sun_up / kPi);
         f32vec3 const sky       = ground * surroundings.sky_fill;
 
+        // The planet's own light, away from it. The blur is the width of the
+        // planet's disc at `reach` metres; capped, it is that at fewer.
+        Planetlight const planet      = render_list_.planet.value_or(Planetlight{});
+        f64vec3 const     planet_view = f64vec3{view * f64vec4{planet.direction, 0.0}};
+        f64 const         planet_tan  =
+            planet.sin_radius / std::sqrt(std::max(1.0 - planet.sin_radius * planet.sin_radius, 1e-9));
+        f64 const planet_blur  = std::min(tuning.planetshine.shadow_reach * planet_tan, tuning.planetshine.shadow_blur);
+        f64 const planet_reach = planet_tan > 0.0 ? planet_blur / planet_tan : 0.0;
+
+        // One with air, when it is the air drawn, shines as it is drawn.
+        bool const planet_air = render_list_.planet.has_value() && atmosphere_.drawn() &&
+                                render_list_.atmosphere->centre == planet.centre;
+
         // The extract has already capped both at the buffers' sizes.
         u32 const light_count  = static_cast<u32>(render_list_.lights.size());
         u32 const object_count = static_cast<u32>(render_list_.objects.size());
@@ -372,10 +385,11 @@ namespace encke
             .cluster_grid  = u32vec4{kClustersX, kClustersY, kClustersZ, kMaxLightsPerCluster},
             .sun_direction = f32vec4{f32vec3{glm::normalize(sun_view)}, 0.0f},
             .sun_radiance  = f32vec4{star.colour * illuminance, 0.0f},
-            .env_up        = f32vec4{f32vec3{up_view}, 0.0f},
+            .env_up        = f32vec4{f32vec3{up_view}, render_list_.ambient_share},
             .env_sky       = f32vec4{sky, 0.0f},
             .env_ground    = f32vec4{ground, 0.0f},
-            .counts        = u32vec4{light_count, shadow_plan.cascade_count, kMaxObjects, 0u},
+            .counts        = u32vec4{light_count, shadow_plan.cascade_count, kMaxObjects,
+                                     shadow_plan.planet ? config::kPlanetShadowView : gpu::kNoShadow},
             // The cascades were fitted to the main view; any other picks by
             // which map holds each pixel.
             .shadow        = f32vec4{shadow_far, shadow_far * (1.0f - tuning.shadows.fade_fraction),
@@ -412,6 +426,9 @@ namespace encke
             .instruments     = f32vec4{tuning.instruments.luminance,static_cast<f32>(instruments::kAtlasWidth),
                                        static_cast<f32>(instruments::kAtlasHeight), 0.0f},
             .dome_region     = instruments::uv_region(instruments::kDome),
+            .planet_direction = f32vec4{f32vec3{glm::normalize(planet_view)}, static_cast<f32>(planet.sin_radius)},
+            .planet_radiance  = f32vec4{planet.radiance, planet_air ? 1.0f - render_list_.ambient_share : 0.0f},
+            .planet_shadow    = f32vec4{static_cast<f32>(planet_blur), static_cast<f32>(planet_reach), 0.0f, 0.0f},
         };
         std::memcpy(buffers.frame.mapped(), &frame, sizeof(frame));
 
@@ -420,7 +437,7 @@ namespace encke
         // cancels; composed in f64, only the small result is narrowed.
         f64mat4 const view_to_world = glm::inverse(view);
 
-        u32 const   shadow_view_count = shadow_plan.cascade_count + shadow_plan.spot_count;
+        u32 const   shadow_view_count = shadow_plan.view_count();
         auto* const shadow_views      = static_cast<gpu::ShadowView*>(buffers.shadow_views.mapped());
         auto* const draws             = static_cast<VkDrawIndexedIndirectCommand*>(buffers.draws.mapped());
         target.gbuffer_draws          = 0;
@@ -648,7 +665,7 @@ namespace encke
             {
                 if (shadow_plan.spot_lights[slot] == index)
                 {
-                    shadow = config::kCascadeCount + slot;
+                    shadow = config::kFirstSpotView + slot;
                 }
             }
 
@@ -659,8 +676,8 @@ namespace encke
                                                light.cos_outer},
                 .cos_inner           = light.cos_inner,
                 .shadow              = shadow,
+                .reach               = static_cast<u32>(light.reach),
                 .pad0                = 0,
-                .pad1                = 0,
             };
             std::memcpy(&lights[index], &gpu_light, sizeof(gpu_light));
         }

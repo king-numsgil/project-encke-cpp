@@ -55,6 +55,10 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.Equal(3 * 9.80665, ship.Limits!.DriveAcceleration);
         Assert.All(ship.Plan.Models, m => Assert.True(File.Exists(m.File)));
 
+        // Her lamps are in the hot bay, under Engineering's floor.
+        Assert.Equal(4, ship.Plan.Lights!.Count);
+        Assert.All(ship.Plan.Lights, l => Assert.InRange(l.At.Y, 0, 11.4));
+
         // The seats are at nodes of the cockpit's file.
         ShipModelPlan[] seats = [.. ship.Plan.Models.Where(m => m.On is not null)];
         Assert.Equal(["Seat_Pilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"], seats.Select(m => m.Node));
@@ -111,6 +115,11 @@ public sealed class ShipbuildingTests : IDisposable
         string message = Assert.Throws<InvalidDataException>(() => SceneBuilder.Build(game, new SimWorld("field"))).Message;
         Assert.Contains("scenes/field.json: ships, \"torchship\"", message);
         Assert.Contains("no ground", message);
+
+        // A lamp must reach somewhere.
+        ShipPlan dark = new Shipyard(game).Build("base:vera_rubin").Plan with { Lights = [new ShipLightPlan(default, new Vec3(1, 1, 1), 100, 0, false)] };
+        Assert.Contains("a ship's light", Assert.Throws<ArgumentException>(
+            () => space.AddShip(dark, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))))).Message);
 
         space.Close();
         Assert.Throws<InvalidOperationException>(() => space.OnGround(default));

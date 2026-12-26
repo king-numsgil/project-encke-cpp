@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace encke
 {
@@ -123,6 +124,56 @@ namespace encke
             plan.cascade_count = config::kCascadeCount;
         }
 
+        // One orthographic map around every caster. Centred on them and not
+        // snapped to the world, so its texels ride along with a flying ship.
+        void plan_planet(CameraView const& camera, optional<Planetlight> const& planet,
+                         span<RenderObject const> objects, ShadowPlan& plan)
+        {
+            plan.planet = false;
+            plan.views[config::kPlanetShadowView] = ShadowMapView{};
+            if (!planet.has_value())
+            {
+                return;
+            }
+
+            f64vec3 low{std::numeric_limits<f64>::infinity()};
+            f64vec3 high{-std::numeric_limits<f64>::infinity()};
+            for (RenderObject const& object : objects)
+            {
+                if (casts_planet_shadow(object, camera.position))
+                {
+                    low         = glm::min(low, object.bounds_centre - object.bounds_radius);
+                    high        = glm::max(high, object.bounds_centre + object.bounds_radius);
+                    plan.planet = true;
+                }
+            }
+            if (!plan.planet)
+            {
+                return;
+            }
+
+            f64vec3 const centre = (low + high) * 0.5;
+            f64           radius = 0.0;
+            for (RenderObject const& object : objects)
+            {
+                if (casts_planet_shadow(object, camera.position))
+                {
+                    radius = std::max(radius, glm::length(object.bounds_centre - centre) + object.bounds_radius);
+                }
+            }
+
+            f64vec3 right;
+            f64vec3 up;
+            basis(-planet->direction, right, up);
+
+            ShadowMapView& map = plan.views[config::kPlanetShadowView];
+            map.light_view     = glm::lookAt(centre + planet->direction * radius, centre, up);
+            // Near and far swapped: reversed-Z, 1.0 at the eye.
+            map.projection = glm::orthoRH_ZO(-radius, radius, -radius, radius, 2.0 * radius, 0.0);
+            map.extent     = radius;
+            map.texel      = 2.0 * radius / static_cast<f64>(config::kPlanetShadowResolution);
+        }
+
         void plan_spots(CameraView const& camera, span<RenderLight const> lights, f64 aspect,
                         ShadowPlan& plan)
         {
@@ -187,7 +238,7 @@ namespace encke
                 f64 const strength =
                     std::clamp((light.shadow_range - candidates[slot].distance) / fade_length, 0.0, 1.0);
 
-                ShadowMapView& map = plan.views[config::kCascadeCount + slot];
+                ShadowMapView& map = plan.views[config::kFirstSpotView + slot];
                 map.light_view = glm::lookAt(spot.position, spot.position + spot.direction, up);
                 // Near and far swapped: reversed-Z, 1.0 at the near plane.
                 map.projection   = glm::perspectiveRH_ZO(fov, 1.0, range, config::render().shadows.spot_near);
@@ -219,10 +270,22 @@ namespace encke
         return std::abs(p.x) - radius <= extent && std::abs(p.y) - radius <= extent;
     }
 
-    void plan_shadows(CameraView const& camera, f64vec3 const& to_sun,
-                      span<RenderLight const> lights, f64 aspect, ShadowPlan& plan)
+    bool casts_planet_shadow(RenderObject const& object, f64vec3 const& camera)
+    {
+        // Mesh bounds are empty until the mesh is known. A body without terrain
+        // is a plain sphere, told by its size.
+        f64 const distance = config::render().planetshine.shadow_distance;
+        return !object.indoors && !object.geomorph.has_value() && !object.body_map.has_value() &&
+               object.bounds_radius > 0.0 && object.bounds_radius < distance &&
+               glm::length(object.bounds_centre - camera) - object.bounds_radius <= distance;
+    }
+
+    void plan_shadows(CameraView const& camera, f64vec3 const& to_sun, optional<Planetlight> const& planet,
+                      span<RenderObject const> objects, span<RenderLight const> lights, f64 aspect,
+                      ShadowPlan& plan)
     {
         plan_cascades(camera, to_sun, aspect, plan);
+        plan_planet(camera, planet, objects, plan);
         plan_spots(camera, lights, aspect, plan);
     }
 }

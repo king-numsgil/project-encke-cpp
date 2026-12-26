@@ -89,6 +89,22 @@ namespace encke
         f64     altitude = 0.0;        // over the body's radius, metres
     };
 
+    // Starlight a body sends on to a point: a sphere wide in its sky, of one
+    // radiance all over, which is the mean of what it shows there.
+    struct Planetlight
+    {
+        f64vec3 centre{0.0};                 // the body's
+        f64vec3 direction{0.0, -1.0, 0.0};   // toward it, unit
+        f64     sin_radius = 0.0;            // sine of its angular radius
+        f32vec3 radiance{0.0f};              // linear, cd/m^2; zero with its night side turned
+    };
+
+    // The light of the body giving the most at `point`, or nullopt with no
+    // body. Its ground is Lambertian and lit by the star, so distance and phase
+    // are both in it; its air is not, which the renderer adds. Reads
+    // WorldTransform, so after propagate_transforms.
+    optional<Planetlight> planetlight_at(entt::registry const& registry, f64vec3 const& point);
+
     // The star giving the most illuminance at `point`, or nullopt with no
     // star. Reads WorldTransform, so after propagate_transforms.
     optional<Starlight> starlight_at(entt::registry const& registry, f64vec3 const& point);

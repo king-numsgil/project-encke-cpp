@@ -115,6 +115,63 @@ public float sun_visibility(float3 position, float3 normal, GpuFrame frame)
     return lerp(lit, 1.0f, fade);
 }
 
+static const uint kPlanetTaps = 16u;
+
+// How much of the planet a point on a surface sees, 0 to 1, out of its one map.
+//
+// Each tap stands for a ray toward one part of the planet's disc, and counts by
+// how squarely the surface faces that ray. Rays under the surface's own horizon
+// do not count, so the outside of a hull's flank looks out past the hull, and
+// the inside of the same wall looks only at what is over the hull's floor. The
+// tap is raised toward the planet just as far as it takes to clear the
+// surface's own plane, up to the length of the ray.
+//
+// `noise`, 0 to 1, turns the taps, for TAA to average.
+public float planet_visibility(float3 position, float3 normal, float noise, GpuFrame frame)
+{
+    if (frame.counts.w == kNoShadow)
+    {
+        return 1.0f;
+    }
+
+    GpuShadowView          view    = load_shadow_view(frame.counts.w);
+    Texture2D<float4>      map     = g_textures[NonUniformResourceIndex(view.image.x)];
+    SamplerComparisonState compare = g_compare_samplers[NonUniformResourceIndex(push.shadow_sampler)];
+
+    float3 axis    = frame.planet_direction.xyz;
+    float3 side    = normalize(abs(axis.y) < 0.9f ? cross(axis, float3(0.0f, 1.0f, 0.0f))
+                                                  : cross(axis, float3(1.0f, 0.0f, 0.0f)));
+    float3 other   = cross(side, axis);
+    float  blur    = frame.planet_shadow.x;
+    float  reach   = frame.planet_shadow.y;
+    float  texel   = view.params.y;
+    float  n_dot_a = dot(normal, axis);
+    float3 origin  = position + (normal * frame.shadow.z + axis) * texel;
+
+    float seen  = 0.0f;
+    float total = 0.0f;
+    for (uint i = 0; i < kPlanetTaps; ++i)
+    {
+        // Vogel's spiral, which covers a disc evenly.
+        float  radius = blur * sqrt((float(i) + 0.5f) / float(kPlanetTaps));
+        float  angle  = float(i) * 2.39996323f + noise * 6.28318531f;
+        float3 across = (side * cos(angle) + other * sin(angle)) * radius;
+
+        float over   = dot(normal, across);
+        float weight = (n_dot_a * reach + over) / sqrt(reach * reach + radius * radius);
+        if (weight <= 0.0f)
+        {
+            continue;
+        }
+
+        float  raise = n_dot_a > 1e-3f ? clamp(-over / n_dot_a, 0.0f, reach) : 0.0f;
+        float4 clip  = mul(view.view_to_clip, float4(origin + across + axis * raise, 1.0f));
+        seen  += weight * map.SampleCmpLevelZero(compare, ndc_to_uv(clip.xy), clip.z);
+        total += weight;
+    }
+    return total > 0.0f ? seen / total : 0.0f;
+}
+
 public float spot_visibility(uint index, float3 position, float3 normal, GpuFrame frame)
 {
     GpuShadowView view = load_shadow_view(index);

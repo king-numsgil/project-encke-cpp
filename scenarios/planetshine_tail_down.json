@@ -1,0 +1,18 @@
+// As planetshine.json, but with the Vera Rubin standing on her tail over the
+// Earth, which shines up through the tail's doors into the hot bay. The same
+// cameras in her frame, and the same exposures.
+{
+    "settings": { "scene": "space", "game": "space_tail_down", "stats": false, "frame_limit": false, "ev100": 13, "lamps": false },
+    "steps": [
+        { "op": "camera", "position": [45, 17, 0], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "side.png" },
+        { "op": "camera", "position": [6, -14, -14], "target": [0, 2, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "tail.png" },
+        { "op": "set", "ev100": 10 },
+        { "op": "camera", "position": [2.6, 9, -2.6], "target": [-1, 4, 1], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "hot_bay.png" }
+    ]
+}

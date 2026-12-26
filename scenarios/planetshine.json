@@ -1,0 +1,30 @@
+// The Earth's light on the Vera Rubin, 400 km up and close to level: on her
+// belly, round her flanks, and hardly any in the hot bay, whose doors look at
+// the horizon. planetshine_tail_down.json has her standing on her tail. Positions
+// are in her frame, +Y the bow, the tail at 0; her nose is 20 degrees under
+// level. The exposure is pinned, so that captures compare.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false, "ev100": 13, "lamps": false },
+    "steps": [
+        // From both sides, off her axis and square to it.
+        { "op": "camera", "position": [0, 17, -45], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "back.png" },
+        { "op": "camera", "position": [0, 17, 45], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "front.png" },
+        { "op": "camera", "position": [45, 17, 0], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "side.png" },
+
+        // Up at the tail's doors, then from inside the hot bay.
+        { "op": "camera", "position": [6, -14, -14], "target": [0, 2, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "tail.png" },
+        // There three stops brighter, or there would be nothing to see.
+        { "op": "set", "ev100": 10 },
+        { "op": "camera", "position": [2.6, 9, -2.6], "target": [-1, 4, 1], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "hot_bay.png" }
+    ]
+}

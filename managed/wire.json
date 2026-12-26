@@ -145,6 +145,21 @@
             ]
         },
         {
+            "name": "ShipLight",
+            "doc": "A lamp fixed to a ship, shining every way. Nothing is drawn where it is, and it casts no shadow.",
+            "fields": [
+                { "name": "x", "type": "f64", "doc": "Where, in the ship's frame, metres." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "red", "type": "f32", "doc": "Of its light, linear." },
+                { "name": "green", "type": "f32", "doc": "See red." },
+                { "name": "blue", "type": "f32", "doc": "See red." },
+                { "name": "intensity", "type": "f32", "doc": "Candela." },
+                { "name": "radius", "type": "f32", "doc": "Metres past which it lights nothing." },
+                { "name": "indoors", "type": "bool", "doc": "It lights only models that are indoors, and otherwise only those that are not." }
+            ]
+        },
+        {
             "name": "Viewpoint",
             "doc": "Where something looks from, in the ship's frame.",
             "fields": [
@@ -184,7 +199,9 @@
                 { "name": "models", "type": "ShipModel const*", "doc": "What it is made from. The first is attached to nothing." },
                 { "name": "model_count", "type": "i32", "doc": "How many, at least one." },
                 { "name": "pilot_eye", "type": "Viewpoint const*", "doc": "The pilot's, or null for a ship with no seat to fly from." },
-                { "name": "sensor", "type": "Viewpoint const*", "doc": "What the view domes show, or null." }
+                { "name": "sensor", "type": "Viewpoint const*", "doc": "What the view domes show, or null." },
+                { "name": "lights", "type": "ShipLight const*", "doc": "Its lamps, or null for none." },
+                { "name": "light_count", "type": "i32", "doc": "How many." }
             ]
         },
         {

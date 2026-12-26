@@ -60,7 +60,8 @@ namespace encke
             !sky_view_lut_.init(allocator, device,
                                 {VK_FORMAT_R16G16B16A16_SFLOAT, usage, VK_IMAGE_ASPECT_COLOR_BIT, "sky-view LUT"},
                                 VkExtent2D{config::kSkyViewLutWidth, config::kSkyViewLutHeight}) ||
-            !ambient_.init_device(allocator, device, 2 * sizeof(f32vec4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT))
+            // The sky's radiance, the ground's, the planet's.
+            !ambient_.init_device(allocator, device, 3 * sizeof(f32vec4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT))
         {
             return false;
         }

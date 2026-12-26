@@ -16,9 +16,11 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Slots">Where its modules go, by the slot's name.</param>
 /// <param name="PilotEye">Where the pilot's eyes are, in the ship's frame.</param>
 /// <param name="Sensor">What its view domes show.</param>
+/// <param name="Lights">Its lamps, by a name of their own, or none.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
-    OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null);
+    OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
+    OrderedDictionary<string, ShipLightPlan>? Lights = null);
 
 /// <summary>
 /// A place for a module: for a piece of equipment, or, on a hull that has one,

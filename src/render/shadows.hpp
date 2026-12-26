@@ -32,15 +32,27 @@ namespace encke
 
     struct ShadowPlan
     {
-        // Cascades first, nearest to farthest, then the chosen spots.
+        // Cascades first, nearest to farthest, then the planet's, then the
+        // chosen spots.
         array<ShadowMapView, config::kShadowViewCount> views{};
         u32 cascade_count = 0;
         u32 spot_count    = 0;
 
+        // Whether the planet's light has anything to shadow it. Its map is
+        // drawn either way, empty without.
+        bool planet = false;
+
         // Index into the frame's RenderList::lights behind spot view
-        // kCascadeCount + i.
+        // kFirstSpotView + i.
         array<u32, config::kMaxShadowedSpots> spot_lights{};
+
+        // Every map drawn this frame is before this one.
+        u32 view_count() const { return config::kFirstSpotView + spot_count; }
     };
+
+    // Whether an object goes in the planet's map: an outdoor model near the
+    // camera. Never the ground, which is the light.
+    bool casts_planet_shadow(RenderObject const& object, f64vec3 const& camera);
 
     // Whether a view-space sphere reaches into the camera's frustum, given
     // the projection's focal lengths, [0][0] and [1][1].
@@ -49,7 +61,10 @@ namespace encke
     // Fits the sun's cascades to the camera's frustum, texel-snapped so they
     // do not shimmer as the camera moves, and picks which of `lights`, the
     // frame's extracted ones, get a map this frame.
-    // `to_sun` is the direction toward the star, world space, unit.
-    void plan_shadows(CameraView const& camera, f64vec3 const& to_sun,
-                      span<RenderLight const> lights, f64 aspect, ShadowPlan& plan);
+    // `to_sun` is the direction toward the star, world space, unit. The planet's
+    // map, when `planet` gives light, is fitted around what of `objects` casts in
+    // it.
+    void plan_shadows(CameraView const& camera, f64vec3 const& to_sun, optional<Planetlight> const& planet,
+                      span<RenderObject const> objects, span<RenderLight const> lights, f64 aspect,
+                      ShadowPlan& plan);
 }

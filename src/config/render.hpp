@@ -45,6 +45,15 @@ namespace encke::config
             f32 normal_offset;
         };
 
+        struct Planetshine
+        {
+            f64 fade_low;
+            f64 fade_high;
+            f64 shadow_distance;
+            f64 shadow_blur;
+            f64 shadow_reach;
+        };
+
         struct Taa
         {
             u32 jitter_count;
@@ -73,6 +82,7 @@ namespace encke::config
         f32           max_anisotropy;
         f64           sun_angular_radius;
         Shadows       shadows;
+        Planetshine   planetshine;
         Taa           taa;
         Exposure      exposure;
     };

@@ -15,14 +15,20 @@
 import lib.atmosphere;
 import lib.bindless;
 import lib.cluster;
+import lib.cutout;
 import lib.gpu_types;
 import lib.normal;
 import lib.pbr;
 import lib.screen;
 import lib.shadow;
 
-float3 shade_light(Surface surface, float3 position, GpuLight light, GpuFrame frame)
+float3 shade_light(Surface surface, float3 position, bool indoors, GpuLight light, GpuFrame frame)
 {
+    if (light.reach == (indoors ? 2u : 1u))
+    {
+        return 0.0f;
+    }
+
     float3 to_light = light.position_radius.xyz - position;
     float  distance = length(to_light);
     float  radius   = light.position_radius.w;
@@ -103,7 +109,8 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     float3 sun_light  = frame.sun_radiance.rgb;
     float3 env_sky    = frame.env_sky.rgb;
     float3 env_ground = frame.env_ground.rgb;
-    if (hdr[pixel].a <= 0.0f)
+    bool   indoors    = hdr[pixel].a <= 0.0f;
+    if (indoors)
     {
         // Indoors: nothing from outside, the sun included, but the cabin's
         // own light from every side.
@@ -120,7 +127,31 @@ void compute_main(uint3 id : SV_DispatchThreadID)
         sun_light *= sun_transmittance(frame, a, position * 0.001f);
     }
 
+    // Far over a planet its own light takes the environment's place, and has a
+    // direction and a shadow.
+    float3 planet_light = 0.0f;
+    if (!indoors)
+    {
+        env_sky      *= frame.env_up.w;
+        env_ground   *= frame.env_up.w;
+        planet_light  = frame.planet_radiance.rgb;
+        if (frame.planet_radiance.w > 0.0f && atmosphere_present(frame))
+        {
+            planet_light = asfloat(g_rw_buffers[NonUniformResourceIndex(load_atmosphere(frame).handles.z)].Load3(32u));
+        }
+    }
+
     float3 lit = shade_environment(surface, frame.env_up.xyz, env_sky, env_ground);
+
+    if (any(planet_light > 0.0f))
+    {
+        float3 planet = shade_planet(surface, frame.planet_direction.xyz, frame.planet_direction.w, planet_light);
+        if (any(planet > 0.0f))
+        {
+            float noise  = cutout_noise(float2(pixel), frame.post.y);
+            lit         += planet * planet_visibility(position, surface.normal, noise, frame);
+        }
+    }
 
     float3 sun = frame.sun_direction.xyz;
     if (any(sun_light > 0.0f) && dot(surface.normal, sun) > 0.0f)
@@ -132,7 +163,7 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     {
         for (uint light = 0; light < frame.counts.x; ++light)
         {
-            lit += shade_light(surface, position, load_light(light), frame);
+            lit += shade_light(surface, position, indoors, load_light(light), frame);
         }
     }
     else
@@ -144,7 +175,7 @@ void compute_main(uint3 id : SV_DispatchThreadID)
         for (uint i = 0; i < count; ++i)
         {
             uint light = lists.Load((cluster * max_lights + i) * 4u);
-            lit += shade_light(surface, position, load_light(light), frame);
+            lit += shade_light(surface, position, indoors, load_light(light), frame);
         }
     }
 

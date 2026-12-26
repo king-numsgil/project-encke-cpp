@@ -171,6 +171,20 @@ namespace encke
             registry.get<Transform>(child).parent = root;
         }
 
+        for (ShipPlan::Lamp const& lamp : plan.lights)
+        {
+            entt::entity const entity = registry.create();
+            Transform          placed{.position = lamp.position};
+            placed.parent = root;
+            registry.emplace<Transform>(entity, placed);
+
+            Light& light    = registry.emplace<Light>(entity);
+            light.colour    = lamp.colour;
+            light.intensity = lamp.intensity;
+            light.radius    = lamp.radius;
+            light.reach     = lamp.indoors ? Light::Reach::Indoors : Light::Reach::Outdoors;
+        }
+
         // The player at this computer is aboard the first ship that is theirs.
         if (!plan.players || ship != entt::null)
         {

@@ -26,10 +26,12 @@ namespace encke::gpu
         f32vec4 sun_radiance;        // linear rgb, illuminance (lux) folded in
         // The environment, standing in for everything but the lights: sky
         // above the horizon, ground below. Filled and reflected by lighting.
-        f32vec4 env_up;              // view space, unit: away from the ground
+        f32vec4 env_up;              // view space, unit: away from the ground; w how much of the
+                                     // environment lights what is outdoors, 0 to 1
         f32vec4 env_sky;             // linear rgb radiance above the horizon
         f32vec4 env_ground;          // linear rgb radiance below it
-        u32vec4 counts;             // x light count, y cascade count, z max objects
+        u32vec4 counts;              // x light count, y cascade count, z max objects, w the planet's
+                                     // shadow view, or kNoShadow
         f32vec4 shadow;              // x shadow distance, y fade start, z normal offset (texels),
                                      // w 1 to take a pixel's cascade as the first whose map holds
                                      // it, 0 by its view depth against each cascade's far
@@ -94,6 +96,17 @@ namespace encke::gpu
         // Their part that lies over every view screen, in the screens' own
         // UVs: xy its corner in the image, zw its size, as UVs.
         f32vec4 dome_region;
+
+        // The planet's light on what is outdoors, encke::Planetlight: xyz
+        // toward it, view space, unit, w the sine of its angular radius; its
+        // linear rgb radiance, zero without one; and of its shadow, x the blur
+        // to each side and y how far off a caster gives that much, metres, zw
+        // unused. The radiance's w is over 0 when the planet is the one with
+        // the atmosphere: ambient_main then works the radiance out, air and
+        // all, and w is the share of it to use.
+        f32vec4 planet_direction;
+        f32vec4 planet_radiance;
+        f32vec4 planet_shadow;
     };
 
     // One end of a debug line, in view space like everything else. The
@@ -151,8 +164,8 @@ namespace encke::gpu
         f32vec4 direction_cos_outer; // view-space unit axis, w cos(outer half-angle)
         f32     cos_inner;           // cos(inner half-angle); full intensity inside
         u32     shadow;              // index into the shadow views, or kNoShadow
+        u32     reach;               // encke::Light::Reach: 0 everything, 1 what is indoors, 2 what is not
         u32     pad0;
-        u32     pad1;
     };
 
     inline constexpr u32 kNoShadow = ~0u;
@@ -284,7 +297,7 @@ namespace encke::gpu
         u32 tonemap;
     };
 
-    static_assert(sizeof(Frame) == 576);
+    static_assert(sizeof(Frame) == 624);
     static_assert(sizeof(DebugVertex) == 16);
     static_assert(sizeof(TerrainMaterial) == 48);
     static_assert(sizeof(Atmosphere) == 160);

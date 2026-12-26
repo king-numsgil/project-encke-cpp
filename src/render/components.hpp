@@ -143,5 +143,15 @@ namespace encke
         // and only if it wins one of the config::kMaxShadowedSpots slots.
         bool casts_shadow = false;
         f64  shadow_range = 40.0;
+
+        // What it lights, by Indoors: a lamp without a shadow shines through a
+        // ship's walls, and this keeps it to its own side of them.
+        enum class Reach : u32
+        {
+            Everything,
+            Indoors,
+            Outdoors,
+        };
+        Reach reach = Reach::Everything;
     };
 }

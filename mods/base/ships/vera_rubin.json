@@ -65,6 +65,20 @@
         "engines": { "fits": "vera_rubin_engines", "at": [0, 0, 0] }
     },
 
+    // Lamps, which her models have none of. "colour" is linear, "intensity" in
+    // candela, and "radius" how far it reaches: nothing stops it on the way there.
+    // It lights the models whose "indoors" is the same as its own.
+    //
+    // Four in the hot bay, until there is an editor to place them in: at the
+    // corners between the candles, two over the top platform and two over the
+    // middle one. Strong, since most of what they light is bare metal.
+    "lights": {
+        "hotbay_1": { "at": [3.8, 10.2, 3.8],   "colour": [1.0, 0.93, 0.82], "intensity": 100000, "radius": 11, "indoors": false },
+        "hotbay_2": { "at": [-3.8, 6.6, 3.8],   "colour": [1.0, 0.93, 0.82], "intensity": 100000, "radius": 11, "indoors": false },
+        "hotbay_3": { "at": [-3.8, 10.2, -3.8], "colour": [1.0, 0.93, 0.82], "intensity": 100000, "radius": 11, "indoors": false },
+        "hotbay_4": { "at": [3.8, 6.6, -3.8],   "colour": [1.0, 0.93, 0.82], "intensity": 100000, "radius": 11, "indoors": false }
+    },
+
     // The middle of the pilot's view dome: the node Seat_Pilot, and the dome's
     // "eye" from there.
     "pilot_eye": { "at": [-1.25, 28.451, 1.309], "ahead": [0, 0, 1], "up": [0, 1, 0] },

@@ -21,7 +21,7 @@ public bool is_double_sided(GpuObject object)
 // Jimenez's interleaved gradient noise, in [0, 1): any 3x3 pixels hold values
 // spread evenly over it, which TAA's neighbourhood and the shadows' filter are.
 // Each `phase` turns it on by the golden ratio, spreading a pixel's values too.
-float cutout_noise(float2 pixel, float phase)
+public float cutout_noise(float2 pixel, float phase)
 {
     return frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))) + phase * 0.61803399f);
 }

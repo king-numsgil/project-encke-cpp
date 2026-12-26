@@ -25,7 +25,7 @@ the scene, `renderer_record.cpp` records the scene passes and
 
 | Pass | Kind | Does |
 | --- | --- | --- |
-| shadows | raster | depth only: the sun's cascades, then each chosen spot's map |
+| shadows | raster | depth only: the sun's cascades, the planet's map, then each chosen spot's |
 | sensor | all | when a view screen is near: the sensor's G-buffer to exposure, tonemapped into its display |
 | G-buffer | raster | albedo/ao, octahedral normal, roughness/metallic, motion, depth; emissive seeds HDR |
 | sky ambient | compute | with air: LUTs when it changed, the environment around the camera, the sky-view LUT |
@@ -237,6 +237,9 @@ point lights: one map instead of a cube of six.
 - Cascades are bounding spheres of their frustum slice, snapped to whole
   texels in f64 world space against a fixed anchor, so turning does not
   resize the map and the grid does not slide.
+- What is `Indoors` is left out of the cascades: the sun does not reach it, and
+  the hull around it casts its shadow. On the Vera Rubin it is nearly half of the
+  triangles, and most cascades hold all of her. Spots draw it.
 - Maps are reversed-Z like everything else, so rasterisation bias is
   negative; the comparison sampler's border is depth 0, off the map reads
   lit. Depth clamp is on, so casters nearer the sun than the near plane still
@@ -252,6 +255,40 @@ point lights: one map instead of a cube of six.
 - **A spot must not sit in the plane of a face beside it**: that face is
   edge-on in the map, and depth clamp flattens it into an occluder cutting
   the pool in half. The mast lights hang 0.2 m toward their targets.
+
+## Planetshine
+
+Far over a planet, the light it sends back is a light of its own
+(`Planetlight`, `world/bodies`), with a direction and a shadow. Near the ground
+it is not one light but everything around, so there the ambient environment
+stays. `planetshine` in `render.json` has the altitudes one fades into the other
+between; `RenderList::ambient_share` is where the camera is in that. Above them
+nothing lights what neither a star, a planet nor a lamp reaches, and it is black.
+
+- It is a sphere, not a point: 400 km over the Earth it is 140 degrees wide, and
+  a surface square to it still gets about a third of its light. `shade_planet`
+  (`lib/pbr.slang`) has the exact diffuse for a sphere cut by the surface's
+  horizon, which becomes a plain directional light as the planet shrinks.
+- The body giving the most light at the camera is the one, by size in the sky,
+  albedo and phase. Its radiance is the mean over its disc, so it is as bright on
+  the side turned to its lit half as on the other. With an atmosphere,
+  `ambient_main` takes that mean from the march that draws the planet, since most
+  of the Earth's blue is its air; without, the CPU's sum over bare ground serves.
+- Nothing `Indoors` gets it or casts its shadow. One orthographic map is fitted
+  around the outdoor models near the camera, never the ground.
+- The shadow is sixteen taps over a wide disc, turned per pixel for TAA to
+  average. Each tap is a ray toward one part of the planet and counts by how
+  squarely the surface faces it. So the outside of a flank, whose rays leave the
+  hull, is lit, and the inside of the same wall, whose rays cross the hull, is
+  not. A plain blur gives both the same.
+- The true penumbra is several times as wide as the distance to what casts it.
+  `shadow_blur` caps it, because light leaks that far in past the outline of a
+  closed hull. Several maps over the planet's disc would do without the cap, and
+  were left for if one shows its limits.
+
+`scenarios/planetshine.json` has the Vera Rubin near level, and
+`planetshine_tail_down.json` standing on her tail, where the Earth shines up
+through the tail's doors.
 
 ## Atmosphere
 
@@ -369,6 +406,11 @@ agree; only validation checks.
   clouds, stars or night light; one ambient environment a frame, at the
   camera, with no horizon occlusion, so grooves at grazing angles reflect
   ground they could not see.
+- That environment reaches through hulls: parked in the field, the Vera Rubin's
+  closed hot bay glows with the sky and the ground (`docs/roadmap.md`, to do).
+- One planet lights at a time, and it changes at once when another gives more.
+  Its shadow stops short on what leans away from it: the upper half of a flank
+  loses light it would get from near the horizon.
 - Metering averages without weighting: a few lamp heads against empty sky
   set the exposure.
 - No specular antialiasing beyond TAA; no reactive mask for transparency.
@@ -379,8 +421,12 @@ agree; only validation checks.
   as the main view at 1080p.
 - No cascades are fitted to the sensor; past what the main camera's
   cascades hold, its view is unshadowed.
-- No lamps aboard the ship: its panels and screens glow but light nothing,
-  and `cabin_ambient` stands in, flat. Lamps are to be placed in an editor.
+- No lamps on the ship's decks: its panels and screens glow but light nothing,
+  and `cabin_ambient` stands in, flat. Lamps are to be placed in an editor. The
+  hot bay has four, by hand, under `lights` in `ships/vera_rubin.json`: point
+  lights, which have no shadows, so they shine through walls as far as their
+  radius. `Light::reach` keeps a ship's lamp to what is `Indoors` or to what is
+  not, so the bay's do not light the deck over it.
 - What is `Indoors` is so seen from outside too, through an open door or
   with the hull culled, and the character is not drawn.
 - One overlay for every view screen (`docs/instruments.md`), in the dome's

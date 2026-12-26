@@ -23,6 +23,7 @@ namespace encke::scenario
         optional<bool>    stats;
         optional<bool>    taa;
         optional<bool>    geomorph;      // off draws every chunk at its own vertices
+        optional<bool>    lamps;         // off, no lamp is lit, a ship's or the field's
         optional<bool>    frame_limit;   // the 60 fps CPU limiter
         optional<Tonemap> tonemap;
         // Pins the exposure the frame is tonemapped at; metering still runs.

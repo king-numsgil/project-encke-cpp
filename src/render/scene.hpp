@@ -139,6 +139,16 @@ namespace encke
             string           node;
         };
 
+        // A point light in its frame, without a shadow.
+        struct Lamp
+        {
+            f64vec3 position{0.0};
+            f32vec3 colour{1.0f};      // linear
+            f32     intensity = 1.0f;  // candela
+            f32     radius    = 5.0f;  // metres it reaches
+            bool    indoors   = false; // lights only what is, and otherwise only what is not
+        };
+
         u32     id      = 0;       // from 1
         bool    players = false;   // it belongs to the player at this computer
         bool    flown   = false;   // by physics::ShipFlight
@@ -154,6 +164,8 @@ namespace encke
         // In its frame: a camera's pose, and Scene::sensor's.
         optional<Transform> pilot_eye;
         optional<Transform> sensor;
+
+        vector<Lamp> lights;
     };
 
     class Scene
@@ -262,6 +274,9 @@ namespace encke
         // where it starts when on. The scene is lit by a real-magnitude sun,
         // so it is set for daylight.
         f32 ev100 = 14.0f;
+
+        // Off, no Light is lit, for seeing what the rest gives.
+        bool lamps = true;
 
         // The procedural unit meshes and a crate's material, for what is
         // spawned after the scene is built.

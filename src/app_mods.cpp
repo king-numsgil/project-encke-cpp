@@ -110,7 +110,18 @@ namespace encke
                     .models    = {},
                     .pilot_eye = pose(ship.pilot_eye, false),
                     .sensor    = pose(ship.sensor, true),
+                    .lights    = {},
                 };
+                for (wire::ShipLight const& light : span{ship.lights, static_cast<size_t>(ship.light_count)})
+                {
+                    plan.lights.push_back(ShipPlan::Lamp{
+                        .position  = f64vec3{light.x, light.y, light.z},
+                        .colour    = f32vec3{light.red, light.green, light.blue},
+                        .intensity = light.intensity,
+                        .radius    = light.radius,
+                        .indoors   = light.indoors,
+                    });
+                }
                 for (wire::ShipModel const& model : span{ship.models, static_cast<size_t>(ship.model_count)})
                 {
                     plan.models.push_back(ShipPlan::Model{

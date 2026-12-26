@@ -71,6 +71,26 @@
         "normal_offset": 1.5
     },
 
+    // The light of the planet below, away from it (world/bodies.hpp Planetlight).
+    "planetshine": {
+        // Metres over the nearest body. Under `fade_low` the ambient of its
+        // ground and sky lights everything outdoors, and over `fade_high` the
+        // planet's own light does, alone, and shadowed; between, some of each.
+        "fade_low":  20000.0,
+        "fade_high": 100000.0,
+        // Outdoor models within this many metres of the camera cast its
+        // shadow, and its one map is fitted around them.
+        "shadow_distance": 150.0,
+        // The widest its shadow is blurred, metres to each side. The planet
+        // is wide enough in the sky to call for far more, but light would then
+        // leak this far in past the outline of a closed hull.
+        "shadow_blur": 1.5,
+        // The blur is what a planet this wide gives for something casting its
+        // shadow from this many metres off, up to `shadow_blur`: narrower as
+        // the planet shrinks with distance.
+        "shadow_reach": 0.6
+    },
+
     "taa": {
         // The jitter cycles through this many Halton (2, 3) points, and a
         // capture waits this many frames after discarding the history, one

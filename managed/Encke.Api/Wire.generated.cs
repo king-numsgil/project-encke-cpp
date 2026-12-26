@@ -352,6 +352,50 @@ internal unsafe struct ShipModel
 }
 
 /// <summary>
+/// A lamp fixed to a ship, shining every way. Nothing is drawn where it is, and it casts no shadow.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipLight
+{
+    /// <summary>
+    /// Where, in the ship's frame, metres.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// Of its light, linear.
+    /// </summary>
+    public float Red;
+    /// <summary>
+    /// See red.
+    /// </summary>
+    public float Green;
+    /// <summary>
+    /// See red.
+    /// </summary>
+    public float Blue;
+    /// <summary>
+    /// Candela.
+    /// </summary>
+    public float Intensity;
+    /// <summary>
+    /// Metres past which it lights nothing.
+    /// </summary>
+    public float Radius;
+    /// <summary>
+    /// It lights only models that are indoors, and otherwise only those that are not.
+    /// </summary>
+    public bool Indoors;
+}
+
+/// <summary>
 /// Where something looks from, in the ship's frame.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -491,6 +535,14 @@ internal unsafe struct ShipSpawn
     /// What the view domes show, or null.
     /// </summary>
     public Viewpoint* Sensor;
+    /// <summary>
+    /// Its lamps, or null for none.
+    /// </summary>
+    public ShipLight* Lights;
+    /// <summary>
+    /// How many.
+    /// </summary>
+    public int LightCount;
 }
 
 /// <summary>
@@ -938,7 +990,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x04b8cadf664b070a;
+    public const ulong Version = 0x060731b082705f1e;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1030,6 +1082,20 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipModel.Z", (byte*)&value.Z - start, 56);
         }
         {
+            ShipLight value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipLight)", Unsafe.SizeOf<ShipLight>(), 48);
+            Expect(errors, "ShipLight.X", (byte*)&value.X - start, 0);
+            Expect(errors, "ShipLight.Y", (byte*)&value.Y - start, 8);
+            Expect(errors, "ShipLight.Z", (byte*)&value.Z - start, 16);
+            Expect(errors, "ShipLight.Red", (byte*)&value.Red - start, 24);
+            Expect(errors, "ShipLight.Green", (byte*)&value.Green - start, 28);
+            Expect(errors, "ShipLight.Blue", (byte*)&value.Blue - start, 32);
+            Expect(errors, "ShipLight.Intensity", (byte*)&value.Intensity - start, 36);
+            Expect(errors, "ShipLight.Radius", (byte*)&value.Radius - start, 40);
+            Expect(errors, "ShipLight.Indoors", (byte*)&value.Indoors - start, 44);
+        }
+        {
             Viewpoint value = default;
             byte* start = (byte*)&value;
             Expect(errors, "sizeof(Viewpoint)", Unsafe.SizeOf<Viewpoint>(), 72);
@@ -1046,7 +1112,7 @@ internal static unsafe class WireLayout
         {
             ShipSpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 160);
+            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 176);
             Expect(errors, "ShipSpawn.Id", (byte*)&value.Id - start, 0);
             Expect(errors, "ShipSpawn.Owner", (byte*)&value.Owner - start, 4);
             Expect(errors, "ShipSpawn.Flown", (byte*)&value.Flown - start, 8);
@@ -1069,6 +1135,8 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipSpawn.ModelCount", (byte*)&value.ModelCount - start, 136);
             Expect(errors, "ShipSpawn.PilotEye", (byte*)&value.PilotEye - start, 144);
             Expect(errors, "ShipSpawn.Sensor", (byte*)&value.Sensor - start, 152);
+            Expect(errors, "ShipSpawn.Lights", (byte*)&value.Lights - start, 160);
+            Expect(errors, "ShipSpawn.LightCount", (byte*)&value.LightCount - start, 168);
         }
         {
             GroundPose value = default;

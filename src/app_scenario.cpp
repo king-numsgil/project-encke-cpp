@@ -40,6 +40,11 @@ namespace encke
             renderer_.set_taa(taa_);
             log::info("TAA %s", taa_ ? "on" : "off");
         }
+        if (settings.lamps.has_value())
+        {
+            scene_.lamps = *settings.lamps;
+            log::info("lamps %s", *settings.lamps ? "on" : "off");
+        }
         if (settings.geomorph.has_value())
         {
             renderer_.set_geomorph(*settings.geomorph);
@@ -103,6 +108,7 @@ namespace encke
             .stats         = true,
             .taa           = taa_,
             .geomorph      = renderer_.geomorph(),
+            .lamps         = scene_.lamps,
             .frame_limit   = limit_frames_,
             .tonemap       = renderer_.tonemap(),
             .ev100         = nullopt,

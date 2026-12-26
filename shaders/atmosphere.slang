@@ -172,7 +172,40 @@ void sky_view_main(uint3 id : SV_DispatchThreadID)
 // nearest body's horizon, so it gives an upward surface the right
 // irradiance, and the ground below, lit by the sun through the air and by
 // that sky. The sky fill stands in for bounce light as without air.
+//
+// Beside it, the planet's own light: the mean radiance of its disc, air and
+// all, as apply_main draws it.
 groupshared float3 g_sky[64];
+groupshared float3 g_planet[64];
+
+// What the camera sees of the planet along `direction`: sunlit ground through
+// the air, and the light of the air before it.
+float3 planet_seen(GpuFrame frame, GpuAtmosphere a, float3 direction)
+{
+    // The ground at the radius itself, not where it shadows the air.
+    float3 o     = camera_position(a);
+    float2 hits  = sphere_hits(dot(o, direction), squared_excess(camera_altitude(a), bottom_radius(a)));
+    bool   lands = hits.x > 0.0f;
+
+    Segment segment = view_segment(a, direction, lands ? hits.x : 1e30f);
+    float3  seen    = 0.0f;
+    float3  through = 1.0f;
+    if (segment.end > segment.start)
+    {
+        Scattered air = march(frame, a, direction, segment.start, segment.end, 16u);
+        seen          = air.luminance;
+        through       = air.transmittance;
+    }
+    if (lands)
+    {
+        float mu = dot(normalize(o + direction * hits.x), frame.sun_direction.xyz);
+        if (mu > 0.0f)
+        {
+            seen += through * a.ground.rgb / kPi * frame.sun_radiance.rgb * mu * transmittance_lut(frame, a, 0.0f, mu);
+        }
+    }
+    return seen;
+}
 
 [shader("compute")]
 [numthreads(64, 1, 1)]
@@ -202,6 +235,20 @@ void ambient_main(uint3 thread : SV_GroupThreadID)
     }
     g_sky[i] = sky;
 
+    // The same points over the planet's disc, even in cosine-weighted solid
+    // angle there too.
+    float3 planet = 0.0f;
+    if (frame.planet_radiance.w > 0.0f)
+    {
+        float3 axis   = frame.planet_direction.xyz;
+        float3 across = normalize(abs(axis.y) < 0.9f ? cross(axis, float3(0.0f, 1.0f, 0.0f))
+                                                     : cross(axis, float3(1.0f, 0.0f, 0.0f)));
+        float  sine   = frame.planet_direction.w * radius;
+        planet = planet_seen(frame, a, normalize((across * cos(phi) + cross(axis, across) * sin(phi)) * sine +
+                                                 axis * sqrt(max(1.0f - sine * sine, 0.0f))));
+    }
+    g_planet[i] = planet;
+
     GroupMemoryBarrierWithGroupSync();
     if (i != 0u)
     {
@@ -209,10 +256,12 @@ void ambient_main(uint3 thread : SV_GroupThreadID)
     }
 
     // In order, one thread, so every run sums the same way.
-    float3 total = 0.0f;
+    float3 total        = 0.0f;
+    float3 planet_total = 0.0f;
     for (uint k = 0; k < 64u; ++k)
     {
-        total += g_sky[k];
+        total        += g_sky[k];
+        planet_total += g_planet[k];
     }
     float3 sky_radiance = total / 64.0f;
 
@@ -223,6 +272,7 @@ void ambient_main(uint3 thread : SV_GroupThreadID)
     RWByteAddressBuffer ambient = g_rw_buffers[NonUniformResourceIndex(a.handles.z)];
     ambient.Store4(0u, asuint(float4(sky_radiance + ground * a.surroundings.w, 0.0f)));
     ambient.Store4(16u, asuint(float4(ground, 0.0f)));
+    ambient.Store4(32u, asuint(float4(planet_total / 64.0f * frame.planet_radiance.w, 0.0f)));
 }
 
 // Over the lit HDR target. Where nothing was drawn, the sky: in-scattered

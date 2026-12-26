@@ -83,13 +83,28 @@ public sealed record ViewpointPlan(Vec3 At, Vec3 Ahead, Vec3 Up);
 /// <param name="Node">With <paramref name="On"/>, the name of the node it goes at.</param>
 public sealed record ShipModelPlan(string File, bool Indoors, ModelCollider Collider, Vec3 At = default, int? On = null, string? Node = null);
 
+/// <summary>
+/// A lamp fixed to a ship, shining every way alike. Nothing is drawn where it is,
+/// and it casts no shadow, so it shines through walls: from deck to deck, but
+/// not between what is indoors and what is not.
+/// </summary>
+/// <param name="At">Where, in metres and the ship's frame.</param>
+/// <param name="Colour">The colour of its light, linear red, green and blue. White is 1, 1, 1.</param>
+/// <param name="Intensity">How bright, in candela.</param>
+/// <param name="Radius">How far it reaches, in metres. It has faded to nothing there.</param>
+/// <param name="Indoors">Whether it lights the models that are <see cref="ShipModelPlan.Indoors"/>, or the ones that are not. Never both.</param>
+public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, double Radius, bool Indoors);
+
 /// <summary>What a ship is, wherever it may be.</summary>
 /// <param name="Mass">In kilograms, everything aboard included.</param>
 /// <param name="Luminance">How bright its models' glowing parts are at a strength of 1, in candela a square metre.</param>
 /// <param name="Models">What it is made from, at least one. The first is not attached to another.</param>
 /// <param name="PilotEye">Where the pilot's eyes are, or null for a ship that cannot be flown from a seat.</param>
 /// <param name="Sensor">What its view domes show, or null for none.</param>
-public sealed record ShipPlan(double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null);
+/// <param name="Lights">Its lamps, or null for none.</param>
+public sealed record ShipPlan(
+    double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
+    IReadOnlyList<ShipLightPlan>? Lights = null);
 
 /// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
 /// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>

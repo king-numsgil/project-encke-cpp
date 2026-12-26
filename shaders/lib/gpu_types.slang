@@ -18,10 +18,11 @@ public struct GpuFrame
     public uint4    cluster_grid;    // xyz dims, w max lights per cluster
     public float4   sun_direction;   // view space, toward the sun
     public float4   sun_radiance;
-    public float4   env_up;          // view space, unit: away from the ground
+    public float4   env_up;          // view space, unit: away from the ground; w its share outdoors, 0 to 1
     public float4   env_sky;         // linear rgb radiance above the horizon
     public float4   env_ground;      // linear rgb radiance below it
-    public uint4    counts;          // x light count, y cascade count, z max objects
+    public uint4    counts;          // x light count, y cascade count, z max objects,
+                                     // w the planet's shadow view or kNoShadow
     public float4   shadow;          // x shadow distance, y fade start, z normal offset (texels),
                                      // w 1 = cascade by which map holds the pixel, 0 by view depth
     public float4   exposure_range;  // x log2 min luminance, y log2 range, z low, w high percentile
@@ -45,6 +46,10 @@ public struct GpuFrame
     public float4   cabin;           // linear rgb radiance from every side, for objects flagged 16
     public float4   instruments;     // x luminance of a display's white, yz the image's size in texels
     public float4   dome_region;     // of the instruments' image, over the domes: xy corner, zw size, UVs
+    public float4   planet_direction; // view space, unit, toward the planet; w sine of its angular radius
+    public float4   planet_radiance; // linear rgb, zero without one; w over 0 when it is the atmosphere's
+                                     // planet: the share of its light to use, from ambient_main instead
+    public float4   planet_shadow;   // x blur to each side, y how far off a caster gives that much (m)
 };
 
 // One end of a debug line: view-space position, colour as sRGB bytes, red
@@ -94,8 +99,8 @@ public struct GpuLight
     public float4 direction_cos_outer; // view-space unit axis, w cos(outer half-angle)
     public float  cos_inner;
     public uint   shadow;              // shadow view index, or kNoShadow
+    public uint   reach;               // 0 lights everything, 1 what is indoors, 2 what is not
     public uint   pad0;
-    public uint   pad1;
 };
 
 public static const uint kNoShadow = 0xFFFFFFFFu;
@@ -193,7 +198,7 @@ public struct Push
 };
 
 // Byte strides must match sizeof() on the C++ side.
-public static const uint kFrameStride      = 576;
+public static const uint kFrameStride      = 624;
 public static const uint kLightStride      = 64;
 public static const uint kShadowViewStride = 96;
 public static const uint kObjectStride     = 400;

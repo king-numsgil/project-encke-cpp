@@ -253,6 +253,12 @@ API.
 
 ### To do, tied to no step
 
+- **Keep the sky out of closed hulls.** In the atmosphere, light from the sky and
+  the ground is ambient and nothing blocks it, so the Vera Rubin's hot bay glows
+  when she is parked. In space the planet's light has a shadow and it does not
+  (`docs/renderer.md`, Planetshine). The bay cannot be `indoors`, or the Sun
+  would not reach it.
+
 - **A build to give to friends.** A folder they can unzip and run, on a machine
   with no toolchain and no .NET. Today's build runs only beside its source:
   - `assets/` and `cache/` are absolute paths into the source tree, fixed when

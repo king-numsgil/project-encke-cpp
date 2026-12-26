@@ -14,5 +14,18 @@ namespace encke::config
     inline constexpr u32 kMaxShadowedSpots     = 4;
     inline constexpr u32 kSpotShadowResolution = 1024;
 
-    inline constexpr u32 kShadowViewCount = kCascadeCount + kMaxShadowedSpots;
+    // The planet light's one map. Coarse, since its lookups are blurred wide.
+    inline constexpr u32 kPlanetShadowResolution = 1024;
+
+    // The maps in order: the cascades, the planet's, then the spots.
+    inline constexpr u32 kPlanetShadowView = kCascadeCount;
+    inline constexpr u32 kFirstSpotView    = kPlanetShadowView + 1;
+    inline constexpr u32 kShadowViewCount  = kFirstSpotView + kMaxShadowedSpots;
+
+    constexpr u32 shadow_resolution(u32 view)
+    {
+        return view < kCascadeCount        ? kCascadeResolution
+               : view == kPlanetShadowView ? kPlanetShadowResolution
+                                           : kSpotShadowResolution;
+    }
 }

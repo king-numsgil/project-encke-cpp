@@ -6,6 +6,7 @@
 #include "core/log.hpp"
 #include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
+#include "config/render.hpp"
 #include "config/render_sizes.hpp"
 #include "render/scene.hpp"
 
@@ -58,6 +59,29 @@ namespace encke
         list.surroundings = surroundings_at(registry, list.camera.position);
         list.atmosphere   = atmosphere_at(registry, list.camera.position);
 
+        list.ambient_share = 1.0f;
+        list.planet.reset();
+        if (list.surroundings.has_value())
+        {
+            config::Render::Planetshine const& tuning = config::render().planetshine;
+
+            f32 const share = static_cast<f32>(
+                glm::smoothstep(tuning.fade_low, tuning.fade_high, list.surroundings->altitude));
+            list.ambient_share = 1.0f - share;
+            if (share > 0.0f)
+            {
+                list.planet = planetlight_at(registry, list.camera.position);
+            }
+            if (list.planet.has_value())
+            {
+                list.planet->radiance *= share;
+                if (list.planet->radiance == f32vec3{0.0f})
+                {
+                    list.planet.reset();
+                }
+            }
+        }
+
         for (auto const [entity, world, renderable] :
              registry.view<WorldTransform const, Renderable const>().each())
         {
@@ -109,6 +133,10 @@ namespace encke
 
         for (auto const [entity, world, light] : registry.view<WorldTransform const, Light const>().each())
         {
+            if (!scene.lamps)
+            {
+                break;
+            }
             if (list.lights.size() == config::kMaxLights)
             {
                 if (!warned_lights)

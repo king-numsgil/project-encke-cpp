@@ -75,7 +75,8 @@ public sealed class Shipyard(ModContext mod)
                 engines = flight;
             }
         }
-        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor), engines?.For(mass));
+        ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
+        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights), engines?.For(mass));
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>

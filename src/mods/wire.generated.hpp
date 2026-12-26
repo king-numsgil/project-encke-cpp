@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x04b8cadf664b070a;
+    inline constexpr u64 kVersion = 0x060731b082705f1e;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -15,6 +15,7 @@ namespace encke::mods::wire
     struct AtmosphereSpawn;
     struct BodySpawn;
     struct ShipModel;
+    struct ShipLight;
     struct Viewpoint;
     struct ShipSpawn;
     struct GroundPose;
@@ -274,6 +275,40 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipModel, y) == 48);
     static_assert(offsetof(ShipModel, z) == 56);
 
+    // A lamp fixed to a ship, shining every way. Nothing is drawn where it is, and it casts no
+    // shadow.
+    struct ShipLight
+    {
+        // Where, in the ship's frame, metres.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // Of its light, linear.
+        f32 red;
+        // See red.
+        f32 green;
+        // See red.
+        f32 blue;
+        // Candela.
+        f32 intensity;
+        // Metres past which it lights nothing.
+        f32 radius;
+        // It lights only models that are indoors, and otherwise only those that are not.
+        bool indoors;
+    };
+    static_assert(sizeof(ShipLight) == 48);
+    static_assert(offsetof(ShipLight, x) == 0);
+    static_assert(offsetof(ShipLight, y) == 8);
+    static_assert(offsetof(ShipLight, z) == 16);
+    static_assert(offsetof(ShipLight, red) == 24);
+    static_assert(offsetof(ShipLight, green) == 28);
+    static_assert(offsetof(ShipLight, blue) == 32);
+    static_assert(offsetof(ShipLight, intensity) == 36);
+    static_assert(offsetof(ShipLight, radius) == 40);
+    static_assert(offsetof(ShipLight, indoors) == 44);
+
     // Where something looks from, in the ship's frame.
     struct Viewpoint
     {
@@ -356,8 +391,12 @@ namespace encke::mods::wire
         Viewpoint const* pilot_eye;
         // What the view domes show, or null.
         Viewpoint const* sensor;
+        // Its lamps, or null for none.
+        ShipLight const* lights;
+        // How many.
+        i32 light_count;
     };
-    static_assert(sizeof(ShipSpawn) == 160);
+    static_assert(sizeof(ShipSpawn) == 176);
     static_assert(offsetof(ShipSpawn, id) == 0);
     static_assert(offsetof(ShipSpawn, owner) == 4);
     static_assert(offsetof(ShipSpawn, flown) == 8);
@@ -380,6 +419,8 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipSpawn, model_count) == 136);
     static_assert(offsetof(ShipSpawn, pilot_eye) == 144);
     static_assert(offsetof(ShipSpawn, sensor) == 152);
+    static_assert(offsetof(ShipSpawn, lights) == 160);
+    static_assert(offsetof(ShipSpawn, light_count) == 168);
 
     // A place on the ground of a scene that has one.
     struct GroundPose

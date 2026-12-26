@@ -74,6 +74,12 @@ namespace encke
         optional<Starlight>    star;
         optional<Surroundings> surroundings;
 
+        // How much of that environment lights what is outdoors: 1 near the
+        // body, 0 far over it. The rest is the planet's own light, whose
+        // radiance has its share taken already; nullopt when that is nothing.
+        f32                   ambient_share = 1.0f;
+        optional<Planetlight> planet;
+
         // The atmosphere the camera sees, if any.
         optional<AtmosphereView> atmosphere;
 

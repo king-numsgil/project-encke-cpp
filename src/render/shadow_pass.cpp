@@ -72,14 +72,16 @@ namespace encke
     {
         for (u32 index = 0; index < kShadowViewCount; ++index)
         {
-            bool const cascade = index < config::kCascadeCount;
-            u32 const  size    = cascade ? config::kCascadeResolution : config::kSpotShadowResolution;
+            u32 const         size = config::shadow_resolution(index);
+            char const* const name = index < config::kCascadeCount        ? "shadow cascade"
+                                     : index == config::kPlanetShadowView ? "shadow planet"
+                                                                          : "shadow spot";
 
             if (!maps_[index].init(
                     allocator, *device_,
                     {kShadowFormat,
                      VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                     VK_IMAGE_ASPECT_DEPTH_BIT, cascade ? "shadow cascade" : "shadow spot"},
+                     VK_IMAGE_ASPECT_DEPTH_BIT, name},
                     VkExtent2D{size, size}))
             {
                 return false;
@@ -128,15 +130,15 @@ namespace encke
                             f64 aspect, u32 slot)
     {
         Starlight const star = list.star.value_or(Starlight{});
-        plan_shadows(list.camera, star.direction, list.lights, aspect, plan_);
+        plan_shadows(list.camera, star.direction, list.planet, list.objects, list.lights, aspect, plan_);
 
         // Each map's casters: one indirect draw per caster, its
         // firstInstance the matrix slot, world -> map clip composed with
         // each model matrix in f64. No view is involved.
         FrameBuffers& buffers           = frames_[slot];
         u32 const     object_count      = static_cast<u32>(list.objects.size());
-        u32 const     shadow_view_count = plan_.cascade_count + plan_.spot_count;
-        auto* const   matrices          = static_cast<f32mat4*>(buffers.matrices.mapped());
+        u32 const     shadow_view_count = plan_.view_count();
+        auto* const   matrices         = static_cast<f32mat4*>(buffers.matrices.mapped());
         auto* const   draws             = static_cast<VkDrawIndexedIndirectCommand*>(buffers.draws.mapped());
 
         has_holes_.clear();
@@ -159,7 +161,14 @@ namespace encke
                 RenderObject const&        caster = list.objects[object];
                 GeometryPool::Range const* range  = streamer.mesh_range(caster.renderable.mesh);
                 bool const impostor = caster.body_map.has_value() && caster.body_map->impostor;
-                if (range == nullptr || !range->resident || impostor ||
+                // What is indoors gets no sun, and the hull around it casts the
+                // shadow. Lamps still see it.
+                bool const kept_out =
+                    index < config::kCascadeCount
+                        ? caster.indoors
+                        : index == config::kPlanetShadowView &&
+                              (!plan_.planet || !casts_planet_shadow(caster, list.camera.position));
+                if (range == nullptr || !range->resident || impostor || kept_out ||
                     !map.may_cast(caster.bounds_centre, caster.bounds_radius))
                 {
                     continue;
@@ -191,7 +200,7 @@ namespace encke
 
     void ShadowPass::record(VkCommandBuffer command, gpu::Push const& push, AssetStreamer const& streamer, u32 slot)
     {
-        u32 const shadow_view_count = plan_.cascade_count + plan_.spot_count;
+        u32 const shadow_view_count = plan_.view_count();
 
         // -- entry -----------------------------------------------------------
         // Single-copy, so the source stage covers last frame's reads, by
@@ -230,8 +239,7 @@ namespace encke
         vkCmdPushConstants(command, pipeline_.layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
         for (u32 index = 0; index < shadow_view_count; ++index)
         {
-            u32 const  size = index < config::kCascadeCount ? config::kCascadeResolution
-                                                            : config::kSpotShadowResolution;
+            u32 const        size = config::shadow_resolution(index);
             VkExtent2D const map_extent{size, size};
 
             VkRenderingAttachmentInfo const depth = depth_attachment(maps_[index].view());

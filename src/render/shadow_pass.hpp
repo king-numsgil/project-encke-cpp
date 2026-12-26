@@ -16,8 +16,8 @@ namespace encke
     class VulkanAllocator;
     class VulkanDevice;
 
-    // The shadow maps, depth only: the sun's cascades, then the chosen spot
-    // lights'. Planned once a frame from the main camera (render/shadows);
+    // The shadow maps, depth only: the sun's cascades, the planet's, then the
+    // chosen spot lights'. Planned once a frame from the main camera (render/shadows);
     // every view looks its pixels up in the same maps.
     class ShadowPass
     {
@@ -61,7 +61,7 @@ namespace encke
 
         array<FrameBuffers, config::kFramesInFlight> frames_;
 
-        // Cascades first, then spots; fixed size, so not rebuilt on resize.
+        // In the plan's order; fixed size, so not rebuilt on resize.
         // Single-copy like the G-buffer: each frame's entry barrier waits on
         // the previous frame's compute reads.
         array<Image, config::kShadowViewCount> maps_;

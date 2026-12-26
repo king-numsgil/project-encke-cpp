@@ -85,6 +85,10 @@ namespace encke::config
         check.that(render.seat.zoom_seconds > 0.0, "seat.zoom_seconds must be over 0");
         check.that(render.shadows.distance > 0.0f, "shadows.distance must be over 0");
         check.that(render.shadows.spot_near > 0.0, "shadows.spot_near must be over 0");
+        check.that(render.planetshine.fade_high > render.planetshine.fade_low,
+                   "planetshine wants fade_low < fade_high");
+        check.that(render.planetshine.shadow_blur > 0.0 && render.planetshine.shadow_reach > 0.0,
+                   "planetshine.shadow_blur and shadow_reach must be over 0");
         check.that(render.taa.jitter_count > 0, "taa.jitter_count must be over 0");
         check.that(render.exposure.log_range > 0.0f, "exposure.log_range must be over 0");
         return check.ok ? optional<Render>{render} : nullopt;

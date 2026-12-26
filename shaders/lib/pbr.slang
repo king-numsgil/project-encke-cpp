@@ -110,6 +110,56 @@ public float3 shade_environment(Surface s, float3 up, float3 sky, float3 ground)
     return diffuse + scale * incoming * occlusion;
 }
 
+// The share of a full sky's light that a surface gets from a sphere of even
+// radiance, by the cosine `n_dot_c` between its normal and the sphere's centre
+// and the sine `s` of the sphere's angular radius. Exact, the part of the
+// sphere under the surface's own horizon left out, so light goes on falling
+// past 90 degrees off a wide one. Quilez, "sphere ambient occlusion", 2006.
+float sphere_share(float n_dot_c, float s)
+{
+    float s2 = s * s;
+    // Wholly over the horizon, or so small that crossing it does not show.
+    if (n_dot_c >= s || s2 < 1e-4f)
+    {
+        return saturate(n_dot_c) * s2;
+    }
+    if (n_dot_c <= -s)
+    {
+        return 0.0f;
+    }
+
+    float h2   = 1.0f / s2;
+    float past = max(h2 - 1.0f, 1e-6f);
+    float k2   = max(1.0f - h2 * n_dot_c * n_dot_c, 0.0f);
+    float turn = acos(clamp(-n_dot_c * sqrt(past / max(1.0f - n_dot_c * n_dot_c, 1e-6f)), -1.0f, 1.0f));
+    return saturate(((n_dot_c * turn - sqrt(k2 * past)) * s2 + atan(sqrt(k2 / past))) / kPi);
+}
+
+// Light from a planet: a sphere of even `radiance` toward `to_planet`, `s` the
+// sine of its angular radius. The diffuse is exact. The specular looks for the
+// disc along the reflected view ray, its edge softened by roughness and its
+// light spread over a lobe wider than it, as shade_environment does with the
+// horizon, which this becomes when the planet fills half the sky.
+public float3 shade_planet(Surface s, float3 to_planet, float sine, float3 radiance)
+{
+    float n_dot_v = max(dot(s.normal, s.to_eye), 1e-4f);
+    float alpha   = s.roughness * s.roughness;
+
+    float3 f0      = lerp(float3(0.04f), s.albedo, s.metallic);
+    float3 scale   = env_brdf(f0, s.roughness, n_dot_v);
+    float  share   = sphere_share(dot(s.normal, to_planet), sine);
+    float3 diffuse = (1.0f - scale) * (1.0f - s.metallic) * s.albedo * share * s.ao;
+
+    float  width     = max(alpha, 0.01f);
+    float  edge      = sqrt(max(1.0f - sine * sine, 0.0f));
+    float3 reflected = reflect(-s.to_eye, s.normal);
+    float  seen      = saturate(0.5f + 0.5f * (dot(reflected, to_planet) - edge) / width) *
+                       min(1.0f, sine * sine / (width * width));
+    float  occlusion = saturate(pow(n_dot_v + s.ao, exp2(-16.0f * alpha - 1.0f)) - 1.0f + s.ao);
+
+    return (diffuse + scale * seen * occlusion) * radiance;
+}
+
 // Inverse-square with a smooth window to zero at `radius`, so a light's
 // influence is finite and can be bounded by a cluster sphere test. Karis 2013.
 public float point_attenuation(float distance, float radius)

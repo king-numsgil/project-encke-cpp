@@ -123,6 +123,25 @@ public sealed unsafe class SimWorld
         Check(state.Pose.Position.IsFinite && state.Pose.Rotation.IsUnit && state.Velocity.IsFinite && state.Spin.IsFinite, "a ship", state);
         CheckModels(ship.Models);
 
+        var lights = new ShipLight[ship.Lights?.Count ?? 0];
+        for (int i = 0; i < lights.Length; ++i)
+        {
+            ShipLightPlan light = ship.Lights![i];
+            Check(light.At.IsFinite && light.Colour.IsFinite && Positive(light.Intensity) && Positive(light.Radius), "a ship's light", light);
+            lights[i] = new ShipLight
+            {
+                X = light.At.X,
+                Y = light.At.Y,
+                Z = light.At.Z,
+                Red = (float)light.Colour.X,
+                Green = (float)light.Colour.Y,
+                Blue = (float)light.Colour.Z,
+                Intensity = (float)light.Intensity,
+                Radius = (float)light.Radius,
+                Indoors = light.Indoors,
+            };
+        }
+
         // Every name, one after another.
         var text = new List<byte>();
         var lengths = new (int File, int Node)[ship.Models.Count];
@@ -140,6 +159,7 @@ public sealed unsafe class SimWorld
         var models = new ShipModel[lengths.Length];
         fixed (byte* names = text.ToArray())
         fixed (ShipModel* first = models)
+        fixed (ShipLight* firstLight = lights) // null for an empty array
         {
             byte* at = names;
             for (int i = 0; i < models.Length; ++i)
@@ -185,6 +205,8 @@ public sealed unsafe class SimWorld
                 ModelCount = models.Length,
                 PilotEye = ship.PilotEye is null ? null : &eye,
                 Sensor = ship.Sensor is null ? null : &sensor,
+                Lights = firstLight,
+                LightCount = lights.Length,
             };
             Engine.AddShip(&spawn);
         }
