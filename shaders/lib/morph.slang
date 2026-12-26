@@ -79,6 +79,18 @@ public GpuTerrainVertex load_terrain_vertex(GpuObject object, uint vertex)
         .Load<GpuTerrainVertex>(vertex * kTerrainVertexStride);
 }
 
+// Whether the object's mesh has a second UV set, which it carries in the same
+// stream, and an occlusion map to read with it.
+public bool has_second_uv(GpuObject object)
+{
+    return (object.morph_masks.z & 64u) != 0u;
+}
+
+public float2 load_second_uv(GpuObject object, uint vertex)
+{
+    return load_terrain_vertex(object, vertex).morph_position.xy;
+}
+
 public Morphed morph_vertex(GpuObject object, GpuTerrainVertex target, float3 position, float3 normal)
 {
     Morphed result;

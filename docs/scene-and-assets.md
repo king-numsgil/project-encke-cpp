@@ -40,7 +40,7 @@ runs on the one `AssetWorker`, whose job returns a finishing closure that
 - CPU data reaches the renderer through ready queues (`take_ready_meshes`,
   `take_ready_textures`, after the acquire), is uploaded within the staging
   budget and freed. Residency is the renderer's, by handle index.
-- A material has no data and no GPU state: up to four texture handles and
+- A material has no data and no GPU state: up to five texture handles and
   tiling. Until every texture it names has landed, the object draws with its
   flat factors, and emission is held at zero (or its factor would light the
   whole surface). A material never samples a half-uploaded set.
@@ -82,6 +82,17 @@ G-buffer's albedo alpha and affects ambient only.
   turned. Tiles and period are powers of two.
 - A glTF material is non-tiling (UVs 0..1 over an atlas); the renderer sends
   a texture scale of 1. `MaterialAsset::tiling` decides.
+- **A second UV set is for occlusion alone**: baked for one model, over maps
+  that tile on the first. A glTF asks for it with `"texCoord": 1` on its
+  `occlusionTexture`; any other map that does is logged and read with
+  `TEXCOORD_0`. The map is a texture of its own
+  (`MaterialAsset::second_uv_occlusion`), of any size, since occlusion packed
+  into the ORM is read with the ORM's UVs, and it multiplies the ORM's. The set
+  loads only if a material reads it, and goes to the GPU in the
+  `TerrainVertex` stream; `Object::morph_masks` flag 64 says so to the shader,
+  its x the map. A primitive without the set its material asks for is logged
+  and read with its first. Normal maps stay on the first set: a mesh has one
+  set of tangents.
 - Normal strength is hardcoded at 2 in `gbuffer.slang`, chosen by eye.
 
 ## glTF
@@ -109,6 +120,10 @@ parented as in the file under one root, and an entity per primitive with the
   nodes belong to; see `docs/physics.md`.
 - A part's triangles stay on the CPU as `ModelPart::collision` after its
   vertices go to the GPU.
+- `assets/models/SecondUv/` is synthetic, written by its `make.py`: panels for
+  the second UV set, which `gltf_test.cpp` loads. Two of them have the same
+  occlusion, one by each set; `scenarios/second_uv.json` and `first_uv.json`
+  draw them at one place, and must capture the same bytes.
 
 ## The scenes
 

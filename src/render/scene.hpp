@@ -182,6 +182,11 @@ namespace encke
         void add_ship(AssetManager& assets, ShipPlan const& plan);
         void finish_game();
 
+        // A model to look at, `position` in the scene's frame and upright in
+        // it, which nothing collides with. It goes with the game, as what the
+        // game added does. `indoors` as ModelSpawn's.
+        void add_model(AssetManager& assets, string const& file, f64vec3 const& position, bool indoors);
+
         // Whether there is ground to stand on, and where on it a place in the
         // scene's frame is in the world, upright: y is over the ground there.
         bool                has_ground() const { return ground_ != nullptr; }

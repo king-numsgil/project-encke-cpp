@@ -222,6 +222,25 @@ namespace encke
         }
     }
 
+    void Scene::add_model(AssetManager& assets, string const& file, f64vec3 const& position, bool indoors)
+    {
+        made_.push_back(spawn(to_world(position), rotation_,
+                              ModelSpawn{
+                                  .model            = assets.load_model(file),
+                                  .scale            = 1.0,
+                                  .fit              = std::nullopt,
+                                  .rest_on_root     = false,
+                                  .luminance        = 1.0f,
+                                  .collision        = ModelSpawn::Collision::None,
+                                  .no_collision     = {},
+                                  .collision_space  = entt::null,
+                                  .collide_in_world = false,
+                                  .shapes_ship      = entt::null,
+                                  .indoors          = indoors,
+                                  .attachments      = {},
+                              }));
+    }
+
     optional<Transform> Scene::on_ground(f64vec3 const& place) const
     {
         if (!has_ground())

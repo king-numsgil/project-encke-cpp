@@ -1,0 +1,15 @@
+// The other half of second_uv.json: the same model with two panels swapped, so
+// that "packed" stands exactly where "second" does there. Both captures must be
+// the same as that one's, byte for byte.
+{
+    "settings": { "scene": "space", "ev100": 10, "frame_limit": false },
+    "steps": [
+        { "op": "model", "file": "models/SecondUv/first_uv.gltf", "position": [-60, 16, 0], "indoors": true },
+        { "op": "camera", "position": [-50, 16, 0.5], "target": [-50, 16, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "straight.png" },
+        { "op": "camera", "position": [-50, 16, 0.2], "target": [-49.93, 16.05, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "slant.png" }
+    ]
+}

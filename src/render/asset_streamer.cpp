@@ -159,11 +159,11 @@ namespace encke
                                                                   : nullptr;
     }
 
-    optional<u32vec4> AssetStreamer::material_textures(MaterialAsset const& material,
-                                                       AssetManager const& assets) const
+    optional<AssetStreamer::MaterialTextures> AssetStreamer::material_textures(MaterialAsset const& material,
+                                                                               AssetManager const& assets) const
     {
         // Albedo and ORM are always sampled once an object is textured, so
-        // one left out is white; normal and emission are skipped.
+        // one left out is white; the others are skipped.
         bool pending = false;
         auto sampled = [&](TextureHandle handle, u32 missing) -> u32 {
             TextureAsset const* const asset = assets.texture(handle);
@@ -182,13 +182,17 @@ namespace encke
             return missing;
         };
 
-        u32vec4 const handles{
-            sampled(material.albedo, white_srgb_handle_),
-            sampled(material.normal, gpu::kNoTexture),
-            sampled(material.orm, white_unorm_handle_),
-            sampled(material.emission, gpu::kNoTexture),
+        MaterialTextures const handles{
+            .maps =
+                u32vec4{
+                    sampled(material.albedo, white_srgb_handle_),
+                    sampled(material.normal, gpu::kNoTexture),
+                    sampled(material.orm, white_unorm_handle_),
+                    sampled(material.emission, gpu::kNoTexture),
+                },
+            .second_uv_occlusion = sampled(material.second_uv_occlusion, gpu::kNoTexture),
         };
-        return pending ? nullopt : optional<u32vec4>{handles};
+        return pending ? nullopt : optional<MaterialTextures>{handles};
     }
 
     void AssetStreamer::stream_textures(AssetManager const& assets)

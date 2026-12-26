@@ -54,6 +54,9 @@ struct VertexOut
     // The impostor's view ray goes through this.
     float3 view_position : TEXCOORD6;
 
+    // The second UV set as the file has it, unstretched; zero without one.
+    float2 second_uv : TEXCOORD7;
+
     // The object index, which the draw's firstInstance carries. Flat, and
     // the same for every vertex of a draw.
     nointerpolation uint object : OBJECT;
@@ -125,6 +128,11 @@ VertexOut vertex_main(VertexIn input, uint instance : SV_VulkanInstanceID, uint 
     output.mesh_position = morphed.position + object.period_offset.xyz;
     output.mesh_normal   = morphed.normal;
     output.view_position = mul(object.model_view, local).xyz;
+    output.second_uv     = 0.0f;
+    if (has_second_uv(object))
+    {
+        output.second_uv = load_second_uv(object, vertex);
+    }
     output.object        = instance;
     return output;
 }
@@ -490,6 +498,11 @@ GBuffer fragment_main(VertexOut input)
         ao         = orm.r;
         roughness *= orm.g;
         metallic  *= orm.b;
+
+        if (has_second_uv(object))
+        {
+            ao *= g_textures[NonUniformResourceIndex(object.morph_masks.x)].Sample(filter, input.second_uv).r;
+        }
 
         if (object.textures.y != kNoTexture)
         {

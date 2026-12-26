@@ -1,0 +1,24 @@
+// Occlusion on a second UV set, on the synthetic panels of
+// assets/models/SecondUv, off the ship's side and lit by the cabin's flat
+// ambient alone, so what shows is colour times occlusion. In tiled.png a whole
+// F, upright, over a checker that repeats four times. straight.png and slant.png
+// are the panel "second", filling the frame, and must be the same byte for byte
+// as first_uv.json's, which has "packed", the same occlusion by the first set,
+// where this has "second":
+//   compare.ps1 -A out\second_uv\slant.png -B out\first_uv\slant.png
+{
+    "settings": { "scene": "space", "ev100": 10, "frame_limit": false },
+    "steps": [
+        { "op": "model", "file": "models/SecondUv/second_uv.gltf", "position": [-60, 16, 0], "indoors": true },
+        { "op": "camera", "position": [-60, 16, 2.2], "target": [-60, 16, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "tiled.png" },
+
+        { "op": "camera", "position": [-50, 16, 0.5], "target": [-50, 16, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "straight.png" },
+        { "op": "camera", "position": [-50, 16, 0.2], "target": [-49.93, 16.05, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "slant.png" }
+    ]
+}

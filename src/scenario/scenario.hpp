@@ -158,6 +158,17 @@ namespace encke::scenario
         f64           tilt = 0.0;
     };
 
+    // Places a glTF, `file` under assets/, to be looked at: `position` in the
+    // test scene's frame and upright in it, colliding with nothing, until the
+    // scenario ends. `indoors` lights it as a ship's cabin is, by one flat
+    // ambient and no sun. Put a `settle` after it to wait for it to load.
+    struct PlaceModel
+    {
+        string        file;
+        array<f64, 3> position{};
+        bool          indoors = false;
+    };
+
     // Frozen, the octree selects and swaps nothing: what is on screen stays
     // while the camera moves, for looking at seams from where it did not
     // choose its chunks.
@@ -169,7 +180,7 @@ namespace encke::scenario
     struct Interactive {};
 
     using Step = std::variant<Settle, Capture, Camera, Fly, Wait, FreezeTerrain, ThawTerrain,
-                              Interactive, Settings, Spawn, Walk, Action>;
+                              Interactive, Settings, Spawn, Walk, Action, PlaceModel>;
 
     struct Scenario
     {

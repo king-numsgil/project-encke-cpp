@@ -6,6 +6,11 @@
 
 namespace encke
 {
+    TerrainVertex second_uv_vertex(f32vec2 const& uv)
+    {
+        return TerrainVertex{.morph_position = f32vec3{uv, 0.0f}, .morph_normal = 0, .materials = 0};
+    }
+
     u32 pack_normal(f32vec3 const& normal)
     {
         f32vec2 p = f32vec2{normal.x, normal.y} / (std::abs(normal.x) + std::abs(normal.y) + std::abs(normal.z));

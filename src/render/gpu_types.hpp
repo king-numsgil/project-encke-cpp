@@ -200,7 +200,9 @@ namespace encke::gpu
         // not terrain, to show the sensor's view (Frame::screen); 16, not
         // terrain, indoors, lit by Frame::cabin and lamps alone; 32, not
         // terrain, one of the ship's displays; w the bindless TerrainVertex
-        // buffer.
+        // buffer. With flag 64, not terrain: x is an occlusion map, R, to read
+        // with the second UV set the mesh has in that buffer
+        // (second_uv_vertex).
         u32vec4 morph_masks;
         // Terrain: xyz Geomorph::period_offset, added to mesh positions for
         // the triplanar rock and the cube-projected UVs; w Geomorph::face.

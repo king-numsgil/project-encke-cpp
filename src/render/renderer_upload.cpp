@@ -136,9 +136,9 @@ namespace encke
             f32     inverse_tile = 1.0f;
             if (MaterialAsset const* material = assets.material(terrain_palette_->materials[index]))
             {
-                if (optional<u32vec4> const live = streamer_.material_textures(*material, assets))
+                if (auto const live = streamer_.material_textures(*material, assets))
                 {
-                    textures = *live;
+                    textures = live->maps;
                 }
                 inverse_tile = 1.0f / material->tile.x;
             }
@@ -461,14 +461,16 @@ namespace encke
             u32vec4 textures{gpu::kNoTexture};
             f32vec4 texture_scale{0.0f};
             bool    hide_emission = false;
+            u32     second_uv_occlusion = gpu::kNoTexture;
             if (MaterialAsset const* material = assets.material(renderable.material))
             {
                 // An emissive factor meant to be masked by a map would light
                 // the whole surface until the map is drawn.
-                optional<u32vec4> const live = streamer_.material_textures(*material, assets);
+                auto const live = streamer_.material_textures(*material, assets);
                 if (live.has_value())
                 {
-                    textures = *live;
+                    textures            = live->maps;
+                    second_uv_occlusion = live->second_uv_occlusion;
                 }
                 hide_emission = static_cast<bool>(material->emission) && !live.has_value();
 
@@ -500,6 +502,11 @@ namespace encke
                     texture_scale = f32vec4{1.0f};
                 }
             }
+            else if (second_uv_occlusion != gpu::kNoTexture)
+            {
+                // Its mesh's part of the same stream holds the second UVs.
+                morph_masks = u32vec4{second_uv_occlusion, 0u, 64u, streamer_.terrain_vertices()};
+            }
 
             // Shaded from its body's surface map once the map's textures have
             // landed: a coarse chunk with flag 4, which leaves its palette
@@ -511,12 +518,12 @@ namespace encke
             {
                 BodyMap const&             body_map = *object.body_map;
                 MaterialAsset const* const map      = assets.material(body_map.material);
-                optional<u32vec4> const    live =
+                auto const                 live =
                     map != nullptr ? streamer_.material_textures(*map, assets) : nullopt;
                 impostor = body_map.impostor;
                 if (live.has_value())
                 {
-                    textures    = *live;
+                    textures    = live->maps;
                     surface_map = impostor ? f32vec4{body_map.height, 0.0f, body_map.radius}
                                            : f32vec4{body_map.corner, body_map.radius};
                     if (!impostor)

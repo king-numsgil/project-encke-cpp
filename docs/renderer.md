@@ -56,7 +56,9 @@ or a landing site has its lights.
   after `release`, which frees ranges only when the releasing frame's slot
   comes round. Meshes upload through the staging arena and draw from the
   frame they are staged in. Beside it, a storage buffer of `TerrainVertex`
-  indexed like the vertices, which only terrain fills.
+  indexed like the vertices. Terrain fills its part, and so do models with a
+  second UV set (`second_uv_vertex`), whose part would otherwise lie unused:
+  the set costs `Vertex`, the shadow passes and every other mesh nothing.
 - Each raster pass is one indirect draw: `upload()` writes a
   `VkDrawIndexedIndirectCommand` per object, `record()` binds the pool once.
   The object index is `firstInstance`, read as **`SV_VulkanInstanceID`**;

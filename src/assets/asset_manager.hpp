@@ -27,7 +27,8 @@ namespace encke
         vector<Vertex> vertices;
         vector<u32>    indices;
 
-        // Empty, or one per vertex: a terrain chunk's.
+        // Empty, or one per vertex: a terrain chunk's, or a second UV set
+        // (second_uv_vertex).
         vector<TerrainVertex> terrain;
     };
 
@@ -66,7 +67,7 @@ namespace encke
     // per object, on its Renderable.
     //
     // A texture that is absent or Failed is left out: white for albedo and
-    // ORM, skipped for normal and emission. The renderer draws the material
+    // ORM, skipped for the others. The renderer draws the material
     // untextured until every texture it names has either landed or failed.
     struct MaterialAsset
     {
@@ -78,6 +79,11 @@ namespace encke
         TextureHandle normal;
         TextureHandle orm;
         TextureHandle emission;
+
+        // Occlusion in R, read with the mesh's second UV set, as they are:
+        // baked for one model, over maps that tile. It multiplies the ORM's.
+        // Only for meshes that bring a second set.
+        TextureHandle second_uv_occlusion;
 
         // A tiling material repeats every `tile` metres, across and down, at
         // the object's scale; a non-tiling one is a glTF atlas whose UVs are

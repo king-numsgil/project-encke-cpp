@@ -124,7 +124,8 @@ public struct GpuObject
     public uint4    morph_masks;       // terrain: x coarser neighbours, y finer, z flags (1 morph,
                                        // 2 terrain palette, 4 surface map, none not terrain;
                                        // 8 a view screen, 16 indoors, 32 a display, none terrain),
-                                       // w TerrainVertex buffer
+                                       // w TerrainVertex buffer; flag 64, not terrain: x an
+                                       // occlusion map for the second UVs the mesh has in w
     public float4   period_offset;     // terrain: xyz added to mesh positions for triplanar
                                        // and cube-projected UVs, w the cube face (0 x, 1 y, 2 z)
     public float4   surface_map;       // surface map: xyz chunk corner (body space = mesh + this), or

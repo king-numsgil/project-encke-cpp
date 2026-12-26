@@ -38,6 +38,10 @@ namespace encke
         optional<u32> normal;
         optional<u32> emission;
         GltfOrm       orm;
+
+        // Occlusion read with TEXCOORD_1, which cannot be packed into `orm`:
+        // an occlusion of its own, with no metal_rough. `orm` then has none.
+        GltfOrm second_uv_occlusion;
     };
 
     // One triangle list with one material, in its mesh's own space: no node
@@ -51,6 +55,10 @@ namespace encke
         u32            material = 0;   // into GltfModel::materials
         f32vec3        min{0.0f};
         f32vec3        max{0.0f};
+
+        // TEXCOORD_1, one per vertex, if the material has a
+        // second_uv_occlusion; empty otherwise, whatever the file has.
+        vector<f32vec2> second_uvs;
     };
 
     // A glTF mesh: its triangle primitives, loaded once however many nodes
@@ -96,10 +104,11 @@ namespace encke
     // triangle primitives of the meshes it instances. Tangents are generated
     // where the file has none. Images may be embedded or external JPG/PNG
     // files beside it; they are only located here, and decoded later with
-    // decode_gltf_image and decode_gltf_orm. Unsupported features (texture coordinate sets
-    // other than 0, alpha blending and masking, double-sided materials,
-    // mirroring node transforms, other primitive modes) are logged and
-    // ignored, not fatal. So is shear, which is drawn approximately.
+    // decode_gltf_image and decode_gltf_orm. Unsupported features (texture
+    // coordinate sets other than 0, but for occlusion's, which may be 1; alpha
+    // blending and masking, double-sided materials, mirroring node transforms,
+    // other primitive modes) are logged and ignored, not fatal. So is shear,
+    // which is drawn approximately.
     bool load_gltf(string const& path, GltfModel& model);
 
     // Decodes image `index` of a loaded model. Safe on any thread. Logs and

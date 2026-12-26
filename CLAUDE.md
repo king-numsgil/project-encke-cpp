@@ -244,7 +244,8 @@ cannot share a process (`run.ps1` splits by scene itself), and an
   steps once a frame under a scenario. Steps run within a frame until one waits, before
   anything that frame updates.
 - `fly` runs with the octree live, so its runs differ; `walk` counts physics
-  steps. `spawn` drops a grid of boxes or spheres. `action` holds an action
+  steps. `spawn` drops a grid of boxes or spheres. `model` places a glTF from
+  `assets/` to look at. `action` holds an action
   at a value for some frames, in place of the devices, and with `"hold"`
   through the steps after it; it counts frames, so walking by it is not
   reproducible where `walk` is.

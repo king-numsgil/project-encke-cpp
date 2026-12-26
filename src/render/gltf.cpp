@@ -195,18 +195,20 @@ namespace encke
         }
 
         // The image a texture info points at. Nullopt, logged, when it has
-        // no core image; absent infos are nullopt silently.
+        // no core image; absent infos are nullopt silently. `last_uv` is the
+        // highest texture coordinate set this map may use.
         template<class OptionalInfo>
-        optional<u32> image_of(fastgltf::Asset const& asset, OptionalInfo const& info)
+        optional<u32> image_of(fastgltf::Asset const& asset, OptionalInfo const& info, size_t last_uv = 0)
         {
             if (!info.has_value())
             {
                 return nullopt;
             }
 
-            if (info->texCoordIndex != 0)
+            if (info->texCoordIndex > last_uv)
             {
-                log::warn("gltf: texture %zu uses TEXCOORD_%zu; only TEXCOORD_0 is loaded",
+                log::warn("gltf: texture %zu uses TEXCOORD_%zu; read with TEXCOORD_0, as every map is "
+                          "but occlusion, which may use TEXCOORD_1",
                           info->textureIndex, info->texCoordIndex);
             }
 
@@ -292,11 +294,13 @@ namespace encke
             material.albedo          = image_of(asset, pbr.baseColorTexture);
             material.normal          = image_of(asset, source.normalTexture);
             material.emission        = image_of(asset, source.emissiveTexture);
-            material.orm.occlusion   = image_of(asset, source.occlusionTexture);
             material.orm.metal_rough = image_of(asset, pbr.metallicRoughnessTexture);
             if (source.occlusionTexture.has_value())
             {
-                material.orm.occlusion_strength = source.occlusionTexture->strength;
+                GltfOrm& occluded = source.occlusionTexture->texCoordIndex == 1 ? material.second_uv_occlusion
+                                                                                 : material.orm;
+                occluded.occlusion          = image_of(asset, source.occlusionTexture, 1);
+                occluded.occlusion_strength = source.occlusionTexture->strength;
             }
 
             return material;
@@ -541,6 +545,30 @@ namespace encke
 
             return true;
         }
+
+        // TEXCOORD_1 into `out.second_uvs`; where the primitive has none, the
+        // first set, logged, so there is always one per vertex.
+        void read_second_uvs(fastgltf::Asset const& asset, fastgltf::Primitive const& primitive,
+                             GltfPrimitive& out)
+        {
+            out.second_uvs.reserve(out.vertices.size());
+            for (Vertex const& vertex : out.vertices)
+            {
+                out.second_uvs.push_back(vertex.uv);
+            }
+
+            auto const uv = primitive.findAttribute("TEXCOORD_1");
+            if (uv == primitive.attributes.cend() ||
+                asset.accessors[uv->accessorIndex].count != out.vertices.size())
+            {
+                log::warn("gltf: a material's occlusion uses TEXCOORD_1, which a primitive drawn with it "
+                          "does not have; read with TEXCOORD_0");
+                return;
+            }
+            fastgltf::iterateAccessorWithIndex<f32vec2>(
+                asset, asset.accessors[uv->accessorIndex],
+                [&](f32vec2 value, size_t index) { out.second_uvs[index] = value; });
+        }
     }
 
     bool load_gltf(string const& path, GltfModel& model)
@@ -624,6 +652,10 @@ namespace encke
                         model.materials.emplace_back();
                     }
                     converted.material = *default_material;
+                }
+                if (model.materials[converted.material].second_uv_occlusion.any())
+                {
+                    read_second_uvs(asset, primitive, converted);
                 }
 
                 mesh.primitives.push_back(std::move(converted));

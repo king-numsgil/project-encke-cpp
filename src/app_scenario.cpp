@@ -313,6 +313,20 @@ namespace encke
                     spawn(s);
                     return StepResult::Done;
                 }
+                else if constexpr (std::is_same_v<S, scenario::PlaceModel>)
+                {
+                    // Checked here: a model that fails to load only leaves
+                    // its place empty.
+                    string const    file = asset_path(s.file);
+                    std::error_code error;
+                    if (!std::filesystem::exists(file, error))
+                    {
+                        log::error("scenario: no model %s", file.c_str());
+                        return StepResult::Failed;
+                    }
+                    scene_.add_model(assets_, file, to_vec(s.position), s.indoors);
+                    return StepResult::Done;
+                }
                 else if constexpr (std::is_same_v<S, scenario::Walk>)
                 {
                     if (movement_ != Movement::Walk)

@@ -43,9 +43,16 @@ namespace encke
         // its mesh has not been taken. Not necessarily resident yet.
         GeometryPool::Range const* mesh_range(MeshHandle handle) const;
 
-        // The bindless handles a material samples, as gpu::Object::textures,
-        // once every texture it names has landed or failed; nullopt before.
-        optional<u32vec4> material_textures(MaterialAsset const& material, AssetManager const& assets) const;
+        // The bindless handles a material samples: `maps` as
+        // gpu::Object::textures, and its second_uv_occlusion, or kNoTexture.
+        struct MaterialTextures
+        {
+            u32vec4 maps;
+            u32     second_uv_occlusion;
+        };
+
+        // Once every texture it names has landed or failed; nullopt before.
+        optional<MaterialTextures> material_textures(MaterialAsset const& material, AssetManager const& assets) const;
 
         // Bindless: the sampler every material texture is read with, and the
         // pool's TerrainVertex stream.

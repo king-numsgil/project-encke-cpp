@@ -18,3 +18,7 @@ retrieved 2026-09-22.
 **The NonCommercial term binds the whole file.** It may be used for this
 project's development and demonstration, but not in anything sold or
 otherwise used commercially. Replace it before that.
+
+## SecondUv
+
+This project's own, written by its `make.py`: a test of the second UV set.

@@ -87,6 +87,7 @@ namespace encke::terrain
             .normal     = TextureHandle{},
             .orm        = assets_->add_texture(name + " surface", TextureEncoding::Linear, std::move(bake.surface)),
             .emission   = TextureHandle{},
+            .second_uv_occlusion = TextureHandle{},
             .tiling     = false,
             .tile       = f32vec2{1.0f},
         };

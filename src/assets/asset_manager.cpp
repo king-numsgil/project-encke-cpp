@@ -191,6 +191,7 @@ namespace encke
             .normal   = map(AmbientCgMap::Normal, "normal", TextureEncoding::Linear),
             .orm      = map(AmbientCgMap::Orm, "orm", TextureEncoding::Linear),
             .emission = TextureHandle{},
+            .second_uv_occlusion = TextureHandle{},
             .tiling   = true,
             .tile     = tile,
         });
@@ -287,6 +288,7 @@ namespace encke
                 .normal   = image(material.normal, TextureEncoding::Linear),
                 .orm      = orm(material.orm),
                 .emission = image(material.emission, TextureEncoding::Srgb),
+                .second_uv_occlusion = orm(material.second_uv_occlusion),
                 .tiling   = false,
                 .tile     = f32vec2{1.0f},
             }));
@@ -320,11 +322,18 @@ namespace encke
                 }
                 collision->indices = primitive.indices;
 
+                vector<TerrainVertex> second_uvs;
+                second_uvs.reserve(primitive.second_uvs.size());
+                for (f32vec2 const& uv : primitive.second_uvs)
+                {
+                    second_uvs.push_back(second_uv_vertex(uv));
+                }
+
                 MeshHandle const handle =
                     add_mesh(name + " " + std::to_string(primitive_index),
                              MeshData{.vertices = std::move(primitive.vertices),
                                       .indices  = std::move(primitive.indices),
-                                      .terrain  = {}});
+                                      .terrain  = std::move(second_uvs)});
 
                 mesh.parts.push_back(ModelPart{
                     .mesh      = handle,

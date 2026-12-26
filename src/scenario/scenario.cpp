@@ -40,6 +40,16 @@ namespace encke::scenario
                         ok = false;
                     }
                 }
+                else if (PlaceModel const* const model = std::get_if<PlaceModel>(&step))
+                {
+                    std::filesystem::path const file{model->file};
+                    if (model->file.empty() || file.is_absolute() || file.has_root_path())
+                    {
+                        log::error("%.*s: step %zu: model wants a glTF's path relative to assets/, got \"%s\"",
+                                   static_cast<int>(source.size()), source.data(), index, model->file.c_str());
+                        ok = false;
+                    }
+                }
                 else if (Settings const* const settings = std::get_if<Settings>(&step))
                 {
                     for (auto const& [name, set] : {std::pair{"scene", settings->scene.has_value()},

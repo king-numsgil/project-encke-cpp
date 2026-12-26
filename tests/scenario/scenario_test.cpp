@@ -79,6 +79,25 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "spawn", "shape": "cone" }] })", "test"));
     }
 
+    TEST_CASE("a model step reads its file and place", "[scenario]")
+    {
+        optional<Scenario> const scenario = parse(R"({ "steps": [
+            { "op": "model", "file": "models/a.gltf", "position": [1, 2, 3], "indoors": true },
+            { "op": "model", "file": "models/b.gltf" }
+        ] })", "test");
+        REQUIRE(scenario.has_value());
+
+        PlaceModel const& placed = std::get<PlaceModel>(scenario->steps[0]);
+        CHECK(placed.file == "models/a.gltf");
+        CHECK(placed.position == array<f64, 3>{{1.0, 2.0, 3.0}});
+        CHECK(placed.indoors);
+        CHECK(op_name(scenario->steps[0]) == "model");
+        CHECK_FALSE(std::get<PlaceModel>(scenario->steps[1]).indoors);
+
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "model" }] })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "model", "file": "/models/a.gltf" }] })", "test"));
+    }
+
     TEST_CASE("a walk step reads its input, and movement is a setting", "[scenario]")
     {
         optional<Scenario> const scenario = parse(R"({

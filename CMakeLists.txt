@@ -653,6 +653,7 @@ add_executable(encke_tests
     tests/physics/ship_flight_test.cpp
     tests/platform/input_log_test.cpp
     tests/render/camera_test.cpp
+    tests/render/gltf_test.cpp
     tests/render/seat_camera_test.cpp
     tests/render/walk_camera_test.cpp
     tests/config/config_test.cpp

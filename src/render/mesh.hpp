@@ -31,8 +31,8 @@ namespace encke
 
     // What a terrain vertex has beyond a Vertex, in a stream parallel to the
     // vertices: the geometry pool keeps one beside its vertex buffer, element
-    // for element, and a vertex shader reads it by vertex index. Only terrain
-    // chunks carry them.
+    // for element, and a vertex shader reads it by vertex index. Terrain chunks
+    // carry them, and models with a second UV set (second_uv_vertex).
     //
     // The morph target is where the vertex goes when its mesh is fully
     // geomorphed toward the next coarser LOD. The materials are the ground's
@@ -46,6 +46,11 @@ namespace encke
     };
 
     static_assert(sizeof(TerrainVertex) == 20);
+
+    // A model's vertex with a second UV set carries it in this same stream,
+    // which would otherwise hold nothing for it: the UV in morph_position's x
+    // and y, the rest zero. gpu::Object's flag 64 says a draw's is that.
+    TerrainVertex second_uv_vertex(f32vec2 const& uv);
 
     // A unit normal, octahedral, 16 bits a component in [0, 1], x low:
     // shaders/lib/normal.slang's encode_normal, quantised.
