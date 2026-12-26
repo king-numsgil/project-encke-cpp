@@ -22,7 +22,7 @@
 
         // The RCS about any axis: half a turn from rest to rest in this many
         // seconds, speeding up all the first half and slowing all the second.
-        // The rate it peaks at, 18 degrees a second at 20 s, is what the stick
+        // The rate it peaks at, 24 degrees a second at 15 s, is what the stick
         // hard over asks for under flight assist.
         "half_turn_seconds": 15.0
     }

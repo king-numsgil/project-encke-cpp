@@ -175,8 +175,8 @@ with its own test. Limits are the ship's engine module's
   torque. Drift is never cancelled in either.
 - The torch pushes ahead only, 3 g with the lever full, 6 g while `boost` is
   held, which costs nothing yet. Below the lever's
-  centre the RCS pushes astern, about a hundredth of that. The RCS is sized for
-  a 20 s flip, a 32 kN station at each end; roll is given the same angular
+  centre the RCS pushes astern, about an eightieth of that. The RCS is sized for
+  a 15 s flip, a 50 kN station at each end; roll is given the same angular
   acceleration as pitch and yaw, a guess.
 - Thrust is a force through the centre of mass. Spin is set outright, since
   the controller has kept it to what the RCS can do; so Jolt's inertia for the

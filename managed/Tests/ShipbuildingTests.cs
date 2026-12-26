@@ -36,7 +36,7 @@ public sealed class ShipbuildingTests : IDisposable
         BuiltShip ship = new Shipyard(Game(BaseFolder())).Build("base:torchship");
         Assert.Equal(270000, ship.Plan.Mass);
         Assert.Equal(3 * 9.80665, ship.Limits!.DriveAcceleration);
-        Assert.Equal(64000.0 / 270000, ship.Limits.RcsAcceleration);
+        Assert.Equal(100000.0 / 270000,ship.Limits.RcsAcceleration);
 
         Assert.Equal(["torchship.gltf", "torchship_interior.gltf", "control_seat.gltf", "control_seat.gltf"],
             ship.Plan.Models.Select(m => Path.GetFileName(m.File)));
