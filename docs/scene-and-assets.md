@@ -130,7 +130,8 @@ parented as in the file under one root, and an entity per primitive with the
   occlusion, one by each set; `scenarios/second_uv.json` and `first_uv.json`
   draw them at one place, and must capture the same bytes.
 - `assets/models/Fence/` likewise, a chain-link fence for holes, drawn by
-  `scenarios/fence.json`.
+  `scenarios/fence.json`, and `GratedFloors/`, three grated floors round a
+  column, lit through each other by lamps alone in `grated_floors.json`.
 
 ## The scenes
 

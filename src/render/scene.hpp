@@ -187,6 +187,12 @@ namespace encke
         // game added does. `indoors` as ModelSpawn's.
         void add_model(AssetManager& assets, string const& file, f64vec3 const& position, bool indoors);
 
+        // A lamp likewise: a spot at `position` facing `target`, in the scene's
+        // frame, that casts shadows however far the camera is. `colour` is
+        // sRGB, `intensity` candela, `angle` degrees from the axis to the edge.
+        void add_spot(f64vec3 const& position, f64vec3 const& target, f32vec3 const& colour, f32 intensity,
+                      f64 angle, f32 radius);
+
         // Whether there is ground to stand on, and where on it a place in the
         // scene's frame is in the world, upright: y is over the ground there.
         bool                has_ground() const { return ground_ != nullptr; }

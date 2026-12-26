@@ -67,7 +67,7 @@ struct glz::meta<encke::scenario::Step>
     static constexpr std::string_view tag = "op";
     static constexpr auto ids = std::array{"settle", "capture", "camera", "fly", "wait",
                                            "freeze_terrain", "thaw_terrain", "interactive", "set",
-                                           "spawn", "walk", "action", "model"};
+                                           "spawn", "walk", "action", "model", "light"};
 };
 
 namespace encke::scenario

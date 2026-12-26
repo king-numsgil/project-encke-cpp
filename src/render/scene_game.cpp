@@ -241,6 +241,29 @@ namespace encke
                               }));
     }
 
+    void Scene::add_spot(f64vec3 const& position, f64vec3 const& target, f32vec3 const& colour, f32 intensity,
+                         f64 angle, f32 radius)
+    {
+        // Full brightness out to four fifths of the cone.
+        f64 const          outer  = angle * kPi / 180.0;
+        entt::entity const entity = registry.create();
+        registry.emplace<Transform>(entity, Transform{
+                                                .position = to_world(position),
+                                                .rotation = rotation_ * look_rotation(target - position,
+                                                                                      f64vec3{0.0, 1.0, 0.0}),
+                                            });
+        registry.emplace<Light>(entity, Light{
+                                            .colour       = srgb_to_linear(colour),
+                                            .intensity    = intensity,
+                                            .radius       = radius,
+                                            .cos_inner    = static_cast<f32>(std::cos(0.8 * outer)),
+                                            .cos_outer    = static_cast<f32>(std::cos(outer)),
+                                            .casts_shadow = true,
+                                            .shadow_range = 1'000.0,
+                                        });
+        made_.push_back(entity);
+    }
+
     optional<Transform> Scene::on_ground(f64vec3 const& place) const
     {
         if (!has_ground())

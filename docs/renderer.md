@@ -245,7 +245,8 @@ point lights: one map instead of a cube of six.
   `SamplerComparisonState`; comparison belongs to the `VkSampler`, so this is
   legal, and slangc's warning 39001 is disabled.
 - Holes are cut in the maps too. Bars about a texel wide or less, which in the
-  sun's maps a grating's are, blur into an even partial shade. Their noise
+  sun's maps a grating's are, blur into an even partial shade. A lamp near a
+  grating has texels fine enough there to cast its bars apart. Their noise
   stays the same from frame to frame, but is laid on the map's texels, so it
   slides over the shade when a cascade moves.
 - **A spot must not sit in the plane of a face beside it**: that face is

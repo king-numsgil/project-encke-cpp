@@ -169,6 +169,21 @@ namespace encke::scenario
         bool          indoors = false;
     };
 
+    // Adds a spot lamp at `position` shining at `target`, both in the test
+    // scene's frame, until the scenario ends. It casts shadows, while it is among
+    // the nearest few that do. Nothing is drawn where it is. `intensity` is in
+    // candela, `colour` sRGB, `angle` degrees from its axis to the edge of its
+    // cone, and `radius` the metres past which it lights nothing.
+    struct PlaceLight
+    {
+        array<f64, 3> position{};
+        array<f64, 3> target{};
+        array<f32, 3> colour{{1.0f, 1.0f, 1.0f}};
+        f32           intensity = 10'000.0f;
+        f64           angle     = 45.0;
+        f32           radius    = 20.0f;
+    };
+
     // Frozen, the octree selects and swaps nothing: what is on screen stays
     // while the camera moves, for looking at seams from where it did not
     // choose its chunks.
@@ -180,7 +195,7 @@ namespace encke::scenario
     struct Interactive {};
 
     using Step = std::variant<Settle, Capture, Camera, Fly, Wait, FreezeTerrain, ThawTerrain,
-                              Interactive, Settings, Spawn, Walk, Action, PlaceModel>;
+                              Interactive, Settings, Spawn, Walk, Action, PlaceModel, PlaceLight>;
 
     struct Scenario
     {

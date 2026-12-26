@@ -1,0 +1,36 @@
+// Lamps through gratings, on the mock-up of assets/models/GratedFloors: three
+// grated floors round a column, indoors, so no sun reaches them. It stands off the
+// ship's side, its floor at y 16. A white lamp hangs 0.6 m over the first
+// grating and an orange one over the third. overview.png: all of it.
+// shadow.png: the white lamp's bars, apart and sharp, on the solid floor.
+// up.png and down.png: through all three gratings from below and from above.
+// level.png: along the second, at a person's height.
+{
+    "settings": { "scene": "space", "ev100": 11.5, "frame_limit": false },
+    "steps": [
+        { "op": "model", "file": "models/GratedFloors/grated_floors.gltf", "position": [-60, 16, 0], "indoors": true },
+        { "op": "light", "position": [-58.4, 19, 1.4], "target": [-58.4, 16, 1.2], "intensity": 60000, "angle": 50 },
+        { "op": "light", "position": [-61.6, 24.6, 1.2], "target": [-61.6, 16, 1.0], "colour": [1, 0.6, 0.25],
+          "intensity": 150000, "angle": 45 },
+
+        { "op": "camera", "position": [-56, 21.5, 8.5], "target": [-60, 19.6, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "overview.png" },
+
+        { "op": "camera", "position": [-59.2, 17.2, 2.3], "target": [-58.5, 16, 1.2] },
+        { "op": "settle" },
+        { "op": "capture", "file": "shadow.png" },
+
+        { "op": "camera", "position": [-61.2, 16.6, 2.1], "target": [-61.6, 24, 0.9] },
+        { "op": "settle" },
+        { "op": "capture", "file": "up.png" },
+
+        { "op": "camera", "position": [-58.6, 25, 2.1], "target": [-58.4, 16, 1.2] },
+        { "op": "settle" },
+        { "op": "capture", "file": "down.png" },
+
+        { "op": "camera", "position": [-57.9, 22.5, 2.2], "target": [-61.5, 21, -1.5] },
+        { "op": "settle" },
+        { "op": "capture", "file": "level.png" }
+    ]
+}

@@ -327,6 +327,12 @@ namespace encke
                     scene_.add_model(assets_, file, to_vec(s.position), s.indoors);
                     return StepResult::Done;
                 }
+                else if constexpr (std::is_same_v<S, scenario::PlaceLight>)
+                {
+                    scene_.add_spot(to_vec(s.position), to_vec(s.target),
+                                    f32vec3{s.colour[0], s.colour[1], s.colour[2]}, s.intensity, s.angle, s.radius);
+                    return StepResult::Done;
+                }
                 else if constexpr (std::is_same_v<S, scenario::Walk>)
                 {
                     if (movement_ != Movement::Walk)

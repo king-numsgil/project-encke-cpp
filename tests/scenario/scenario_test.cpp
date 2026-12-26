@@ -98,6 +98,29 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "model", "file": "/models/a.gltf" }] })", "test"));
     }
 
+    TEST_CASE("a light step reads its lamp, and refuses one that cannot shine", "[scenario]")
+    {
+        optional<Scenario> const scenario = parse(R"({ "steps": [
+            { "op": "light", "position": [0, 3, 0], "target": [0, 0, 0], "colour": [1, 0.5, 0],
+              "intensity": 500, "angle": 30, "radius": 8 },
+            { "op": "light", "position": [0, 3, 0] }
+        ] })", "test");
+        REQUIRE(scenario.has_value());
+
+        PlaceLight const& lamp = std::get<PlaceLight>(scenario->steps[0]);
+        CHECK(lamp.position == array<f64, 3>{{0.0, 3.0, 0.0}});
+        CHECK(lamp.colour == array<f32, 3>{{1.0f, 0.5f, 0.0f}});
+        CHECK(lamp.intensity == 500.0f);
+        CHECK(lamp.angle == 30.0);
+        CHECK(lamp.radius == 8.0f);
+        CHECK(op_name(scenario->steps[0]) == "light");
+        CHECK(std::get<PlaceLight>(scenario->steps[1]).angle == PlaceLight{}.angle);
+
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "light" }] })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "light", "position": [0, 3, 0], "angle": 90 }] })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "light", "position": [0, 3, 0], "radius": 0 }] })", "test"));
+    }
+
     TEST_CASE("a walk step reads its input, and movement is a setting", "[scenario]")
     {
         optional<Scenario> const scenario = parse(R"({

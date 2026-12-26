@@ -50,6 +50,19 @@ namespace encke::scenario
                         ok = false;
                     }
                 }
+                else if (PlaceLight const* const light = std::get_if<PlaceLight>(&step))
+                {
+                    // A shadow map is a perspective, which cannot open to a
+                    // half circle.
+                    if (light->position == light->target || light->angle <= 0.0 || light->angle > 80.0 ||
+                        light->intensity <= 0.0f || light->radius <= 0.0f)
+                    {
+                        log::error("%.*s: step %zu: light wants a target away from its position, an angle over 0 "
+                                   "and up to 80 degrees, and an intensity and radius over 0",
+                                   static_cast<int>(source.size()), source.data(), index);
+                        ok = false;
+                    }
+                }
                 else if (Settings const* const settings = std::get_if<Settings>(&step))
                 {
                     for (auto const& [name, set] : {std::pair{"scene", settings->scene.has_value()},
