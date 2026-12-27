@@ -256,14 +256,27 @@ The order is decided. Each ends on something that can be checked.
 ### The core
 
 5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
-   by hand. Power and cooling first. *Begun: each seat's displays are its own, the
-   armrests have switches, displays are touched, and the Vera Rubin's power, cooling and
-   torch are started by hand; see `docs/instruments.md` and `docs/ship-systems.md`, which has
-   what is decided of the rest. Next, the candles.*
+   by hand. Power and cooling first. *Begun; see `docs/instruments.md` for the panels
+   and `docs/ship-systems.md` for the systems and what is decided of the rest.*
+
+   Done:
+   - displays and pages of each seat's own, tabs, and touching both displays and panels;
+   - knobs and gauges, the bus that panels and systems talk through, and switches on the
+     armrests, with a guide for mods (`docs/modding/switches.md`);
+   - power: four banks, two buses and a tie, started by hand from cold and dark;
+   - cooling: two loops of lithium, four pumps, and a hull that heats up and glows;
+   - the torch: its start, relights paid by the banks, neon, tanks that drain and a ship
+     that gets lighter, and the tap that charges the banks.
+
+   Left:
+   - the candles, next, on the tab beside the torch's;
+   - ports, stats that come of the modules fitted, and how another mod may fly a ship.
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be
-   caused and traced. Stop here and judge whether it is fun.
+   caused and traced. Stop here and judge whether it is fun. *The way from dark to a
+   lit torch came with step 5, and so did what trips when it is done wrong. Parts that
+   wear and break are left.*
 
 ### A place to play
 
