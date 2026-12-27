@@ -77,7 +77,14 @@
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
         { "op": "look", "left": 44, "up": -27 },
         { "op": "capture", "file": "tied.png" },
-        { "op": "action", "action": "thrust", "value": [0.5], "frames": 30, "hold": true },
+        // The torch's own start is torch.json's.
+        { "op": "knob", "knob": "nozzle_field", "to": "ON" },
+        { "op": "knob", "knob": "pellet_feed", "to": "ON" },
+        { "op": "knob", "knob": "drivers", "to": "WARM" },
+        { "op": "knob", "knob": "ignite", "to": "ON" },
+        { "op": "knob", "knob": "tap", "to": "ON" },
+        { "op": "wait", "frames": 660 },
+        { "op": "action", "action": "thrust", "value": [0.5], "frames": 60, "hold": true },
         { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
         { "op": "look", "left": 0, "up": -30 },
         { "op": "capture", "file": "torch_lit.png" }

@@ -75,8 +75,8 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
   overlay, and under it a region for each display of the ship the player is aboard,
   in rows, in the order of the ship's file. The Vera Rubin's eight displays, a pair of
-  control panels, of which there is one so far, and four armrest panels fill it. A panel under `kSmallPanel` high gets half a display's
-  texels. Changing the image's height moves a few pixels of every capture with the
+  control panels and four armrest panels fill it. A panel under `kSmallPanel` high gets
+  half a display's texels. Changing the image's height moves a few pixels of every capture with the
   dome in it, by a level or two.
   The renderer knows it only as an `Overlay` (`set_instruments`), recorded before
   everything else, since it binds its own buffers. It is cleared to nothing,
@@ -93,9 +93,9 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 - A front seat has three **MFDs**, `pilot_mfd_left`, `_centre` and `_right`; two
   **armrest panels**, `pilot_armrest_left` and `_right`; and beside it two large
-  **control panels**. The pilot's left, `pilot_control_left`, starts the ship's power; the
-  right, blank so far, is meant for the torch. A display's name is the seat, what it is
-  there, and which.
+  **control panels**. The pilot's left, `pilot_control_left`, starts the ship's power
+  and her cooling; `pilot_control_right` starts the torch and sets its neon. A display's
+  name is the seat, what it is there, and which.
 - A **knob** is whatever can be set by hand: a name, a label, and positions, the first
   of which is off. The ship's file declares them. `ShipKnobs` in Encke.Api has how they
   stand, in the simulation half, and one command turns any of them,
@@ -110,9 +110,13 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   own material shows. A dark dome does not show the sensor either, and with every dome
   dark the sensor is not drawn.
 - A **panel** is a display with a list of `knobs`: the two on each front seat's
-  armrests, always lit, and the pilot's left control panel. It has tabs only if the
-  ship's file gives it `pages`, as it does the control panel, POWER and COOLING, and for
-  those alone. It shows only pages registered for panels.
+  armrests, always lit, and the pilot's two control panels. It has tabs only if the
+  ship's file gives it `pages`, as it does the control panels, POWER and COOLING on the
+  left and TORCH on the right, and for those alone. It shows only pages registered for
+  panels.
+- `KnobButton` has the buttons that panels share: one for a position, one that toggles,
+  one that steps a knob on or back, and one under a guard, which the first press only
+  opens.
 - Each display has a **tab** for each page along its bottom edge, so a page has 460 of
   the 512 units. Those there is no room for are reached by one tab back and one on.
 - **Pointing** (`render/pointing`, `App::pointed_at`) is a ray from the eye: through the
@@ -157,4 +161,6 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - Any player may change any display or knob: the simulation does not ask which seat
   they are in, or whether they are aboard.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
-- The other control panels beside the seats, and the rear seats' armrests, are blank.
+- The copilot's control panels, and those at the rear seats, are blank.
+- The drive page's dial ends at 6 g. Boosted at the most neon, she gives more, which
+  only its figure shows.

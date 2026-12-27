@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Encke.Base.Flight;
 using Encke.Base.Power;
 using Encke.Base.Shipbuilding;
 using Encke.Wire;
@@ -185,26 +184,24 @@ public class PowerTests
     }
 
     [Fact]
-    public void TheTorchLightsOnThreeBanksAndBurnsOnLess()
+    public void TheTorchHasWhatTheBanksBehindBusAGive()
     {
-        FlightControls ahead = FlightControls.Centred(assist: true) with { Thrust = 0.5, Boost = true, Right = 1 };
-        double Thrust() => Torch.Limit(_ship, in ahead).Thrust;
-
-        // As if a coolant loop flowed, which CoolingTests sees to.
-        _ship.SetGauge("torch_cooled_rate", 10);
-
-        // Two banks on its own bus are not enough, though the breaker is shut.
+        // Nothing of the cells, though its breaker is shut.
         Press("battery", "ON");
         Press("bus_a", "ON");
+        Press("torch_power", "ON");
+        _ship.SetGauge("torch_draw", 1e6);
+        Run(1);
+        Assert.Equal((Supply.Cells, 0), (SupplyOf(0), Read("torch_feed")));
+
         Press("bank_1", "PRE");
         Press("bank_3", "PRE");
         Run(13);
         Press("bank_1", "ON");
         Press("bank_3", "ON");
-        Press("torch_power", "ON");
         Assert.Equal((2e9, 0, 2e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
-        Assert.Equal((0, 1), (Thrust(), Torch.Limit(_ship, in ahead).Right));
-        Assert.Equal(0, Read("torch_lit"));
+        Assert.Equal(Read("bank_1_charge") + Read("bank_3_charge"), Read("torch_banks"));
+        Assert.InRange(Read("power_draw"), 1.09e6, 1.1e6);
 
         // A third, over the tie.
         Press("bus_tie", "SHUT");
@@ -212,26 +209,48 @@ public class PowerTests
         Press("bank_2", "PRE");
         Run(13);
         Press("bank_2", "ON");
-        Assert.Equal((3e9, 3e9), (Read("bus_a_limit"), Read("bus_b_limit")));
+        Assert.Equal((3e9, 3e9, 3e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
         Press("torch_power", "OFF");
-        Assert.Equal(0, Thrust());
-        Press("torch_power", "ON");
-        Assert.Equal(0.5, Thrust());
-        Assert.Equal(1, Read("torch_lit"));
+        Assert.Equal((0, 0), (Read("torch_feed"), Read("torch_banks")));
+    }
 
-        // Lit, it needs no more than a live bus, until the lever is back.
-        Press("bus_tie", "OPEN");
-        Assert.Equal(0.5, Thrust());
-        Torch.Limit(_ship, FlightControls.Centred(assist: true));
-        Assert.Equal(0, Read("torch_lit"));
-        Assert.Equal(0, Thrust());
+    [Fact]
+    public void TheTapFillsTheBanksOnBusA()
+    {
+        BuiltShip built = Build();
+        PowerFile low = _file with { Banks = _file.Banks with { Charge = [4.999e9, 1e9, 1e9, 1e9] } };
+        (PowerSystem power, SimShip ship) = Start(low, built.Plan);
+        void Go(string knob, string position, double seconds)
+        {
+            ship.Turn(ship.Knob(knob)!, position);
+            for (int i = 0; i < (int)Math.Round(seconds * 60); ++i)
+            {
+                power.Step(ship, 1.0 / 60);
+            }
+        }
+        double Charge(int bank) => ship.Gauge($"bank_{bank}_charge")!.Value;
+        Go("battery", "ON", 0.1);
+        Go("bus_a", "ON", 0.1);
+        Go("bank_1", "PRE", 0.1);
+        Go("bank_3", "PRE", 13);
+        Go("bank_1", "ON", 0.1);
+        Go("bank_3", "ON", 0.1);
+        Go("torch_power", "ON", 0.1);
+        double before = Charge(3);
+        ship.SetGauge("torch_tap", 1e8);
+        Go("bus_b", "ON", 10);
 
-        // Nor does it outlive its bus.
-        Press("bus_tie", "SHUT");
-        Assert.Equal(0.5, Thrust());
-        Press("bus_tie", "OPEN");
-        Press("bus_a", "OFF");
-        Assert.Equal(0, Thrust());
+        // The first is soon full, and stays so, and the other gets the rest. Those on
+        // bus B get nothing while the tie is open.
+        Assert.Equal(5e9, Charge(1), 1.0);
+        Assert.InRange(Charge(3) - before, 9.9e8, 1e9);
+        Assert.True(Charge(2) < 1e9);
+        Assert.InRange(ship.Gauge("power_lasts")!.Value, 0, 0);
+        Go("bank_2", "PRE", 13);
+        Go("bank_2", "ON", 0.1);
+        before = Charge(2);
+        Go("bus_tie", "SHUT", 10);
+        Assert.InRange(Charge(2) - before, 4.5e8, 5.5e8);
     }
 
     [Fact]

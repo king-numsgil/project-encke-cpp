@@ -5,8 +5,15 @@
 {
     "name": "Vera Rubin",
 
-    // Kilograms: 293 t of neon and 48 t of pellets aboard, and 50 t of cargo.
+    // Kilograms, with what is in her tanks as the game begins, and 50 t of cargo.
     "mass": 700000.0,
+
+    // What her torch burns, in kilograms. "contents" is what is in a tank as the game
+    // begins, and "reserve" what the torch leaves in it: the candles land on that.
+    "tanks": {
+        "neon":    { "capacity": 293000, "contents": 293000, "reserve": 31500 },
+        "pellets": { "capacity": 48000, "contents": 48000 }
+    },
 
     // cd/m^2 of a glow of strength 1. Her lamps are exported at 4 and 6.
     "luminance": 500.0,
@@ -80,7 +87,7 @@
     },
 
     // What can be set by hand. She starts cold and dark: "start" is each one's
-    // position as the game begins. The first of "positions" is off, whatever it is
+    // position as the game begins, and off for all that takes power. The first of "positions" is off, whatever it is
     // called, and "label" is what a panel writes beside it.
     //
     // Down to "power_reset" they are the power system's, which has to have them all,
@@ -109,6 +116,23 @@
         "pump_4":             { "label": "PUMP 4",     "positions": ["OFF", "ON"], "start": "OFF" },
         "cooling_reset":      { "label": "RESET",      "positions": ["OFF", "RESET"], "start": "OFF" },
 
+        // The torch's, likewise. "doping" is neon in the exhaust, which starts on AUTO,
+        // as a selector may: that takes what gives the engine module's "auto_g". The numbers of
+        // "doping_ratio" are for MANUAL, in kilograms of neon to one of pellets, and are
+        // the ship's to choose.
+        "nozzle_field":       { "label": "FIELD",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "pellet_feed":        { "label": "PELLETS",    "positions": ["OFF", "ON"], "start": "OFF" },
+        "drivers":            { "label": "DRIVERS",    "positions": ["OFF", "WARM"], "start": "OFF" },
+        "ignite":             { "label": "IGNITE",     "positions": ["OFF", "ON"], "start": "OFF" },
+        "tap":                { "label": "TAP",        "positions": ["OFF", "ON"], "start": "OFF" },
+        "field_override":     { "label": "OVERRIDE",   "positions": ["GUARD", "OPEN", "OVERRIDE"], "start": "GUARD" },
+        "doping":             { "label": "DOPING",     "positions": ["OFF", "AUTO", "MANUAL"], "start": "AUTO" },
+        "doping_ratio": {
+            "label": "RATIO",
+            "positions": ["1", "2", "5", "10", "20", "30", "50", "75", "100", "150", "200", "300", "400", "600", "800"],
+            "start": "50"
+        },
+
         "pilot_mfd_power":    { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
         "pilot_dome_power":   { "label": "DOME POWER", "positions": ["OFF", "ON"], "start": "OFF" },
         "copilot_mfd_power":  { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
@@ -128,9 +152,10 @@
             "reserve": 5.4e5, "restart": 8.1e5, "charge_rate": 5000
         },
 
-        // Each ring holds 5 GJ, full as the game begins, there being nowhere to
-        // charge them yet, and spends "cryocooler" of it always on staying cold. Its
-        // leads carry no more than "most_output", a gigawatt.
+        // Each ring holds 5 GJ, full as the game begins, and spends "cryocooler" of it
+        // always on staying cold. The torch's tap charges those that feed bus A. Its
+        // leads carry no more than "most_output", a gigawatt, so three must be behind
+        // the torch for it to light.
         "banks": { "capacity": 5.0e9, "charge": [5.0e9, 5.0e9, 5.0e9, 5.0e9], "cryocooler": 5000, "most_output": 1.0e9 },
 
         // A bank's current leads, warm while it is off so that less heat gets into
@@ -140,13 +165,11 @@
         "leads": { "warm": 291, "cold": 80, "ready": 90, "cool_seconds": 4, "warm_seconds": 120, "chiller": 1000 },
 
         // For each of the two buses. "house" is the rest of the ship, and waits for
-        // the banks. With both sides on she draws 200 kW. "torch_start" is not a draw
-        // yet: the torch, on bus A, lights only if the banks behind it give that much
-        // at once, ten pulses a second of 276 MJ. That is three of them, and so the
-        // tie shut.
-        "loads": { "essential": 3000, "house": 87000, "avionics": 10000, "torch_start": 2.76e9 },
+        // the banks. With both sides on she draws 200 kW.
+        "loads": { "essential": 3000, "house": 87000, "avionics": 10000 },
 
-        // Five pulses of 276 MJ from the torch's lasers. Below it she cannot relight.
+        // What lighting the torch takes. "usable" and "lasts" on her panel count what
+        // is over it.
         "relight_reserve": 1.38e9
     },
 
@@ -155,11 +178,11 @@
     // 3 and 4 on loop 2, the odd ones on bus A and the even ones on bus B. Joules,
     // watts, kelvin and seconds. Rough figures, that make sense together.
     "cooling": {
-        // Pulses a second with the lever full and boosted, and the heat that each pulse
-        // leaves behind, with "steady_heat" on top while the torch burns. What the loops
-        // do not take stays in it, and at "most_held" it trips: in 3 seconds from full
-        // thrust with no pump running, and in 14 with one loop on both its pumps.
-        "torch": { "rate": 10, "boost_rate": 15, "pulse_heat": 6.637e7, "steady_heat": 2.105e7, "most_held": 2.0e9 },
+        // The heat that each of the torch's pulses leaves behind, with "steady_heat" on
+        // top while it burns. What the loops do not take stays in it, and at "most_held"
+        // it trips: in 3 seconds from full thrust with no pump running, and in 14 with
+        // one loop on both its pumps.
+        "torch": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7, "most_held": 2.0e9 },
 
         // Each loop's. HEAT takes 30 seconds from "cold" to where it "melts", and then
         // keeps it at "hot". Without either heater or torch it is frozen again after a
@@ -200,8 +223,8 @@
     // its "pages", if it has them.
     //
     // A name is the seat, what it is there, and which. The pilot's left control panel
-    // starts the ship. The others beside the front seats, the screens
-    // seat_l_side_controls and seat_r_side_controls, are blank so far, and not listed.
+    // starts the ship, and the right one her engines. The copilot's two, the same
+    // screens of the other seat, are blank so far, and not listed.
     "displays": {
         "pilot_mfd_left":     { "model": "pilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:drive",   "power": ["avionics_live", "pilot_mfd_power"] },
         "pilot_mfd_centre":   { "model": "pilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:flight",  "power": ["avionics_live", "pilot_mfd_power"] },
@@ -227,6 +250,16 @@
                 "power_reset",
                 "loop_1", "loop_2", "pump_1", "pump_2", "pump_3", "pump_4", "cooling_reset"
             ]
+        },
+        "pilot_control_right": {
+            "model": "pilot_seat",
+            "screen": "seat_r_side_controls",
+            "width": 0.28,
+            "height": 0.2,
+            "page": "base:torch_panel",
+            "pages": ["base:torch_panel"],
+            "power": ["battery"],
+            "knobs": ["nozzle_field", "pellet_feed", "drivers", "ignite", "tap", "field_override", "doping", "doping_ratio"]
         },
 
         "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "pilot_mfd_power"] },

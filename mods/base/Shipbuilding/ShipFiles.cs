@@ -1,4 +1,5 @@
 using Encke.Base.Cooling;
+using Encke.Base.Drive;
 using Encke.Base.Flight;
 using Encke.Base.Power;
 
@@ -27,12 +28,14 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Gauges">Gauges besides its own systems', by name, which other mods' systems set, or none.</param>
 /// <param name="Cooling">What cools its torch, or none for one that stays cool. It needs power.</param>
 /// <param name="Glows">Its materials that glow by how hot they are, by a name of their own, or none.</param>
+/// <param name="Tanks">What its torch burns, or none for a ship whose engines do not run dry.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
     OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null,
     OrderedDictionary<string, DomeFile>? Domes = null, OrderedDictionary<string, KnobFile>? Knobs = null, string? PilotModel = null,
-    PowerFile? Power = null, string[]? Gauges = null, CoolingFile? Cooling = null, OrderedDictionary<string, GlowFile>? Glows = null);
+    PowerFile? Power = null, string[]? Gauges = null, CoolingFile? Cooling = null, OrderedDictionary<string, GlowFile>? Glows = null,
+    TanksFile? Tanks = null);
 
 /// <summary>A material that glows by how hot it is. Its emission map in the model's file is a mask over that.</summary>
 /// <param name="Model">Which model it is in, by its name in the ship's file.</param>
@@ -79,8 +82,9 @@ public sealed record SlotFile(string Fits, Vec3 At);
 /// <param name="Mass">In kilograms, or 0 for one whose mass is counted in the ship's.</param>
 /// <param name="Models">What it is made from, by a name of its own, or none for one that is part of the ship's own models.</param>
 /// <param name="Flight">What its engines can do, if it has any. Exactly one module of a ship that flies does.</param>
+/// <param name="Torch">Its main drive, if that is simulated. It goes with <paramref name="Flight"/>, on a ship with power and tanks.</param>
 public sealed record ModuleFile(
-    string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null);
+    string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null, TorchFile? Torch = null);
 
 /// <summary>A glTF file that a ship or a module is made from.</summary>
 /// <param name="File">The file: the mod's own, or another's with its id before it.</param>
@@ -91,11 +95,11 @@ public sealed record ModuleFile(
 public sealed record ModelFile(string File, bool Indoors, ModelCollider Collider, string? On = null, string? Node = null);
 
 /// <summary>What a module's engines can do.</summary>
-/// <param name="DriveG">The main drive's full thrust, in g.</param>
-/// <param name="BoostG">The same while boosted.</param>
 /// <param name="RcsStationNewtons">The push of one of the two RCS stations.</param>
 /// <param name="HalfTurnSeconds">The time that half a turn takes, from rest to rest.</param>
-public sealed record EnginesFile(double DriveG, double BoostG, double RcsStationNewtons, double HalfTurnSeconds)
+/// <param name="DriveG">The main drive's full thrust, in g, if it asks for nothing. Left out beside a torch.</param>
+/// <param name="BoostG">The same while boosted.</param>
+public sealed record EnginesFile(double RcsStationNewtons, double HalfTurnSeconds, double DriveG = 0, double BoostG = 0)
 {
     /// <summary>What they can do for a ship of a given mass.</summary>
     /// <param name="mass">In kilograms.</param>

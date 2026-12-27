@@ -20,6 +20,10 @@ namespace Encke.Base.Power;
 /// A bank gives only so much at once. The torch, on bus A, wants more to light than
 /// that side's two have, so the tie must bring it the other side's as well.
 /// </para>
+/// <para>
+/// Once lit, its tap carries what bus A feeds and charges the banks on it. It gives
+/// through those, since power that comes in pulses needs them to be steady.
+/// </para>
 /// </remarks>
 public sealed class PowerSystem
 {
@@ -88,7 +92,7 @@ public sealed class PowerSystem
         Require(banks.Charge.Length == PowerNames.Banks && banks.Charge.All(c => c >= 0 && c <= banks.Capacity), $"the banks' charge is {PowerNames.Banks} numbers, none over their capacity");
         Require(leads.Cold > 0 && leads.Cold < leads.Ready && leads.Ready < leads.Warm, "the leads' cold, ready and warm must rise in that order");
         Require(leads.CoolSeconds > 0 && leads.WarmSeconds > 0 && leads.Chiller >= 0, "the leads need times over 0, and a chiller that is not under 0");
-        Require(loads.Essential >= 0 && loads.House >= 0 && loads.Avionics >= 0 && loads.TorchStart >= 0 && relight >= 0, "no load is under 0, and nor is the reserve");
+        Require(loads.Essential >= 0 && loads.House >= 0 && loads.Avionics >= 0 && relight >= 0, "no load is under 0, and nor is the reserve");
 
         foreach ((string name, string[] positions) in PowerNames.Knobs)
         {
@@ -153,7 +157,7 @@ public sealed class PowerSystem
         }
 
         double intoCells = ChargeCells(fromCells);
-        SpendBanks(seconds);
+        SpendBanks(TorchHasPower ? ship.Gauge(PowerNames.TorchTap)!.Value : 0, seconds);
         MoveLeads(seconds);
 
         CellsFile cells = _file.Cells;
@@ -232,6 +236,9 @@ public sealed class PowerSystem
         return limit;
     }
 
+    // The torch asks more than the cells ever give, so its breaker does not take from them.
+    private bool TorchHasPower => _torch.IsOn && _buses[0].Supply == Supply.Banks;
+
     // Each bus's load. Returns what the cells give of it.
     private double AddLoads(SimShip ship)
     {
@@ -246,7 +253,7 @@ public sealed class PowerSystem
                 continue;
             }
             bus.Load = loads.Essential + (bus.Avionics.IsOn ? loads.Avionics : 0) + (bus.Supply == Supply.Banks ? loads.House : 0)
-                + ship.Gauge(PowerNames.BusCooling[i])!.Value;
+                + ship.Gauge(PowerNames.BusCooling[i])!.Value + (i == 0 && TorchHasPower ? ship.Gauge(PowerNames.TorchDraw)!.Value : 0);
             foreach (Bank bank in _banks)
             {
                 bus.Load += bank.Bus == i && bank.Knob.Position == "PRE" ? _file.Leads.Chiller : 0;
@@ -290,11 +297,13 @@ public sealed class PowerSystem
         return 0;
     }
 
-    // Every bank that feeds a bus gives an equal part of its load.
-    private void SpendBanks(double seconds)
+    // Every bank that feeds a bus gives an equal part of its load. The torch's tap takes
+    // over bus A's, and fills those banks with what it has left.
+    private void SpendBanks(double tap, double seconds)
     {
         for (int i = 0; i < _buses.Length; ++i)
         {
+            double load = Math.Max(0, _buses[i].Load - (i == 0 ? tap : 0));
             int feeding = 0;
             foreach (Bank bank in _banks)
             {
@@ -302,12 +311,35 @@ public sealed class PowerSystem
             }
             foreach (Bank bank in _banks)
             {
-                bank.Draw += Feeds(bank, i) ? _buses[i].Load / feeding : 0;
+                bank.Draw += Feeds(bank, i) ? load / feeding : 0;
             }
         }
+        FillBanks(Math.Max(0, tap - _buses[0].Load), seconds);
         foreach (Bank bank in _banks)
         {
-            bank.Charge = Math.Max(0, bank.Charge - bank.Draw * seconds);
+            bank.Charge = Math.Clamp(bank.Charge - bank.Draw * seconds, 0, _file.Banks.Capacity);
+        }
+    }
+
+    // In equal parts, but what a full bank does not take goes to the others, and what
+    // it spends is made up.
+    private void FillBanks(double spare, double seconds)
+    {
+        double Room(Bank bank) => (_file.Banks.Capacity - bank.Charge) / seconds + bank.Draw;
+        for (int round = 0; round < _banks.Length && spare > 0; ++round)
+        {
+            int taking = 0;
+            foreach (Bank bank in _banks)
+            {
+                taking += Feeds(bank, 0) && Room(bank) > 0 ? 1 : 0;
+            }
+            double share = taking > 0 ? spare / taking : 0;
+            foreach (Bank bank in _banks)
+            {
+                double takes = Feeds(bank, 0) ? Math.Min(share, Math.Max(0, Room(bank))) : 0;
+                bank.Draw -= takes;
+                spare -= takes;
+            }
         }
     }
 
@@ -327,9 +359,11 @@ public sealed class PowerSystem
     {
         double charge = 0;
         double spent = 0;
+        double behindTorch = 0;
         for (int i = 0; i < _banks.Length; ++i)
         {
             Bank bank = _banks[i];
+            behindTorch += TorchHasPower && Feeds(bank, 0) ? bank.Charge : 0;
             charge += bank.Charge;
             spent += bank.Draw;
             ship.SetGauge(PowerNames.BankCharge[i], bank.Charge);
@@ -347,8 +381,8 @@ public sealed class PowerSystem
             ship.SetGauge(PowerNames.BusTrip[i], (int)_buses[i].Trip);
             ship.SetGauge(PowerNames.BusLimit[i], LimitOf(i));
         }
-        ship.SetGauge(PowerNames.TorchFeed, _torch.IsOn ? LimitOf(0) : 0);
-        ship.SetGauge(PowerNames.TorchStart, _file.Loads.TorchStart);
+        ship.SetGauge(PowerNames.TorchFeed, TorchHasPower ? LimitOf(0) : 0);
+        ship.SetGauge(PowerNames.TorchBanks, behindTorch);
         double usable = Math.Max(0, charge - _file.RelightReserve);
         ship.SetGauge(PowerNames.BankCapacity, _file.Banks.Capacity);
         ship.SetGauge(PowerNames.CellsCharge, _cells / _file.Cells.Capacity);

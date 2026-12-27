@@ -57,6 +57,16 @@ public class FlightTests
     }
 
     [Fact]
+    public void ASimulatedDriveGivesWhatItSaysAndTheThrustersPushWhatIsLeft()
+    {
+        Vec3 With(FlightControls controls) => FlightController.Fly(s_limits, in controls, default, Step, new MainDrive(4, 135000)).Acceleration;
+        Assert.Equal(s_ahead * 4, With(s_centred with { Thrust = 0.5, Boost = true }));
+        Assert.Equal(s_ahead * (-2 * s_limits.RcsAcceleration), With(s_centred with { Thrust = -1 }));
+        Assert.Equal(s_right * (2 * s_limits.RcsAcceleration), FlightController.Fly(
+            s_limits, s_centred with { Right = 1 }, default, Step, new MainDrive(0, 135000)).Acceleration);
+    }
+
+    [Fact]
     public void AssistReachesTheRateAskedAndStopsDeadAndRawKeepsItsSpin()
     {
         Vec3 spin = default;

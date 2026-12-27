@@ -232,18 +232,29 @@ namespace encke::mods
             }
 
             // The torch's, after that: two more banks and the tie, since it lights
-            // on three, and meanwhile 32 seconds of heat for a coolant loop.
+            // on three, and meanwhile 32 seconds of heat for a coolant loop. Then
+            // its own switches, and ten seconds for its drivers to warm.
             bool torch(ModHost const& host)
             {
                 bool fine = host.turn_knob("bus_b", "ON") && host.turn_knob("bus_tie", "SHUT") &&
                             host.turn_knob("bank_2", "PRE") && host.turn_knob("bank_3", "PRE") &&
-                            host.turn_knob("loop_1", "HEAT");
-                for (int count = 0; count < 32 * 60; ++count)
+                            host.turn_knob("loop_1", "HEAT") && run(host, 32 * 60);
+                fine = fine && host.turn_knob("bank_2", "ON") && host.turn_knob("bank_3", "ON") &&
+                       host.turn_knob("torch_power", "ON") && host.turn_knob("pump_1", "ON") &&
+                       host.turn_knob("nozzle_field", "ON") && host.turn_knob("pellet_feed", "ON") &&
+                       host.turn_knob("drivers", "WARM") && host.turn_knob("ignite", "ON") &&
+                       host.turn_knob("tap", "ON");
+                return fine && run(host, 11 * 60);
+            }
+
+            bool run(ModHost const& host, int count)
+            {
+                bool fine = true;
+                for (int index = 0; index < count; ++index)
                 {
                     fine = fine && step(host);
                 }
-                return fine && host.turn_knob("bank_2", "ON") && host.turn_knob("bank_3", "ON") &&
-                       host.turn_knob("torch_power", "ON") && host.turn_knob("pump_1", "ON") && step(host) && step(host);
+                return fine;
             }
 
             // And the displays' own switches.
@@ -548,14 +559,16 @@ namespace encke::mods
         REQUIRE(flown.input(host, false));
         REQUIRE(flown.torch(host));
 
-        // Then 3 g ahead, at the next step, and held through those after.
+        // Then it lights over half a second, and gives the 1 g that AUTO
+        // holds, through the steps after.
         REQUIRE(flown.input(host));
+        REQUIRE(flown.run(host, 28));
         CHECK(flown.ship.acceleration_y == 0.0);
-        for (int step = 0; step < 3; ++step)
-        {
-            REQUIRE(flown.step(host));
-            CHECK(flown.ship.acceleration_y == 3.0 * 9.80665);
-        }
+        REQUIRE(flown.run(host, 4));
+        f64 const cruise = flown.ship.acceleration_y;
+        CHECK(std::abs(cruise - 9.80665) < 1e-3);
+        REQUIRE(flown.step(host));
+        CHECK(std::abs(flown.ship.acceleration_y - cruise) < 1e-4);
         CHECK(flown.ship.throttle == 1.0);
 
         // Its heat goes to the two quarters of the hull that the one loop has.
@@ -574,7 +587,7 @@ namespace encke::mods
         flown.action("attitude").y   = 1.0f;
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
-        CHECK(flown.ship.acceleration_y == 6.0 * 9.80665);
+        CHECK(std::abs(flown.ship.acceleration_y - 1.5 * cruise) < 1e-3);
         CHECK(flown.ship.boost);
         CHECK(flown.ship.spin_x < 0.0);
 
@@ -582,7 +595,7 @@ namespace encke::mods
         flown.values = {};
         REQUIRE(flown.input(host, true, 2));
         REQUIRE(flown.step(host));
-        CHECK(flown.ship.acceleration_y == 6.0 * 9.80665);
+        CHECK(std::abs(flown.ship.acceleration_y - 1.5 * cruise) < 1e-3);
 
         // Out of the seat, the controls centre and the assist stops the turn.
         REQUIRE(flown.input(host, false));
@@ -601,8 +614,8 @@ namespace encke::mods
         REQUIRE(flown.torch(host));
         CHECK(flown.ship.acceleration_y == 0.0);
         REQUIRE(flown.input(host));
-        REQUIRE(flown.step(host));
-        CHECK(flown.ship.acceleration_y == 3.0 * 9.80665);
+        REQUIRE(flown.run(host, 32));
+        CHECK(std::abs(flown.ship.acceleration_y - cruise) < 1e-4);
 
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
@@ -654,7 +667,7 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "game"));
         CHECK(std::ranges::any_of(g_lines, [](Line const& line) {
-            return line.text == "mods: tug patches base:modules/vera_rubin_engines.json: replace /flight/drive_g";
+            return line.text == "mods: tug patches base:modules/vera_rubin_engines.json: replace /torch/auto_g";
         }));
         REQUIRE(Flown::begin(host));
         REQUIRE(g_ships.size() == 2);
@@ -669,8 +682,8 @@ namespace encke::mods
         REQUIRE(flown.torch(host));
         flown.action("thrust").x = 1.0f;
         REQUIRE(flown.input(host));
-        REQUIRE(flown.step(host));
-        CHECK(flown.ship.acceleration_y == 4.0 * 9.80665);
+        REQUIRE(flown.run(host, 32));
+        CHECK(std::abs(flown.ship.acceleration_y - 1.5 * 9.80665) < 1e-3);
         CHECK(host.shutdown());
     }
 

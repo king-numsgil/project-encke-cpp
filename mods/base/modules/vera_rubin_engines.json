@@ -1,6 +1,6 @@
-// The Vera Rubin's torch and RCS. modules/torchship_engines.json says what each key
-// is for. All of it stands in until her engines are simulated: the thrust and the
-// turning are the torchship's, for her mass.
+// The Vera Rubin's torch and RCS. modules/torchship_engines.json says what the keys of
+// "flight" are for. She has no "drive_g" and "boost_g", since her torch is simulated,
+// and gives what comes of what it burns.
 {
     "name": "Vera Rubin engines",
     "fits": "vera_rubin_engines",
@@ -9,12 +9,40 @@
     "mass": 0,
 
     "flight": {
-        "drive_g": 3.0,
-        "boost_g": 6.0,
-
         // The torchship's 50 kN for 270 t, at 700 t.
         "rcs_station_newtons": 130000.0,
 
         "half_turn_seconds": 15.0
+    },
+
+    // The main drive. Kilograms, metres, joules, watts and seconds.
+    "torch": {
+        // It bursts "rate" pellets a second with the lever full, and "boost_rate" while
+        // boosted. "exhaust" is how fast they leave without neon. The thrust is
+        // rate x pellet x exhaust x the root of (1 + neon to one of pellets): 1.4 MN
+        // at 10 a second without any, 2.9 at 3.2 to one, and 20.6 at 208.
+        "pellet": 0.00816,
+        "exhaust": 1.745e7,
+        "rate": 10,
+        "boost_rate": 15,
+
+        // What the lasers take for each pulse, so 2.76 GW at 10 a second, which is what
+        // the banks must be able to give for it to light. The first "light_pulses" are
+        // on them: half a second, and 1.38 GJ.
+        "pulse_energy": 2.76e8,
+        "light_pulses": 5,
+
+        // Then the tap drives the lasers from the plasma, and gives the ship this much
+        // more for each pulse: 100 MW at 10 a second.
+        "tap_spare": 1.0e7,
+
+        // With doping on AUTO, the full lever gives this many g, and goes on giving it as
+        // she gets lighter and needs less neon for it: 22 to one of pellets at 700 t.
+        "auto_g": 1.0,
+
+        // Each takes "seconds" to be ready, and loses that over "cool_seconds" without
+        // its "power". Without a field the plasma would touch the bell.
+        "field": { "seconds": 5, "cool_seconds": 1, "power": 5.0e5 },
+        "drivers": { "seconds": 10, "cool_seconds": 60, "power": 1.0e6 }
     }
 }

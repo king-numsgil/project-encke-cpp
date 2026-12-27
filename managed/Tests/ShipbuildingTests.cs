@@ -52,7 +52,13 @@ public sealed class ShipbuildingTests : IDisposable
     {
         BuiltShip ship = new Shipyard(Game(BaseFolder())).Build("base:vera_rubin");
         Assert.Equal(700000, ship.Plan.Mass);
-        Assert.Equal(3 * 9.80665, ship.Limits!.DriveAcceleration);
+        Assert.Equal(0, ship.Limits!.DriveAcceleration);
+
+        // The author's figures: 0.5 g at 595 t with 3.2 of neon to one of pellets, and
+        // 3 g with 150.
+        Assert.Equal(0.5, ship.Torch!.Thrust(10, 3.2) / 595000 / 9.80665, 0.005);
+        Assert.Equal(3, ship.Torch.Thrust(10, 150) / 595000 / 9.80665, 0.01);
+        Assert.Equal((1.38e9, 2.76e9), (ship.Torch.LightEnergy, ship.Torch.DriverPower));
         Assert.All(ship.Plan.Models, m => Assert.True(File.Exists(m.File)));
 
         // Her lamps are in the hot bay, under Engineering's floor.
@@ -65,17 +71,18 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.All(seats, m => Assert.Equal("vera_rubin_cockpit.gltf", Path.GetFileName(ship.Plan.Models[m.On!.Value].File)));
 
         // Three displays to a front seat and one to a rear one, a panel on each
-        // of the front seats' armrests, and the pilot's for the power.
+        // of the front seats' armrests, and the pilot's two for the ship and her torch.
         Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"],
             ship.Plan.Displays!.Where(d => d.Knobs is null).Select(d => ship.Plan.Models[d.Model].Node));
         ShipDisplayPlan centre = ship.Plan.Displays![1];
         Assert.Equal(new ShipDisplayPlan("pilot_mfd_centre", centre.Model, "seat_centre", 0.3, 0.2, "base:flight"), centre with { Power = null });
         Assert.Equal(["avionics_live", "pilot_mfd_power"], centre.Power!);
-        Assert.Equal(["pilot_control_left", "pilot_armrest_left", "pilot_armrest_right", "copilot_armrest_left", "copilot_armrest_right"],
+        Assert.Equal(["pilot_control_left", "pilot_control_right", "pilot_armrest_left", "pilot_armrest_right", "copilot_armrest_left", "copilot_armrest_right"],
             ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => d.Name));
 
-        // She starts cold and dark, but for the armrests.
-        Assert.All(ship.Plan.Knobs!, k => Assert.Equal(k.Positions[0], k.Start));
+        // She starts cold and dark, but for the armrests, and a selector that asks for
+        // no power.
+        Assert.All(ship.Plan.Knobs!.Where(k => !k.Name.StartsWith("doping")), k => Assert.Equal(k.Positions[0], k.Start));
         Assert.All(ship.Plan.Displays!, d => Assert.Equal(d.Name.Contains("armrest"), d.Power is null));
         Assert.NotNull(ship.Power);
         Assert.Contains("avionics_live", ship.Plan.Gauges!);
@@ -208,6 +215,27 @@ public sealed class ShipbuildingTests : IDisposable
         {
             Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => shipyard.Build("tug:tug")).Message);
         }
+    }
+
+    [Theory]
+    [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10 }""", "its torch needs power and tanks")]
+    [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10, "drive_g": 3, "boost_g": 6 }""", "without drive_g and boost_g")]
+    public void ATorchNeedsWhatItBurnsAndSaysItselfWhatItGives(string flight, string complaint)
+    {
+        Put("m.gltf", "");
+        Put("ships/tug.json", """
+            { "name": "Tug", "mass": 100, "luminance": 1, "slots": { "engines": { "fits": "drive", "at": [0, 0, 0] } },
+              "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" } } }
+            """);
+        Put("modules/drive.json", $$"""
+            { "name": "Drive", "fits": "drive", "mass": 0, "flight": {{flight}},
+              "torch": { "pellet": 1, "exhaust": 1, "rate": 1, "boost_rate": 1, "pulse_energy": 1, "light_pulses": 1, "tap_spare": 1, "auto_g": 1,
+                         "field": { "seconds": 1, "cool_seconds": 1, "power": 1 }, "drivers": { "seconds": 1, "cool_seconds": 1, "power": 1 } } }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": { "engines": "tug:drive" } }""");
+        string message = Assert.Throws<InvalidDataException>(() => new Shipyard(Game(BaseFolder())).Build("tug:tug")).Message;
+        Assert.Contains("tug:modules/drive.json", message);
+        Assert.Contains(complaint, message);
     }
 
     [Fact]

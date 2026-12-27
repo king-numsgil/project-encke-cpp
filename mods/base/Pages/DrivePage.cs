@@ -1,5 +1,4 @@
-using Encke.Base.Cooling;
-using Encke.Base.Power;
+using Encke.Base.Drive;
 
 namespace Encke.Base.Pages;
 
@@ -17,7 +16,8 @@ internal sealed class DrivePage : IDisplayPage
     private const float DialRadius = 104;
     private const float DialY = 198;
 
-    // What the drive gives boosted, so that the needle never leaves the dial.
+    // More than anybody flies at for long. Past it the needle stays at the end, and
+    // the figure goes on.
     private const int DialG = 6;
 
     private const float BarsTop = 320;
@@ -36,12 +36,13 @@ internal sealed class DrivePage : IDisplayPage
         canvas.Clear(Style.Back);
 
         canvas.Text(Style.Margin, Style.Margin / 2, "DRIVE", Style.TitleHeight, Style.Dim);
-        // A ship without a power system has no such gauge, and its torch is never out.
-        // The same goes for the cooling.
-        string? whyOut = ship.Gauge(PowerNames.TorchLit) is not { Value: 0 } ? null
-            : ship.Gauge(CoolingNames.TorchTrip) is { Value: > 0 } ? "OVERHEAT"
-            : ship.Gauge(CoolingNames.CooledRate) is { Value: <= 0 } ? "NO COOLANT"
-            : "NO POWER";
+        // A ship whose torch is not simulated has no such gauge, and it is never out.
+        string? whyOut = ship.Gauge(TorchNames.Stage) is null ? null : TorchFormat.StageOf(in ship) switch
+        {
+            TorchStage.Lit => null,
+            TorchStage.Lighting => "LIGHTING",
+            _ => TorchFormat.NameOf(TorchFormat.HoldOf(in ship)),
+        };
         (string engine, Colour colour) = Engine(ship.Live, whyOut);
         canvas.Text(canvas.Width - Style.Margin, Style.Margin / 2, engine, Style.TitleHeight, colour, TextAlign.Right);
 

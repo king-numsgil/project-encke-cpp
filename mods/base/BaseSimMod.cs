@@ -5,9 +5,9 @@ using Encke.Base.World;
 namespace Encke.Base;
 
 /// <summary>
-/// The game's rules: so far, what is in the world as it begins, a ship's power and cooling, who
-/// flies it and what its engines do about it. With several players only the host runs
-/// this, for all of them.
+/// The game's rules: so far, what is in the world as it begins, a ship's power, cooling
+/// and torch, who flies it and what its engines do about it. With several players only
+/// the host runs this, for all of them.
 /// </summary>
 public sealed class BaseSimMod : ISimMod
 {
@@ -48,18 +48,19 @@ public sealed class BaseSimMod : ISimMod
             }
             flying.Power?.Step(ship, step.Seconds);
             flying.Cooling?.Step(ship, step.Seconds);
-            if (ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 })
+            // The seat's controls go through the avionics, and flight assist is
+            // theirs. Without them nothing answers: the torch goes out, and she
+            // coasts. A ship without a power system has no such gauge, and always
+            // answers.
+            bool dark = ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 };
+            FlightControls controls = dark ? FlightControls.Centred(assist: false) : _helm.Controls(ship.Id);
+            MainDrive? main = flying.Torch?.Step(ship, in controls, step.Seconds);
+            if (dark)
             {
-                // The seat's controls go through the avionics, and flight assist
-                // is theirs. Without them nothing answers, and she coasts. A ship
-                // without a power system has no such gauge, and always answers.
-                Torch.PutOut(ship);
                 ship.ShowControls(0, boost: false, assist: false);
                 continue;
             }
-            FlightControls controls = _helm.Controls(ship.Id);
-            FlightControls answered = Torch.Limit(ship, in controls);
-            FlightDemand demand = FlightController.Fly(flying.Limits, in answered, ship.Spin, step.Seconds);
+            FlightDemand demand = FlightController.Fly(flying.Limits, in controls, ship.Spin, step.Seconds, main);
             ship.Fly(demand.Acceleration, demand.Spin);
             // The lever as it is held, whether or not anything answers.
             ship.ShowControls(Math.Clamp(controls.Thrust, -1, 1), controls.Boost, controls.Assist);

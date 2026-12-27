@@ -26,6 +26,11 @@ public readonly record struct FlightControls(Vec3 Turn, double Thrust, bool Boos
 /// <param name="Spin">At the step's end, in radians a second.</param>
 public readonly record struct FlightDemand(Vec3 Acceleration, Vec3 Spin);
 
+/// <summary>A main drive that is simulated, over one step, such as a <see cref="Drive.TorchSystem"/>.</summary>
+/// <param name="Acceleration">What it gives with the lever as it is, in metres a second squared.</param>
+/// <param name="Mass">What the ship weighs, in kilograms, which gets less as it burns.</param>
+public readonly record struct MainDrive(double Acceleration, double Mass);
+
 /// <summary>Turns what the pilot asks into what the engines do.</summary>
 public static class FlightController
 {
@@ -34,7 +39,8 @@ public static class FlightController
     /// <param name="controls">What is asked of it.</param>
     /// <param name="spin">How it turns now, in radians a second and its own frame.</param>
     /// <param name="seconds">The step's length.</param>
-    public static FlightDemand Fly(FlightLimits limits, in FlightControls controls, Vec3 spin, double seconds)
+    /// <param name="main">The main drive, or null for one that is not simulated and gives what <paramref name="limits"/> says.</param>
+    public static FlightDemand Fly(FlightLimits limits, in FlightControls controls, Vec3 spin, double seconds, MainDrive? main = null)
     {
         Vec3 turn = controls.Turn.Clamp(-1, 1);
         double right = Math.Clamp(controls.Right, -1, 1);
@@ -46,9 +52,9 @@ public static class FlightController
         Vec3 now = PilotRates(spin);
         Vec3 change = controls.Assist ? (turn * limits.TurnRate - now).Clamp(-most, most) : turn * most;
 
-        double rcs = limits.RcsAcceleration;
+        double rcs = main is { } weighed ? limits.RcsAccelerationAt(weighed.Mass) : limits.RcsAcceleration;
         double drive = controls.Boost ? limits.BoostAcceleration : limits.DriveAcceleration;
-        double ahead = thrust * (thrust > 0 ? drive : rcs);
+        double ahead = thrust < 0 ? thrust * rcs : main is { } burning ? burning.Acceleration : thrust * drive;
 
         // Ahead is the ship's +Y, right its -X and up its -Z. The rates go back
         // to the ship's frame the way they came.

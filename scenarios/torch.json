@@ -1,0 +1,95 @@
+// The Vera Rubin's torch, on the pilot's right control panel: its start by touch, lit
+// and boosted, thickened with neon by hand, and last the mistake it takes an override to
+// make. The power and the cooling come first, by knob. Physics steps once a frame, so
+// the captures repeat.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // All four banks, tied, and both loops on two pumps.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bus_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "ON" },
+        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
+        { "op": "knob", "knob": "bus_b", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "PRE" },
+        { "op": "knob", "knob": "bank_3", "to": "PRE" },
+        { "op": "knob", "knob": "bank_4", "to": "PRE" },
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "knob", "knob": "loop_2", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "bank_2", "to": "ON" },
+        { "op": "knob", "knob": "bank_3", "to": "ON" },
+        { "op": "knob", "knob": "bank_4", "to": "ON" },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "knob", "knob": "pump_2", "to": "ON" },
+        { "op": "knob", "knob": "pump_3", "to": "ON" },
+        { "op": "knob", "knob": "pump_4", "to": "ON" },
+        { "op": "knob", "knob": "avionics_a", "to": "ON" },
+        { "op": "knob", "knob": "torch_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "capture", "file": "cold.png" },
+
+        // The field, the feed and the drivers, caught on the way.
+        { "op": "look", "left": -39.7, "up": -22.2 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -43.6, "up": -22.2 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -47.4, "up": -22.4 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 180 },
+        { "op": "capture", "file": "warming.png" },
+        { "op": "wait", "frames": 480 },
+        { "op": "look", "left": -51.3, "up": -22.5 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -56, "up": -22.1 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "capture", "file": "armed.png" },
+
+        // Lit, and then boosted.
+        { "op": "action", "action": "thrust", "value": [1], "frames": 60, "hold": true },
+        { "op": "capture", "file": "lit.png" },
+        { "op": "action", "action": "boost", "hold": true },
+        { "op": "wait", "frames": 30 },
+        { "op": "capture", "file": "boosted.png" },
+        { "op": "action", "action": "boost", "value": [0] },
+
+        // MANUAL, and + three times, from 50 of neon to one of pellets to 150. Then half
+        // a minute of that.
+        { "op": "look", "left": -44.7, "up": -27.7 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -52.6, "up": -27.7 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "wait", "frames": 2 },
+        { "op": "action", "action": "press" },
+        { "op": "wait", "frames": 2 },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 1800 },
+        { "op": "capture", "file": "doped.png" },
+
+        // Without a field, the guard open and then the override.
+        { "op": "action", "action": "thrust", "value": [0] },
+        { "op": "knob", "knob": "nozzle_field", "to": "OFF" },
+        { "op": "wait", "frames": 90 },
+        { "op": "knob", "knob": "field_override", "to": "OPEN" },
+        { "op": "action", "action": "thrust", "value": [0.5], "frames": 60, "hold": true },
+        { "op": "capture", "file": "refused.png" },
+        { "op": "knob", "knob": "field_override", "to": "OVERRIDE" },
+        { "op": "wait", "frames": 60 },
+        { "op": "capture", "file": "wrecked.png" }
+    ]
+}

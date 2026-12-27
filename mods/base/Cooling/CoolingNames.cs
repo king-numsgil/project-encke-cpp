@@ -51,9 +51,6 @@ public static class CoolingNames
     /// <summary>What the hull is in danger over, in kelvin.</summary>
     public const string HullDanger = "hull_danger";
 
-    /// <summary>The pulses a second that the torch burns at.</summary>
-    public const string TorchRate = "torch_rate";
-
     /// <summary>The pulses a second that the loops could keep up with, by the pumps that run.</summary>
     public const string CooledRate = "torch_cooled_rate";
 
@@ -66,7 +63,7 @@ public static class CoolingNames
     /// <summary>Every gauge, for the ship's plan.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        HullLimit, HullDanger, TorchRate, CooledRate, TorchHeat, TorchTrip,
+        HullLimit, HullDanger, CooledRate, TorchHeat, TorchTrip,
         .. Lithium, .. Molten, .. Carries, .. Most, .. PumpDraw, .. PumpTrip, .. Hull,
     ];
 

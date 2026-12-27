@@ -80,7 +80,6 @@ public sealed class CoolingSystem
                 throw new InvalidDataException($"its cooling makes no sense: {what}");
             }
         }
-        Require(torch.Rate > 0 && torch.BoostRate >= torch.Rate, "the torch's rate must be over 0, and its boost_rate no less");
         Require(torch.PulseHeat > 0 && torch.SteadyHeat >= 0 && torch.MostHeld > 0,
             "the torch's pulse_heat and most_held must be over 0, and its steady_heat not under it");
         Require(lithium.Cold > 0 && lithium.Cold < lithium.Melts && lithium.Melts < lithium.Hot, "the lithium's cold, melts and hot must rise in that order");
@@ -141,7 +140,7 @@ public sealed class CoolingSystem
         }
 
         RunPumps(ship);
-        double rate = CarryHeat(ship, seconds);
+        CarryHeat(ship, seconds);
         Span<double> draw = stackalloc double[PowerNames.Buses];
         for (int i = 0; i < _loops.Length; ++i)
         {
@@ -156,7 +155,7 @@ public sealed class CoolingSystem
         {
             ship.SetGauge(PowerNames.BusCooling[i], draw[i]);
         }
-        SetGauges(ship, rate);
+        SetGauges(ship);
     }
 
     // Which run, and what each loop can carry on those.
@@ -191,12 +190,12 @@ public sealed class CoolingSystem
     }
 
     // The torch's heat into the loops, as evenly as they can take it, with what is left
-    // staying in the torch. Returns the torch's pulses a second.
-    private double CarryHeat(SimShip ship, double seconds)
+    // staying in the torch.
+    private void CarryHeat(SimShip ship, double seconds)
     {
         TorchHeatFile torch = _file.Torch;
         bool burns = ship.Gauge(PowerNames.TorchLit)!.Value > 0;
-        double rate = ship.Gauge(PowerNames.TorchThrottle)!.Value * (ship.Gauge(PowerNames.TorchBoost)!.Value > 0 ? torch.BoostRate : torch.Rate);
+        double rate = ship.Gauge(PowerNames.TorchRate)!.Value;
         _held += (burns ? rate * torch.PulseHeat + torch.SteadyHeat : 0) * seconds;
 
         double asked = _held / seconds;
@@ -218,7 +217,6 @@ public sealed class CoolingSystem
             double share = _pumps[i].Runs ? loop.Carries / loop.Running / pumps.One : 0;
             _pumps[i].Draw = _pumps[i].Runs ? Math.Clamp(pumps.MostPower * share * share, pumps.LeastPower, pumps.MostPower) : 0;
         }
-        return rate;
     }
 
     // The lithium: its heater, what it loses, and what it takes from the hull. Returns
@@ -254,7 +252,7 @@ public sealed class CoolingSystem
         loop.Hull += (loop.Carries - gives) * seconds / (hull.HeatCapacity / 2);
     }
 
-    private void SetGauges(SimShip ship, double rate)
+    private void SetGauges(SimShip ship)
     {
         double most = 0;
         for (int i = 0; i < _loops.Length; ++i)
@@ -274,7 +272,6 @@ public sealed class CoolingSystem
         }
         ship.SetGauge(CoolingNames.HullLimit, _file.Hull.Limit);
         ship.SetGauge(CoolingNames.HullDanger, _file.Hull.Danger);
-        ship.SetGauge(CoolingNames.TorchRate, rate);
         ship.SetGauge(CoolingNames.CooledRate, Math.Max(0, (most - _file.Torch.SteadyHeat) / _file.Torch.PulseHeat));
         ship.SetGauge(CoolingNames.TorchHeat, _held / _file.Torch.MostHeld);
         ship.SetGauge(CoolingNames.TorchTrip, _torchTripped ? 1 : 0);

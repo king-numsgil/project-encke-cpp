@@ -1,92 +1,15 @@
-using System.Runtime.CompilerServices;
 using Encke.Base.Cooling;
-using Encke.Base.Flight;
 using Encke.Base.Power;
-using Encke.Base.Shipbuilding;
-using Encke.Wire;
 
 namespace Encke.Tests;
 
-/// <summary>The Vera Rubin's cooling, from her own file, with her power on and her torch burning as the lever says.</summary>
-public class CoolingTests
+/// <summary>The Vera Rubin's cooling, with her power on and her torch armed, for the lever to light.</summary>
+public class CoolingTests : VeraRubinTests
 {
-    private static readonly ShipId s_ship = new(1);
-
-    private readonly BuiltShip _built;
-    private readonly PowerSystem _power;
-    private readonly CoolingSystem _cooling;
-    private readonly SimShip _ship;
-    private FlightControls _controls = FlightControls.Centred(assist: true);
-
     public CoolingTests()
     {
-        _built = Build();
-        var signals = new ShipSignals();
-        signals.Add(s_ship, _built.Plan.Knobs!, _built.Plan.Gauges!, [], [], _built.Plan.Glows);
-        _ship = new SimShip { Knobs = signals.Knobs, Gauges = signals.Gauges };
-        _ship.Begin(new ShipStep { Ship = s_ship.Value });
-        _power = new PowerSystem(_built.Power!);
-        _cooling = new CoolingSystem(_built.Cooling!);
-
-        // All four banks, tied.
-        foreach (string knob in (string[])["battery", "bus_a"])
-        {
-            Press(knob, "ON");
-        }
-        Press("bank_1", "PRE");
-        Run(13);
-        Press("bank_1", "ON");
-        Press("bus_tie", "SHUT");
-        Press("bus_b", "ON");
-        foreach (string bank in (string[])["bank_2", "bank_3", "bank_4"])
-        {
-            Press(bank, "PRE");
-        }
-        Run(13);
-        foreach (string bank in (string[])["bank_2", "bank_3", "bank_4", "torch_power"])
-        {
-            Press(bank, "ON");
-        }
-    }
-
-    private static BuiltShip Build([CallerFilePath] string here = "")
-    {
-        string folder = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "../../mods/base"));
-        var files = new ContentFiles();
-        files.Add("base", folder);
-        return new Shipyard(new ModContext("base", "Encke", new Version(0, 1, 0), folder, files)).Build("base:vera_rubin");
-    }
-
-    private string Position(string knob) => _ship.Knob(knob)!.Position;
-    private double Read(string gauge) => _ship.Gauge(gauge)!.Value;
-
-    private void Run(double seconds)
-    {
-        for (int i = 0; i < (int)Math.Round(seconds * 60); ++i)
-        {
-            _power.Step(_ship, 1.0 / 60);
-            _cooling.Step(_ship, 1.0 / 60);
-            Torch.Limit(_ship, in _controls);
-        }
-    }
-
-    private void Press(string knob, string position)
-    {
-        _ship.Turn(_ship.Knob(knob)!, position);
-        Run(0.2);
-    }
-
-    private void Lever(double thrust, bool boost = false) => _controls = _controls with { Thrust = thrust, Boost = boost };
-
-    private void StartLoops(params int[] pumps)
-    {
-        Press("loop_1", "HEAT");
-        Press("loop_2", "HEAT");
-        Run(32);
-        foreach (int pump in pumps)
-        {
-            Press($"pump_{pump}", "ON");
-        }
+        StartPower();
+        ArmTorch();
     }
 
     [Fact]
@@ -179,12 +102,18 @@ public class CoolingTests
         Run(6);
         Assert.Equal((1, 0), (Read("torch_trip"), Read("torch_lit")));
 
-        // It stays out until RESET, and by then the loops have taken its heat.
+        // It stays out until RESET, and by then the loops have taken its heat. Then
+        // the lever has to come back once.
         Run(10);
         Assert.Equal((0, 0), (Read("torch_heat"), Read("torch_lit")));
-        Lever(1);
         Press("cooling_reset", "RESET");
-        Assert.Equal((0, 1), (Read("torch_trip"), Read("torch_lit")));
+        Run(1);
+        Assert.Equal((0, 0), (Read("torch_trip"), Read("torch_lit")));
+        Lever(0);
+        Run(0.1);
+        Lever(1);
+        Run(1);
+        Assert.Equal(1, Read("torch_lit"));
     }
 
     [Fact]
@@ -220,7 +149,7 @@ public class CoolingTests
         Run(5);
         foreach (int pump in (int[])[1, 2, 3, 4])
         {
-            _ship.Turn(_ship.Knob($"pump_{pump}")!, "OFF");
+            Turn($"pump_{pump}", "OFF");
         }
         Run(2);
         Assert.Equal(1, Read("torch_lit"));
@@ -258,8 +187,8 @@ public class CoolingTests
     [Fact]
     public void AFileThatMakesNoSenseIsRefused()
     {
-        CoolingFile file = _built.Cooling!;
-        IReadOnlyList<KnobPlan> knobs = _built.Plan.Knobs!;
+        CoolingFile file = Built.Cooling!;
+        IReadOnlyList<KnobPlan> knobs = Built.Plan.Knobs!;
         void Refused(CoolingFile with, IReadOnlyList<KnobPlan> on, string complaint) =>
             Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CoolingSystem.Check(with, on)).Message);
         Refused(file with { Pumps = file.Pumps with { Two = 1 } }, knobs, "two no less");

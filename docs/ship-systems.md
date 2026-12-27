@@ -1,6 +1,6 @@
 # Ship systems
 
-What a ship runs on. So far that is power and cooling; the torch's own start is next
+What a ship runs on. So far that is power, cooling and the torch; the candles are next
 (`docs/roadmap.md`, step 5). The knobs and panels it is worked by are in `docs/instruments.md`, and how a mod
 reads and sets any of it in `docs/modding/switches.md`.
 
@@ -49,8 +49,8 @@ The start, in the order of the panel, left to right:
 4. Bus B and bank 2 the same way. The other two banks when there is time.
 5. Avionics A. Now the displays and domes can be lit, and the ship answers her stick, on
    the thrusters. Avionics B is the spare, for when bus A is lost.
-6. The tie, and a third bank. With the coolant flowing (below), TORCH can then light the
-   main drive.
+6. The tie, a third bank and TORCH, which gives the torch's own panel its power. The
+   coolant comes before that lights (both below).
 
 Decided:
 
@@ -61,7 +61,8 @@ Decided:
   charges them again far enough to try. Only four empty rings strand her.
 - **The rings pay for their own cold**, 5 kW each, on or off. A parked ship runs down, over
   about eleven days.
-- The banks begin full, there being no station to charge at. Nothing recharges them yet.
+- The banks begin full, there being no station to charge at. The torch's tap charges those
+  that feed bus A, so with the tie shut all of them.
 - **Without avionics nothing flies**: the seat's controls and flight assist go through
   them. She coasts and keeps her spin. A ship without `power`, such as the torchship,
   needs none.
@@ -69,15 +70,15 @@ Decided:
   between the two sides then.
 - **A ring gives a gigawatt and no more**, by its leads. The torch's drivers want 2.76 GW
   to light, ten pulses a second of 276 MJ: three rings, so never one side alone, and still
-  possible with a ring lost. Lit, it feeds its own drivers, and burns on with the tie open
-  for as long as bus A is live. `mods/base/Flight/Torch.cs` decides it.
+  possible with a ring lost. Lit, its tap feeds its own drivers, and it burns on with the
+  tie open for as long as a bank feeds bus A.
 - **What each bus feeds**: A the torch, B the candles, and the fold and slipspace drives
   after them, with a set of avionics each. So a lost side A leaves the candles to land on.
   A load gets its button when there is something behind it.
 
 LASTS on the panel is the **dark clock**: how long the banks stay over the relight reserve
-at what they give now. Under it the torch cannot be lit, once lighting it is something
-that takes energy.
+at what they give now. Under it the torch cannot be lit. It says ON TAP while they lose
+nothing.
 
 ## Cooling
 
@@ -102,7 +103,7 @@ Decided:
   half the skin: the other half holds about 5 pulses a second for good.
 - **The pumps keep up by themselves.** Each draws half a megawatt at least and 2 MW at most,
   with the square of the heat it moves: 2 MW for all four at cruise. The banks carry them
-  until the torch feeds the ship.
+  while the torch is out.
 - The loops are pressurized, to 20 or 30 atmospheres, so the lithium never boils.
 - **A pump on frozen lithium trips** until RESET, and nothing worse. The heater holds what it
   melted for little. Left alone a loop freezes again after a quarter of an hour.
@@ -115,34 +116,73 @@ Decided:
   costs nothing.
 - Rough numbers that make sense are enough: this is not a thermal simulation.
 
+## The torch
+
+`mods/base/Drive/TorchSystem.cs`, for a ship whose engine module has `torch`. The ship needs
+`power` and `tanks`, and is stepped last: it answers the lever in every step, and the rest
+goes by the ticks. The module is where it is, since a torch is what an owner may swap; the
+tanks are the hull's. The formulas and most figures are from the author's notes: energy per
+pulse, pellet, exhaust speed, tanks and the relight's cost. The warm-up times and the tap's
+100 MW were chosen with them for the game.
+
+The start, on the right control panel, left to right, with the power and the coolant up:
+
+1. FIELD, the nozzle's magnetic field, which keeps the plasma off the bell. 5 seconds.
+2. PELLETS, the feed.
+3. DRIVERS to WARM, the lasers. 10 seconds. They keep warm for a megawatt.
+4. IGNITE, which only arms it.
+5. TAP, power from the plasma for the drivers and the ship.
+
+Beside the sequence the panel says the first thing in the way (`TorchHold`), and the drive
+page says the same. Then:
+
+- **The lever lights it.** Off zero, five pulses on the banks: half a second, and 1.38 GJ. At
+  zero the pulses stop, and the next light costs as much again. The panel counts how many
+  the banks behind it hold, 14 when all are full.
+- **The lever is the pulse rate**, 10 a second at full, and boost is 15. So it is the heat too.
+- **Neon is thrust without heat.** Thrust is rate × pellet × exhaust × √(1 + ratio), the ratio
+  neon to pellets by mass: the same energy in a heavier, slower exhaust. AUTO holds
+  the full lever at 1 g (`auto_g` in the module), by decision: 22 to one at 700 t, and less as
+  she gets lighter. That empties the neon in two or three days of burning, long before the
+  pellets. She goes furthest when both run out together, which is 5 to one with full tanks,
+  by hand, and 0.5 g. Both of the notes' cruise figures, 3.2 and 0.5 g, are for the 595 t she
+  weighs after a climb on the candles. MANUAL goes up to 800, near 6 g, which empties the neon in an hour. The positions of the knob
+  `doping_ratio` are the ratios themselves, so − and + turn a knob like any other.
+- **The torch leaves 31.5 t of neon**, which the candles land on.
+- **The tap** gives 10 MJ a pulse over what the drivers take, 100 MW at full lever, through the
+  banks on bus A, which make steady power of pulses. A light is earned back in about 14
+  seconds of full lever, and four empty banks in a little over three minutes.
+- **Burning without the tap**, the banks drive the lasers, for about 6 seconds. It goes out
+  while they still hold two lights, or she would be stranded; at once if they cannot give
+  what the rate takes.
+- **When it goes out under thrust, the lever comes back to zero before it lights again.** It
+  would go on lighting and failing on the banks otherwise. Arming it with the lever forward does
+  light it, by choice.
+- **Without a field it is refused**, unless OVERRIDE, under a guard, is on: one press opens the
+  guard and a second sets it. Then it lights once, and wrecks the bell. It is the one mistake
+  that costs more than time, and nothing mends it yet but a new game.
+
 ## Decided, not built
 
-In the order they come, each to be tried before the next.
-
-**The torch**, on the right control panel, a tab beside the candles'. From left to right:
-nozzle field, pellet feed, drivers, ignition, tap. The throttle is the pulse rate, 10 a
-second at full, and boost overclocks it to 15. Doping, neon for thrust, is a selector, OFF,
-AUTO, which empties both tanks together, or MANUAL, and a ratio. The tanks drain, and the ship
-gets lighter. The lever at zero stops the pulses, and lighting it again costs 1.38 GJ, with the
-drivers kept warm meanwhile, which draws power. Lighting it without the nozzle's field is
-refused, unless a guarded override is used, and then it wrecks the bell.
-
-**The candles**, on the panel's other tab, lit one at a time from bus B alone.
+**The candles**, on the right panel's other tab, lit one at a time from bus B alone.
 
 ## Known gaps
 
-- Lighting the torch asks for the banks' power and takes nothing from them, and burning, it
-  gives the ship none. Both come with its start, on the right control panel.
+- She begins with every tank full, though the notes spend 108 t of neon on the climb to where
+  she is.
+- Stripping neon costs no thrust, which the notes put at 2% of the jet at 3 g and 9% at 6 g.
+- Nothing tells the pilot or the crew what the g they set does to them.
+- The bell does not glow, and there is no plume. The throat shutter is not simulated.
+- The tanks' neon and pellets keep cold by themselves, and the balance point does not move.
 - The coils' own temperature, quenches, dumping a ring and venting are not simulated. The
   panel shows only the leads'.
-- With all four pumps on, the banks last a few hours, not a day, and nothing charges them
-  until the torch does.
+- With all four pumps on and the torch out but warm, the banks last an hour or two, not a day.
 - The heat is the torch's alone: the ship's own, the Sun's and what comes up off a planet
-  are left out, and the bell does not glow. A hull over its limit suffers nothing.
+  are left out. A hull over its limit suffers nothing.
 - The pumps and the pipes modelled in Engineering and the hot bay show none of this.
 - `house` and `avionics` are loads and nothing more: a dark bus B costs the ship nothing
   but its redundancy.
 - The hookup to a station or another ship waits for docking.
-- Only the pilot's seat has the panel. The knobs are the ship's, so a copilot's needs an
+- Only the pilot's seat has the panels. The knobs are the ship's, so a copilot's needs an
   entry in the ship's file alone.
 - How the power stands is not saved, as nothing is until step 6.

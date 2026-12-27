@@ -87,7 +87,8 @@ unit you say it has. Pages hear of it once the step is over.
 
 `SimShip.Turn` turns a knob from inside, as a breaker does that trips. The Vera Rubin's
 power, in `mods/base/Power`, is a larger system made the same way; `PowerNames` has its
-knobs and gauges, such as `power_draw`, in watts.
+knobs and gauges, such as `power_draw`, in watts. `TorchNames`, in `mods/base/Drive`, has the
+torch's, such as `ship_mass`, in kilograms.
 
 ## Reading it on a page
 
@@ -121,9 +122,9 @@ everyone aboard. A page never changes one itself.
 from `canvas.Knobs`, the knobs of the panel it is on, or any others it finds by name.
 
 A panel shows one page and has no tabs, unless the ship's file gives it `pages`: the full
-names of those it has tabs for, its first `page` among them. The pilot's left control panel
-does, so `dimmer` puts a page of its own there, a tab beside the power's and the cooling's, with the last line
-of its patch:
+names of those it has tabs for, its first `page` among them. The pilot's two control panels
+do, so `dimmer` puts a page of its own on the left one, a tab beside the power's and the
+cooling's, with the last line of its patch:
 
 ```json
 { "op": "add", "path": "/displays/pilot_control_left/pages/-", "value": "dimmer:lamp" }

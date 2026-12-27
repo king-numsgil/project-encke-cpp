@@ -57,6 +57,55 @@ internal static class KnobButton
         Face(canvas, x, y, width, height, edge, text, knob.Label, knob.IsOn, pointed, lit);
     }
 
+    /// <summary>Draws one button that turns a knob on by some positions, and stops at its ends.</summary>
+    /// <param name="canvas">What to draw on.</param>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="height">How high it is.</param>
+    /// <param name="edge">The width of its edge.</param>
+    /// <param name="text">The height of the sign.</param>
+    /// <param name="knob">What it turns.</param>
+    /// <param name="by">How many positions on, or back if under 0.</param>
+    /// <param name="sign">What is written on it.</param>
+    public static void Step(DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, Knob knob, int by, string sign)
+    {
+        int to = Math.Clamp(knob.Index + by, 0, knob.Positions.Count - 1);
+        bool pointed = canvas.Touch(x, y, width, height, knob, knob.Positions[to]);
+        Face(canvas, x, y, width, height, edge, text, sign, false, pointed, default);
+    }
+
+    /// <summary>
+    /// Draws a button under a guard, for a knob whose positions are shut, open and
+    /// on: the first press only opens it, and one more after that shuts it again.
+    /// </summary>
+    /// <param name="canvas">What to draw on.</param>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="height">How high it is.</param>
+    /// <param name="edge">The width of its edge.</param>
+    /// <param name="text">The height of the knob's label.</param>
+    /// <param name="knob">What it turns.</param>
+    public static void Guarded(DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, Knob knob)
+    {
+        bool pointed = canvas.Touch(x, y, width, height, knob, knob.Positions[(knob.Index + 1) % knob.Positions.Count]);
+        bool on = knob.Index == knob.Positions.Count - 1;
+        Face(canvas, x, y, width, height, edge, text, knob.Label, on, pointed, Style.Danger);
+        if (knob.Index == 0)
+        {
+            // The guard: bars over it.
+            for (float bar = x + 0.2f * width; bar < x + 0.9f * width; bar += 0.2f * width)
+            {
+                canvas.Line(bar, y, bar, y + height, 2, Style.Danger);
+            }
+        }
+        else if (!on)
+        {
+            canvas.Outline(x, y, width, height, 1.5f * edge, Style.Danger);
+        }
+    }
+
     private static void Face(
         DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, string label, bool filled, bool pointed, Colour lit)
     {

@@ -1,7 +1,7 @@
-// The game's own engines pull 4 g instead of 3.
+// The game's own torch gives 1.5 g with its neon on AUTO, instead of 1.
 {
     "target": "base:modules/vera_rubin_engines.json",
     "changes": [
-        { "op": "replace", "path": "/flight/drive_g", "value": 4.0 }
+        { "op": "replace", "path": "/torch/auto_g", "value": 1.5 }
     ]
 }

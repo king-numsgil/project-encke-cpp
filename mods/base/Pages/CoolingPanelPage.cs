@@ -1,4 +1,5 @@
 using Encke.Base.Cooling;
+using Encke.Base.Power;
 
 namespace Encke.Base.Pages;
 
@@ -130,7 +131,7 @@ internal sealed class CoolingPanelPage : IDisplayPage
     // with.
     private static void Torch(DisplayCanvas canvas, in ShipInstruments ship)
     {
-        double rate = PowerFormat.Read(in ship, CoolingNames.TorchRate);
+        double rate = PowerFormat.Read(in ship, PowerNames.TorchRate);
         double cooled = PowerFormat.Read(in ship, CoolingNames.CooledRate);
         double held = PowerFormat.Read(in ship, CoolingNames.TorchHeat);
         bool tripped = PowerFormat.Read(in ship, CoolingNames.TorchTrip) > 0;

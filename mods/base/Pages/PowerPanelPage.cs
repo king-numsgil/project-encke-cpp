@@ -191,7 +191,8 @@ internal sealed class PowerPanelPage : IDisplayPage
         KnobButton.Toggle(canvas, LoadButtons, y, LoadWidth, ButtonHeight, Edge, 21, knob, supply == Supply.None ? Style.Warning : Style.Good);
     }
 
-    // Green once it can be lit. Under it, what the bus gives of what that takes.
+    // Green once it can be lit. Under it, what the bus gives of what that takes, or
+    // what the tap gives back.
     private static void TorchLoad(DisplayCanvas canvas, in ShipInstruments ship, float y)
     {
         if (ship.Knob(PowerNames.Torch) is not { } knob)
@@ -203,7 +204,15 @@ internal sealed class PowerPanelPage : IDisplayPage
         bool fine = limit >= start || PowerFormat.Read(in ship, PowerNames.TorchLit) > 0;
         canvas.Line(LoadRail, y + ButtonHeight / 2, LoadButtons, y + ButtonHeight / 2, Line, PowerFormat.ColourOf(SupplyOf(in ship, 0)));
         KnobButton.Toggle(canvas, LoadButtons, y, LoadWidth, ButtonHeight, Edge, 21, knob, fine ? Style.Good : Style.Warning);
-        canvas.Text(LoadButtons, y + ButtonHeight + 5, $"{limit / 1e9:F0} OF {start / 1e9:F1} GW", Label, fine ? Style.Good : knob.IsOn ? Style.Warning : Style.Dim);
+        double tap = PowerFormat.Read(in ship, PowerNames.TorchTap);
+        if (tap > 0)
+        {
+            canvas.Text(LoadButtons, y + ButtonHeight + 5, $"TAP {tap / 1e6:F0} MW", Label, Style.Good);
+        }
+        else
+        {
+            canvas.Text(LoadButtons, y + ButtonHeight + 5, $"{limit / 1e9:F0} OF {start / 1e9:F1} GW", Label, fine ? Style.Good : knob.IsOn ? Style.Warning : Style.Dim);
+        }
     }
 
     private static void Totals(DisplayCanvas canvas, in ShipInstruments ship)
@@ -214,7 +223,7 @@ internal sealed class PowerPanelPage : IDisplayPage
         canvas.Text(200, Foot + 6, "DRAW", Label, Style.Dim);
         canvas.Text(200, Foot + 32, PowerFormat.Watts(PowerFormat.Read(in ship, PowerNames.Draw)), 34, Style.Text);
         canvas.Text(380, Foot + 6, "LASTS", Label, Style.Dim);
-        PowerFormat.Time(canvas, 380, Foot + 32, PowerFormat.Read(in ship, PowerNames.Lasts), 34, TextAlign.Left);
+        PowerFormat.Lasts(canvas, 380, Foot + 32, in ship, 34, TextAlign.Left);
 
         // It springs back, so only the one position is worth a button. Orange
         // while there is something to clear.

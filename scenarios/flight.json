@@ -36,6 +36,13 @@
         { "op": "knob", "knob": "bank_2", "to": "ON" },
         { "op": "knob", "knob": "bank_3", "to": "ON" },
         { "op": "knob", "knob": "torch_power", "to": "ON" },
+        // The torch's own switches, and ten seconds for its drivers to warm.
+        { "op": "knob", "knob": "nozzle_field", "to": "ON" },
+        { "op": "knob", "knob": "pellet_feed", "to": "ON" },
+        { "op": "knob", "knob": "drivers", "to": "WARM" },
+        { "op": "knob", "knob": "ignite", "to": "ON" },
+        { "op": "knob", "knob": "tap", "to": "ON" },
+        { "op": "wait", "frames": 660 },
         { "op": "capture", "file": "seat.png" },
 
         // Down at the displays, then zoomed in on the middle one.

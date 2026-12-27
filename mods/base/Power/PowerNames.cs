@@ -72,7 +72,7 @@ public static class PowerNames
     /// <summary>What is in the banks over the relight reserve, in joules.</summary>
     public const string Usable = "power_usable";
 
-    /// <summary>How long that lasts as things are, in seconds: the dark clock.</summary>
+    /// <summary>How long that lasts as things are, in seconds: the dark clock. 0 while the banks lose nothing.</summary>
     public const string Lasts = "power_lasts";
 
     /// <summary>1 while either side's avionics run, or 0. The displays, the domes and the seats' controls ask it.</summary>
@@ -108,25 +108,35 @@ public static class PowerNames
     /// </summary>
     public static readonly string[] BusCooling = ["bus_a_cooling", "bus_b_cooling"];
 
-    /// <summary>What the torch has on bus A, in watts: the bus's limit while its breaker is shut, or 0.</summary>
+    /// <summary>What the torch has on bus A, in watts: the bus's limit while its breaker is shut and banks feed that, or 0.</summary>
     public const string TorchFeed = "torch_feed";
+
+    /// <summary>What is in the banks that do, all together, in joules, or 0.</summary>
+    public const string TorchBanks = "torch_banks";
+
+    // The rest of the torch's are set by Drive.TorchSystem, for the power and the
+    // cooling to go by, and stay 0 on a ship without one.
 
     /// <summary>What <see cref="TorchFeed"/> must be for the torch to light, in watts.</summary>
     public const string TorchStart = "torch_start";
 
-    /// <summary>1 while the torch burns, or 0. <see cref="Flight.Torch"/> sets it.</summary>
+    /// <summary>1 while the torch burns, or 0.</summary>
     public const string TorchLit = "torch_lit";
 
-    /// <summary>How far open the torch burns, 0 to 1, and 0 while it is out. <see cref="Flight.Torch"/> sets it.</summary>
-    public const string TorchThrottle = "torch_throttle";
+    /// <summary>The pulses a second that it burns at.</summary>
+    public const string TorchRate = "torch_rate";
 
-    /// <summary>1 while it burns boosted, or 0. Likewise.</summary>
-    public const string TorchBoost = "torch_boost";
+    /// <summary>What it takes from bus A, in watts.</summary>
+    public const string TorchDraw = "torch_draw";
+
+    /// <summary>What its tap gives bus A, in watts, over what its own drivers take.</summary>
+    public const string TorchTap = "torch_tap";
 
     /// <summary>Every gauge, for the ship's plan.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchStart, TorchLit, TorchThrottle, TorchBoost, .. BusLimit,.. BusCooling,.. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
+        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchBanks, TorchStart, TorchLit, TorchRate, TorchDraw, TorchTap,
+        .. BusLimit, .. BusCooling, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
     ];
 
     /// <summary>What each knob must be able to do, in order.</summary>

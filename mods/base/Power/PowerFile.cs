@@ -41,5 +41,4 @@ public sealed record LeadsFile(double Warm, double Cold, double Ready, double Co
 /// <param name="Essential">Always, while it is live.</param>
 /// <param name="House">The rest of the ship, which only the banks can feed.</param>
 /// <param name="Avionics">While they are switched on.</param>
-/// <param name="TorchStart">What the torch's drivers must be able to draw from bus A for it to light.</param>
-public sealed record LoadsFile(double Essential, double House, double Avionics, double TorchStart);
+public sealed record LoadsFile(double Essential, double House, double Avionics);

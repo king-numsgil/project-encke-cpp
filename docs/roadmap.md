@@ -257,9 +257,9 @@ The order is decided. Each ends on something that can be checked.
 
 5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
    by hand. Power and cooling first. *Begun: each seat's displays are its own, the
-   armrests have switches, displays are touched, and the Vera Rubin's power and cooling are
-   started by hand; see `docs/instruments.md` and `docs/ship-systems.md`, which has what is
-   decided of the rest. Next, the torch; then the candles.*
+   armrests have switches, displays are touched, and the Vera Rubin's power, cooling and
+   torch are started by hand; see `docs/instruments.md` and `docs/ship-systems.md`, which has
+   what is decided of the rest. Next, the candles.*
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be

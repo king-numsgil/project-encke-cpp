@@ -12,12 +12,10 @@ namespace Encke.Base.Cooling;
 public sealed record CoolingFile(TorchHeatFile Torch, LithiumFile Lithium, PumpsFile Pumps, HullFile Hull);
 
 /// <summary>What the torch leaves in the ship while it burns.</summary>
-/// <param name="Rate">Its pulses a second with the lever full.</param>
-/// <param name="BoostRate">The same while boosted.</param>
 /// <param name="PulseHeat">What each pulse leaves behind.</param>
 /// <param name="SteadyHeat">What comes on top while it burns at all, in watts.</param>
 /// <param name="MostHeld">What it can hold of what the loops do not take away, before it trips.</param>
-public sealed record TorchHeatFile(double Rate, double BoostRate, double PulseHeat, double SteadyHeat, double MostHeld);
+public sealed record TorchHeatFile(double PulseHeat, double SteadyHeat, double MostHeld);
 
 /// <summary>The lithium of one loop, and the heater that melts it.</summary>
 /// <param name="Cold">What it cools down to, and starts at.</param>

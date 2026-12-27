@@ -11,8 +11,9 @@
 
     // One module of a ship has its engines.
     "flight": {
-        // The main drive with the lever full ahead, in g: 7.9 MN at 3. Boosted
-        // is free until something keeps count of heat and propellant.
+        // The main drive with the lever full ahead, in g: 7.9 MN at 3. It asks for
+        // nothing, and never runs dry. A module with a "torch" beside "flight" has
+        // one that does, and leaves these two out: vera_rubin_engines.json.
         "drive_g": 3.0,
         "boost_g": 6.0,
 

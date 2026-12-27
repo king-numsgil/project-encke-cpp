@@ -40,7 +40,7 @@ internal sealed class PowerPage : IDisplayPage
         Row(canvas, 1, "DRAW");
         canvas.Text(right, RowsTop + Style.Row, PowerFormat.Watts(PowerFormat.Read(in ship, PowerNames.Draw)), Style.TextHeight, Style.Text, TextAlign.Right);
         Row(canvas, 2, "LASTS");
-        PowerFormat.Time(canvas, right, RowsTop + 2 * Style.Row, PowerFormat.Read(in ship, PowerNames.Lasts), Style.TextHeight, TextAlign.Right);
+        PowerFormat.Lasts(canvas, right, RowsTop + 2 * Style.Row, in ship, Style.TextHeight, TextAlign.Right);
         Row(canvas, 3, "CELLS");
         canvas.Text(right, RowsTop + 3 * Style.Row, $"{PowerFormat.Read(in ship, PowerNames.CellsCharge) * 100:F0}%", Style.TextHeight, Style.Text, TextAlign.Right);
     }

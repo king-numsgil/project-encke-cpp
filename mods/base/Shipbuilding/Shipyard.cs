@@ -1,4 +1,5 @@
 using Encke.Base.Cooling;
+using Encke.Base.Drive;
 using Encke.Base.Flight;
 using Encke.Base.Power;
 
@@ -9,7 +10,10 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Limits">What its engines can do, or null for one without.</param>
 /// <param name="Power">What its power system is like, or null for one without.</param>
 /// <param name="Cooling">What its cooling is like, or null for one without.</param>
-public sealed record BuiltShip(ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null);
+/// <param name="Torch">Its main drive, or null for one that is not simulated.</param>
+/// <param name="Tanks">What that burns. A ship with a torch has them.</param>
+public sealed record BuiltShip(
+    ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null);
 
 /// <summary>
 /// Puts ships together: a kind of ship, and the modules a loadout puts in its
@@ -42,6 +46,7 @@ public sealed class Shipyard(ModContext mod)
 
         double mass = ship.Mass;
         EnginesFile? engines = null;
+        (string Module, TorchFile File)? torch = null;
         var models = new List<ShipModelPlan>();
         Dictionary<string, int> places = AddModels(shipName, ship.Models, default, models);
         int Model(string what, string name) => places.TryGetValue(name, out int place)
@@ -107,12 +112,36 @@ public sealed class Shipyard(ModContext mod)
                 }
                 engines = flight;
             }
+            if (module.Torch is not null)
+            {
+                if (module.Flight is not { DriveG: 0, BoostG: 0 })
+                {
+                    throw new InvalidDataException($"{moduleName}: a torch needs \"flight\" beside it, without drive_g and boost_g, since it says itself what it gives");
+                }
+                torch = (moduleName, module.Torch);
+            }
+        }
+        if (torch is { } fitted)
+        {
+            // Once the whole ship's mass is known.
+            try
+            {
+                TorchSystem.Check(fitted.File, ship.Tanks, ship.Power, mass, knobs);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new InvalidDataException($"{shipName} with {fitted.Module}: {e.Message}", e);
+            }
         }
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
-        string[] gauges = [.. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. ship.Gauges ?? []];
+        string[] gauges =
+        [
+            .. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. torch is null ? [] : TorchNames.Gauges,
+            .. ship.Gauges ?? [],
+        ];
         return new BuiltShip(
             new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
-            engines?.For(mass), ship.Power, ship.Cooling);
+            engines?.For(mass), ship.Power, ship.Cooling, torch?.File, ship.Tanks);
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>
