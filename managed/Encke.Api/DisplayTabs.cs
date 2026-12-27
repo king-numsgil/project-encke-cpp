@@ -12,6 +12,12 @@ internal static class DisplayTabs
     private const float Gap = 4;
     private const float TextHeight = 24;
 
+    // The ring where the player points, in the units of a display this many
+    // metres high, a front seat's.
+    private const double PointerHeight = 0.2;
+    private const float PointerRadius = 5;
+    private const float PointerLine = 4;
+
     // What a character takes, of the text's height, a little over the font's.
     private const float CharacterWidth = 0.56f;
 
@@ -61,12 +67,28 @@ internal static class DisplayTabs
         Tab(canvas, (between + 1) * narrow, y, narrow, ">", tabs[on], false);
     }
 
-    /// <summary>A dot where the player points, over everything.</summary>
-    public static void DrawPointer(DisplayCanvas canvas)
+    /// <summary>
+    /// A ring where the player points, over everything: as wide on a small panel
+    /// as on a large display, about 5 mm.
+    /// </summary>
+    /// <param name="canvas">What to draw on.</param>
+    /// <param name="metres">The height of the whole display.</param>
+    /// <param name="edged">With a dark edge, to show on a panel's lit buttons.</param>
+    public static void DrawPointer(DisplayCanvas canvas, double metres, bool edged)
     {
         if (canvas.Pointer is { } at)
         {
-            canvas.Arc(at.X, at.Y, 5, 0, 360, 4, s_text);
+            // Its line grows more slowly than the ring, so that where it covers
+            // most of a button, the button's text shows through.
+            float larger = (float)(PointerHeight / metres);
+            float radius = PointerRadius * larger;
+            float line = PointerLine * MathF.Sqrt(larger);
+            if (edged)
+            {
+                // Half a line out on either side.
+                canvas.Arc(at.X, at.Y, radius, 0, 360, 2 * line, s_back);
+            }
+            canvas.Arc(at.X, at.Y, radius, 0, 360, line, s_text);
         }
     }
 

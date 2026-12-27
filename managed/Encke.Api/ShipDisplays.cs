@@ -28,9 +28,11 @@ internal class Powered(Knob[] power)
 /// <param name="page">What it starts with.</param>
 /// <param name="knobs">A panel's, or null for a display.</param>
 /// <param name="power">What must be on for it to be lit.</param>
-internal sealed class ShipDisplay(string name, string? page, Knob[]? knobs, Knob[] power) : Powered(power)
+/// <param name="metres">How high it is.</param>
+internal sealed class ShipDisplay(string name, string? page, Knob[]? knobs, Knob[] power, double metres) : Powered(power)
 {
     public string Name { get; } = name;
+    public double Metres { get; } = metres;
     public bool IsPanel => knobs is not null;
     public IReadOnlyList<Knob> Knobs { get; } = knobs ?? [];
 
@@ -81,7 +83,7 @@ internal sealed class ShipDisplays
     public void Add(ShipId ship, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes, ShipKnobs knobs)
     {
         Knob[] Named(IReadOnlyList<string>? names) => [.. (names ?? []).Select(n => knobs.Find(ship, n)!)];
-        _ships.Add(ship, [.. displays.Select(d => new ShipDisplay(d.Name, d.Page, d.Knobs is null ? null : Named(d.Knobs), Named(d.Power)))]);
+        _ships.Add(ship, [.. displays.Select(d => new ShipDisplay(d.Name, d.Page, d.Knobs is null ? null : Named(d.Knobs), Named(d.Power), d.Height))]);
         _domes.Add(ship, [.. domes.Select(d => new Powered(Named(d.Power)))]);
     }
 

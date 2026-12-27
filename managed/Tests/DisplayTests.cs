@@ -207,6 +207,29 @@ public unsafe class DisplayTests
     }
 
     [Fact]
+    public void TheMarkerIsAsLargeOnASmallPanelAsOnADisplay()
+    {
+        DisplayBoard board = Ship(
+            [new ShipDisplayPlan("screen", 0, "s", 0.2, 0.2), new ShipDisplayPlan("panel", 0, "p", 0.05, 0.05, null, [])], []).Board;
+        DrawCommand Marker(int display)
+        {
+            board.Point(display, 100, 100, press: false);
+            Draw(board, display);
+            return Commands(board.Displays[display].Canvas)[^1];
+        }
+
+        // Radii in the units of each, 512 to its height: 4 times as many of a
+        // panel a quarter as high.
+        Assert.Equal((DrawKind.Arc, 5f, 4f), (Marker(0).Kind, Marker(0).X1, Marker(0).Size));
+        Assert.Equal((DrawKind.Arc, 20f, 8f), (Marker(1).Kind, Marker(1).X1, Marker(1).Size));
+
+        // Over a wider dark one, on the panel alone.
+        DrawCommand[] panel = Commands(board.Displays[1].Canvas);
+        Assert.Equal([16f, 8f], panel.Select(c => c.Size));
+        Assert.Single(Commands(board.Displays[0].Canvas), c => c.Kind == DrawKind.Arc);
+    }
+
+    [Fact]
     public void APanelDoesNotStartWithADisplaysPage()
     {
         DisplayBoard board = Ship([new ShipDisplayPlan("panel", 0, "p", 1, 1, "base:a", [])], []).Board;

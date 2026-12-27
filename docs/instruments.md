@@ -111,6 +111,9 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   it go, unless the overlay has it. It meets the displays of the pilot's own seat
   alone (`pilot_model`), as flat rectangles found from their meshes' UVs, and nothing is
   in its way: a model over a panel would hide it but not stop a finger.
+- A ring marks the spot, sized in metres by the display's height in the ship's file, so
+  it is as large on an armrest's panel as on a display. On a panel it has a dark edge,
+  or it would be lost on a lit button.
 - The action `press` presses. Where the ray lands crosses with the input, and .NET
   finds what is there from what the page drew last, which is what the player saw.
 

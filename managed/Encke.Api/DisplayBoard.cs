@@ -28,6 +28,9 @@ internal sealed class DisplayState(string name, float width, float height, ShipD
     public bool HasTabs { get; } = state is { IsPanel: false };
     public DisplayCanvas Canvas { get; } = new(width, state is { IsPanel: false } ? height - DisplayTabs.Height : height, state?.Knobs);
     public string? Page => state?.Page;
+
+    /// <summary>How high the whole of it is on the ship.</summary>
+    public double Metres { get; } = state?.Metres ?? 0.2;
     public bool Lit => state?.Lit ?? true;
 }
 
@@ -154,7 +157,7 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         {
             DisplayTabs.Draw(display.Canvas, _pages, _tabs, _tabs.IndexOf(Find(display.Page)));
         }
-        DisplayTabs.DrawPointer(display.Canvas);
+        DisplayTabs.DrawPointer(display.Canvas, display.Metres, edged: !display.HasTabs);
     }
 
     /// <summary>Points at a display, or at none for -1, and presses what is there, as it was last drawn.</summary>
