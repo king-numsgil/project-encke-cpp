@@ -27,7 +27,7 @@ public unsafe class DisplayTests
         var knobs = new ShipKnobs();
         knobs.Add(s_ship, plans);
         var ships = new ShipDisplays();
-        ships.Add(s_ship, displays, [], knobs);
+        ships.Add(s_ship, displays, [], knobs, new ShipGauges());
         var commands = new CommandQueue();
         ships.Listen(commands);
         knobs.Listen(commands);

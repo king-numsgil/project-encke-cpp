@@ -55,6 +55,46 @@ public sealed class SimShip
     /// <param name="name">Its name in the ship's plan, such as <c>battery</c>.</param>
     public Knob? Knob(string name) => Knobs?.Find(Id, name);
 
+    /// <summary>
+    /// Turns one of its knobs, at once, as a breaker does that trips. What a
+    /// player or a page wants turned goes by a command instead.
+    /// </summary>
+    /// <param name="knob">Which, from <see cref="Knob"/>.</param>
+    /// <param name="position">What to, one of its <see cref="Encke.Knob.Positions"/>.</param>
+    /// <exception cref="ArgumentException">It is not one of this ship's, or has no such position.</exception>
+    public void Turn(Knob knob, string position)
+    {
+        ArgumentNullException.ThrowIfNull(knob);
+        ArgumentNullException.ThrowIfNull(position);
+        if (Knob(knob.Name) != knob)
+        {
+            throw new ArgumentException($"the knob {knob.Name} is not one of {Id}'s", nameof(knob));
+        }
+        int index = knob.Find(position);
+        knob.Set(index >= 0
+            ? index
+            : throw new ArgumentException($"the knob {knob.Name} has no position \"{position}\"; it has {string.Join(", ", knob.Positions)}", nameof(position)));
+    }
+
+    internal ShipGauges? Gauges { get; init; }
+
+    /// <summary>One of its gauges, or null if it has none of that name: how one system reads another.</summary>
+    /// <param name="name">Its name in the ship's plan, such as <c>avionics_live</c>.</param>
+    public Gauge? Gauge(string name) => Gauges?.Find(Id, name);
+
+    /// <summary>
+    /// Sets one of its gauges, for pages and other systems to read. It keeps the
+    /// value until it is set again. Pages hear of it once the step is over.
+    /// </summary>
+    /// <param name="name">Its name in the ship's plan.</param>
+    /// <param name="value">What it reads from now on.</param>
+    /// <exception cref="ArgumentException">The ship has no such gauge, or the value is infinite or not a number.</exception>
+    public void SetGauge(string name, double value)
+    {
+        Gauge gauge = Gauge(name) ?? throw new ArgumentException($"{Id} has no gauge \"{name}\"", nameof(name));
+        gauge.Set(double.IsFinite(value) ? value : throw new ArgumentException($"the gauge {name} of {Id} cannot read {value}", nameof(value)));
+    }
+
     internal Vec3 Acceleration { get; private set; }
     internal Vec3 NextSpin { get; private set; }
     internal double Throttle { get; private set; }

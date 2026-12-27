@@ -7,23 +7,49 @@ public sealed class DimmerClientMod : IClientMod
     public void OnClientStart(ClientContext context) => context.Displays.Register("speed", new SpeedPage());
 }
 
-// The ship's speed, as bright as the knob says. The patch in patches/ adds the
-// knob to the ship.
+// The lamp, which takes a moment to follow its knob. The patch in patches/ adds the
+// knob and the gauge to the ship.
+public sealed class DimmerSimMod : ISimMod
+{
+    // From dark to full in half a second.
+    private const double PerSecond = 2;
+
+    public void OnSimStart(SimContext context)
+    {
+    }
+
+    public void OnStep(in SimStep step)
+    {
+        foreach (SimShip ship in step.Ships)
+        {
+            // Null on a ship that the patch does not change.
+            if (ship.Knob("dimmer_speed_light") is not { } knob || ship.Gauge("dimmer_glow") is not { } glow)
+            {
+                continue;
+            }
+            double wanted = knob.Position switch
+            {
+                "OFF" => 0,
+                "LOW" => 0.35,
+                _ => 1,
+            };
+            double most = PerSecond * step.Seconds;
+            ship.SetGauge("dimmer_glow", glow.Value + Math.Clamp(wanted - glow.Value, -most, most));
+        }
+    }
+}
+
+// The ship's speed, as bright as the lamp is.
 internal sealed class SpeedPage : IDisplayPage
 {
     public void Draw(DisplayCanvas canvas, in ShipInstruments ship)
     {
         // Null on a ship that the patch does not change.
-        Knob? light = ship.Knob("dimmer_speed_light");
-        byte alpha = light?.Position switch
-        {
-            "OFF" => 0,
-            "LOW" => 90,
-            _ => 255,
-        };
-        canvas.Text(canvas.Width / 2, 140, $"{ship.Held.Speed:F1}", 120, new Colour(255, 200, 80, alpha), TextAlign.Centre);
+        double glow = ship.Gauge("dimmer_glow")?.Value ?? 1;
+        var colour = new Colour(255, 200, 80, (byte)Math.Round(glow * 255));
+        canvas.Text(canvas.Width / 2, 140, $"{ship.Held.Speed:F1}", 120, colour, TextAlign.Centre);
 
-        if (light is not null)
+        if (ship.Knob("dimmer_speed_light") is { } light)
         {
             // A button that is always bright turns the light up.
             float x = canvas.Width / 2 - 100;

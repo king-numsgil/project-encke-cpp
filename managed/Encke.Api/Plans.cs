@@ -119,14 +119,14 @@ public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, doubl
 /// page registered with <see cref="Displays.RegisterPanel"/> and no other, and has
 /// no tabs. Null for a display.
 /// </param>
-/// <param name="Power">The knobs, by name, that must all be on for it to be lit, or null for one that always is.</param>
+/// <param name="Power">The knobs and gauges, by name, that must all be on for it to be lit, or null for one that always is. A gauge is on while it is over 0.</param>
 public sealed record ShipDisplayPlan(
     string Name, int Model, string Screen, double Width, double Height, string? Page = null,
     IReadOnlyList<string>? Knobs = null, IReadOnlyList<string>? Power = null);
 
 /// <summary>A view dome that can be switched off. A dome of a model that no plan names is always on.</summary>
 /// <param name="Model">The model it is in, by its place in <see cref="ShipPlan.Models"/>.</param>
-/// <param name="Power">The knobs, by name, that must all be on for it to be lit.</param>
+/// <param name="Power">The knobs and gauges, by name, that must all be on for it to be lit. A gauge is on while it is over 0.</param>
 public sealed record ShipDomePlan(int Model, IReadOnlyList<string> Power);
 
 /// <summary>A knob of a ship: a switch, a selector.</summary>
@@ -147,10 +147,12 @@ public sealed record KnobPlan(string Name, string Label, IReadOnlyList<string> P
 /// <param name="Domes">Its view domes that can be switched off, or null for none.</param>
 /// <param name="Knobs">Its knobs, or null for none.</param>
 /// <param name="PilotModel">The model that is the pilot's seat, by its place in <paramref name="Models"/>: sitting there, a player can touch its displays. Null for none.</param>
+/// <param name="Gauges">The names of its gauges, which its systems set and its pages read, or null for none. No knob has the name of one.</param>
 public sealed record ShipPlan(
     double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     IReadOnlyList<ShipLightPlan>? Lights = null, IReadOnlyList<ShipDisplayPlan>? Displays = null,
-    IReadOnlyList<ShipDomePlan>? Domes = null, IReadOnlyList<KnobPlan>? Knobs = null, int? PilotModel = null);
+    IReadOnlyList<ShipDomePlan>? Domes = null, IReadOnlyList<KnobPlan>? Knobs = null, int? PilotModel = null,
+    IReadOnlyList<string>? Gauges = null);
 
 /// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
 /// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>

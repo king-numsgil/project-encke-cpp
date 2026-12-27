@@ -11,13 +11,13 @@ internal sealed unsafe class ClientSession
     private readonly InputActions _actions;
     private readonly CommandQueue _commands;
     private readonly ShipId _ship;
-    private readonly SimSession _sim;
+    private readonly ShipSignals _signals;
     private readonly List<(ModContext Mod, IClientMod Instance)> _halves = [];
 
-    private ClientSession(LoadedMods mods, SimSession sim, ShipId ship, DisplayBoard board, InputActions actions, CommandQueue commands)
+    private ClientSession(LoadedMods mods, ShipSignals signals, ShipId ship, DisplayBoard board, InputActions actions, CommandQueue commands)
     {
         _mods = mods;
-        _sim = sim;
+        _signals = signals;
         _ship = ship;
         _board = board;
         _actions = actions;
@@ -39,12 +39,12 @@ internal sealed unsafe class ClientSession
         for (int i = 0; i < count; ++i)
         {
             string name = Encoding.UTF8.GetString(displays[i].Name, displays[i].NameLength);
-            int place = sim.Displays.Find(ship, name);
-            states.Add(new DisplayState(name, displays[i].Width, displays[i].Height, place < 0 ? null : sim.Displays.Of(ship)[place]));
+            int place = sim.Bus.Client.Displays.Find(ship, name);
+            states.Add(new DisplayState(name, displays[i].Width, displays[i].Height, place < 0 ? null : sim.Bus.Client.Displays.Of(ship)[place]));
         }
 
-        var board = new DisplayBoard(states, ship, sim.Displays, commands);
-        var session = new ClientSession(mods, sim, ship, board, actions, commands);
+        var board = new DisplayBoard(states, ship, sim.Bus.Client.Displays, commands);
+        var session = new ClientSession(mods, sim.Bus.Client, ship,board, actions, commands);
         foreach (ModHalf half in mods.ClientHalves)
         {
             try
@@ -85,7 +85,7 @@ internal sealed unsafe class ClientSession
     /// <returns>Whether there are such a knob and position.</returns>
     public bool Turn(string knob, string position)
     {
-        if (_sim.Knobs.Find(_ship, knob) is not { } found || found.Find(position) is not (var index and >= 0))
+        if (_signals.Knobs.Find(_ship, knob) is not { } found || found.Find(position) is not (var index and >= 0))
         {
             return false;
         }
@@ -121,8 +121,13 @@ internal sealed unsafe class ClientSession
     /// <returns>Whether none threw. If one did, the engine has been told all there is to tell, and the game is to stop.</returns>
     public bool Frame(ClientFrame* frame)
     {
-        var ship = new ShipInstruments(new ShipReadings(in *frame->Live), new ShipReadings(in *frame->Held)) { Knobs = _sim.Knobs, Ship = _ship };
-        ReadOnlySpan<Powered> domes = _sim.Displays.DomesOf(_ship);
+        var ship = new ShipInstruments(new ShipReadings(in *frame->Live), new ShipReadings(in *frame->Held))
+        {
+            Knobs = _signals.Knobs,
+            Gauges = _signals.Gauges,
+            Ship = _ship,
+        };
+        ReadOnlySpan<Powered> domes = _signals.Displays.DomesOf(_ship);
         for (int i = 0; i < frame->DomeCount; ++i)
         {
             frame->DomesLit[i] = i >= domes.Length || domes[i].Lit ? (byte)1 : (byte)0;

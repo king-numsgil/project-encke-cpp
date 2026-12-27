@@ -24,11 +24,8 @@ public sealed unsafe class SimWorld
     /// <summary>Which scene the game starts in: <c>space</c>, or <c>field</c>, which has terrain, a Sun and a Moon already.</summary>
     public string Scene { get; }
 
-    /// <summary>The displays of the ships added.</summary>
-    internal ShipDisplays Displays { get; } = new();
-
-    /// <summary>And their knobs.</summary>
-    internal ShipKnobs Knobs { get; } = new();
+    /// <summary>What the panels, displays and systems of the ships added talk through.</summary>
+    internal ShipBus Bus { get; } = new();
 
     /// <summary>Adds a star.</summary>
     /// <param name="star">What and where.</param>
@@ -131,15 +128,17 @@ public sealed unsafe class SimWorld
         IReadOnlyList<ShipDisplayPlan> screens = ship.Displays ?? [];
         IReadOnlyList<ShipDomePlan> domePlans = ship.Domes ?? [];
         IReadOnlyList<KnobPlan> knobs = ship.Knobs ?? [];
+        IReadOnlyList<string> gauges = ship.Gauges ?? [];
         CheckKnobs(knobs);
-        CheckDisplays(screens, ship.Models.Count, knobs);
+        CheckGauges(gauges, knobs);
+        CheckDisplays(screens, ship.Models.Count, knobs, gauges);
         foreach (ShipDomePlan dome in domePlans)
         {
             if (dome.Model < 0 || dome.Model >= ship.Models.Count)
             {
                 throw new ArgumentException("a dome must be in one of the ship's models");
             }
-            CheckKnobNames("a dome", dome.Power, knobs);
+            CheckPower("a dome", dome.Power, knobs, gauges);
         }
         if (ship.PilotModel is { } seat && (seat < 0 || seat >= ship.Models.Count))
         {
@@ -253,8 +252,7 @@ public sealed unsafe class SimWorld
             Engine.AddShip(&spawn);
         }
         var id = new ShipId(++_ships);
-        Knobs.Add(id, knobs);
-        Displays.Add(id, screens, domePlans, Knobs);
+        Bus.Add(id, knobs, gauges, screens, domePlans);
         return id;
     }
 
@@ -339,6 +337,19 @@ public sealed unsafe class SimWorld
         }
     }
 
+    private static void CheckGauges(IReadOnlyList<string> gauges, IReadOnlyList<KnobPlan> knobs)
+    {
+        // Both, since what needs power names either.
+        var names = new HashSet<string>(knobs.Select(k => k.Name));
+        foreach (string gauge in gauges)
+        {
+            if (string.IsNullOrEmpty(gauge) || !names.Add(gauge))
+            {
+                throw new ArgumentException($"each of a ship's gauges needs a name that no other gauge or knob has, not \"{gauge}\"");
+            }
+        }
+    }
+
     private static void CheckKnobNames(string what, IReadOnlyList<string>? names, IReadOnlyList<KnobPlan> knobs)
     {
         foreach (string name in names ?? [])
@@ -350,7 +361,18 @@ public sealed unsafe class SimWorld
         }
     }
 
-    private static void CheckDisplays(IReadOnlyList<ShipDisplayPlan> displays, int models, IReadOnlyList<KnobPlan> knobs)
+    private static void CheckPower(string what, IReadOnlyList<string>? names, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges)
+    {
+        foreach (string name in names ?? [])
+        {
+            if (!knobs.Any(k => k.Name == name) && !gauges.Contains(name))
+            {
+                throw new ArgumentException($"{what} asks for the knob or gauge \"{name}\", which the ship does not have; it has {string.Join(", ", knobs.Select(k => k.Name).Concat(gauges))}");
+            }
+        }
+    }
+
+    private static void CheckDisplays(IReadOnlyList<ShipDisplayPlan> displays, int models, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges)
     {
         var names = new HashSet<string>();
         foreach (ShipDisplayPlan display in displays)
@@ -368,7 +390,7 @@ public sealed unsafe class SimWorld
                 throw new ArgumentException($"the display {display.Name} cannot measure {display.Width} by {display.Height} m");
             }
             CheckKnobNames($"the display {display.Name}", display.Knobs, knobs);
-            CheckKnobNames($"the display {display.Name}", display.Power, knobs);
+            CheckPower($"the display {display.Name}", display.Power, knobs, gauges);
         }
     }
 

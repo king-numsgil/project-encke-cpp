@@ -1,0 +1,111 @@
+namespace Encke.Base.Power;
+
+/// <summary>What feeds a bus, as its gauge has it.</summary>
+public enum Supply
+{
+    /// <summary>Nothing: it is dead.</summary>
+    None = 0,
+
+    /// <summary>The emergency battery.</summary>
+    Cells = 1,
+
+    /// <summary>One bank or more.</summary>
+    Banks = 2,
+}
+
+/// <summary>Why a breaker tripped, as its gauge has it. It stays so until RESET.</summary>
+public enum Trip
+{
+    /// <summary>It has not.</summary>
+    None = 0,
+
+    /// <summary>The bank was switched on before its leads were cold. They would have warmed the coil until it quenched.</summary>
+    HotLeads = 1,
+
+    /// <summary>The bank has nothing left.</summary>
+    Empty = 2,
+
+    /// <summary>The cells were asked for more than they give.</summary>
+    Overload = 3,
+}
+
+/// <summary>
+/// The knobs that a ship with power has, and the gauges that its
+/// <see cref="PowerSystem"/> sets. In fields, so that a page that asks for them every
+/// frame makes no strings.
+/// </summary>
+public static class PowerNames
+{
+    /// <summary>How many banks there are. The odd ones are on bus A and the even ones on bus B.</summary>
+    public const int Banks = 4;
+
+    /// <summary>Bus A and bus B.</summary>
+    public const int Buses = 2;
+
+    /// <summary>The knob that connects the cells.</summary>
+    public const string Battery = "battery";
+
+    /// <summary>The knob that joins the two buses.</summary>
+    public const string Tie = "bus_tie";
+
+    /// <summary>The knob that clears every trip, and springs back.</summary>
+    public const string Reset = "power_reset";
+
+    /// <summary>A knob for each bank: <c>OFF</c>, <c>PRE</c>, which cools its leads, and <c>ON</c>.</summary>
+    public static readonly string[] Bank = ["bank_1", "bank_2", "bank_3", "bank_4"];
+
+    /// <summary>A knob for each bus: whether its banks and the cells feed it.</summary>
+    public static readonly string[] Bus = ["bus_a", "bus_b"];
+
+    /// <summary>A knob for each side's avionics.</summary>
+    public static readonly string[] Avionics = ["avionics_a", "avionics_b"];
+
+    /// <summary>What is in the cells, 0 to 1.</summary>
+    public const string CellsCharge = "cells_charge";
+
+    /// <summary>What the buses take, in watts.</summary>
+    public const string Draw = "power_draw";
+
+    /// <summary>What is in the banks over the relight reserve, in joules.</summary>
+    public const string Usable = "power_usable";
+
+    /// <summary>How long that lasts as things are, in seconds: the dark clock.</summary>
+    public const string Lasts = "power_lasts";
+
+    /// <summary>1 while either side's avionics run, or 0. The displays, the domes and the seats' controls ask it.</summary>
+    public const string AvionicsLive = "avionics_live";
+
+    /// <summary>What is in each bank, in joules.</summary>
+    public static readonly string[] BankCharge = ["bank_1_charge", "bank_2_charge", "bank_3_charge", "bank_4_charge"];
+
+    /// <summary>What a full bank holds, in joules.</summary>
+    public const string BankCapacity = "bank_capacity";
+
+    /// <summary>How warm each bank's leads are, in kelvin.</summary>
+    public static readonly string[] BankLeads = ["bank_1_leads", "bank_2_leads", "bank_3_leads", "bank_4_leads"];
+
+    /// <summary>1 while each bank's leads are cold enough to switch it on, or 0.</summary>
+    public static readonly string[] BankReady = ["bank_1_ready", "bank_2_ready", "bank_3_ready", "bank_4_ready"];
+
+    /// <summary>Each bank's <see cref="Trip"/>.</summary>
+    public static readonly string[] BankTrip = ["bank_1_trip", "bank_2_trip", "bank_3_trip", "bank_4_trip"];
+
+    /// <summary>Each bus's <see cref="Supply"/>.</summary>
+    public static readonly string[] BusSupply = ["bus_a_supply", "bus_b_supply"];
+
+    /// <summary>Each bus's <see cref="Trip"/>.</summary>
+    public static readonly string[] BusTrip = ["bus_a_trip", "bus_b_trip"];
+
+    /// <summary>Every gauge, for the ship's plan.</summary>
+    public static IReadOnlyList<string> Gauges { get; } =
+    [
+        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
+    ];
+
+    /// <summary>What each knob must be able to do, in order.</summary>
+    internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
+    [
+        (Battery, ["OFF", "ON"]), (Tie, ["OPEN", "SHUT"]), (Reset, ["OFF", "RESET"]),
+        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Select(n => (n, new[] { "OFF", "ON" })),
+    ];
+}

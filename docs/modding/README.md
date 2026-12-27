@@ -12,7 +12,8 @@ Start here:
 5. [Rules, input and commands](simulation.md): a button that does something, and
    tuning values in JSON.
 6. [Changing the game's data, and adding ships](patches.md): no code needed.
-7. [Switches, and pages to touch](switches.md): knobs, and the panels they are on.
+7. [Switches, gauges, and pages to touch](switches.md): knobs, the panels they are on, and
+   the systems they work.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.

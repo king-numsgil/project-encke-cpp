@@ -13,8 +13,15 @@
         { "op": "capture", "file": "tail.png" },
 
         // The cockpit from behind the seats, with both view domes, switched on:
-        // she starts cold and dark.
+        // she starts cold and dark. As in seat_displays.json, one bank on one bus,
+        // and time for the cells to fill.
         { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bus_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "ON" },
+        { "op": "knob", "knob": "avionics_a", "to": "ON" },
+        { "op": "wait", "frames": 780 },
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
         { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
         { "op": "knob", "knob": "copilot_mfd_power", "to": "ON" },

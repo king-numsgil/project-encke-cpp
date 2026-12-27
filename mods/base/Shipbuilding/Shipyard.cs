@@ -1,11 +1,13 @@
 using Encke.Base.Flight;
+using Encke.Base.Power;
 
 namespace Encke.Base.Shipbuilding;
 
 /// <summary>A ship put together from its files.</summary>
 /// <param name="Plan">For the engine.</param>
 /// <param name="Limits">What its engines can do, or null for one without.</param>
-public sealed record BuiltShip(ShipPlan Plan, FlightLimits? Limits);
+/// <param name="Power">What its power system is like, or null for one without.</param>
+public sealed record BuiltShip(ShipPlan Plan, FlightLimits? Limits, PowerFile? Power);
 
 /// <summary>
 /// Puts ships together: a kind of ship, and the modules a loadout puts in its
@@ -47,6 +49,17 @@ public sealed class Shipyard(ModContext mod)
             d.Key, Model($"the display \"{d.Key}\"", d.Value.Model), d.Value.Screen, d.Value.Width, d.Value.Height, d.Value.Page, d.Value.Knobs, d.Value.Power))];
         ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
         KnobPlan[] knobs = [.. (ship.Knobs ?? []).Select(k => new KnobPlan(k.Key, k.Value.Label, k.Value.Positions, k.Value.Start))];
+        if (ship.Power is not null)
+        {
+            try
+            {
+                PowerSystem.Check(ship.Power, knobs);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new InvalidDataException($"{shipName}: {e.Message}", e);
+            }
+        }
         int? pilot = ship.PilotModel is null ? null : Model("the pilot", ship.PilotModel);
         foreach ((string slotName, SlotFile slot) in ship.Slots)
         {
@@ -84,7 +97,10 @@ public sealed class Shipyard(ModContext mod)
             }
         }
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
-        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot), engines?.For(mass));
+        string[] gauges = [.. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Gauges ?? []];
+        return new BuiltShip(
+            new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges),
+            engines?.For(mass), ship.Power);
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>

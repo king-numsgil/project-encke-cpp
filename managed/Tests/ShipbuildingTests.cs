@@ -64,19 +64,21 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.Equal(["Seat_Pilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"], seats.Select(m => m.Node));
         Assert.All(seats, m => Assert.Equal("vera_rubin_cockpit.gltf", Path.GetFileName(ship.Plan.Models[m.On!.Value].File)));
 
-        // Three displays to a front seat and one to a rear one, and a panel on
-        // each of the front seats' armrests.
+        // Three displays to a front seat and one to a rear one, a panel on each
+        // of the front seats' armrests, and the pilot's for the power.
         Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"],
             ship.Plan.Displays!.Where(d => d.Knobs is null).Select(d => ship.Plan.Models[d.Model].Node));
         ShipDisplayPlan centre = ship.Plan.Displays![1];
         Assert.Equal(new ShipDisplayPlan("pilot_mfd_centre", centre.Model, "seat_centre", 0.3, 0.2, "base:flight"), centre with { Power = null });
-        Assert.Equal(["battery", "pilot_mfd_power"], centre.Power!);
-        Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot"],
-            ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => ship.Plan.Models[d.Model].Node));
+        Assert.Equal(["avionics_live", "pilot_mfd_power"], centre.Power!);
+        Assert.Equal(["pilot_control_left", "pilot_armrest_left", "pilot_armrest_right", "copilot_armrest_left", "copilot_armrest_right"],
+            ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => d.Name));
 
         // She starts cold and dark, but for the armrests.
         Assert.All(ship.Plan.Knobs!, k => Assert.Equal(k.Positions[0], k.Start));
-        Assert.All(ship.Plan.Displays!, d => Assert.Equal(d.Knobs is null, d.Power is not null));
+        Assert.All(ship.Plan.Displays!, d => Assert.Equal(d.Name.Contains("armrest"), d.Power is null));
+        Assert.NotNull(ship.Power);
+        Assert.Contains("avionics_live", ship.Plan.Gauges!);
         Assert.Equal(["Seat_Pilot", "Seat_Copilot"], ship.Plan.Domes!.Select(d => ship.Plan.Models[d.Model].Node));
         Assert.Equal("Seat_Pilot", ship.Plan.Models[ship.Plan.PilotModel!.Value].Node);
     }
@@ -86,7 +88,7 @@ public sealed class ShipbuildingTests : IDisposable
     [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "HALF" } }""", "k", "the knob k cannot start at \"HALF\"")]
     [InlineData("""{ "k": { "label": "K", "positions": ["ON"], "start": "ON" } }""", "k", "the knob k needs two positions")]
     [InlineData("""{ "k": { "label": "K", "positions": ["ON", "ON"], "start": "ON" } }""", "k", "the knob k needs two positions")]
-    [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "ON" } }""", "l", "asks for the knob \"l\"")]
+    [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "ON" } }""", "l", "asks for the knob or gauge \"l\"")]
     public void KnobsAreDeclaredBeforeTheyAreUsed(string knobs, string power, string? complaint)
     {
         Put("m.gltf", "");
@@ -102,7 +104,7 @@ public sealed class ShipbuildingTests : IDisposable
 
         if (complaint is null)
         {
-            Assert.True(world.Knobs.Find(Add(), "k")!.IsOn);
+            Assert.True(world.Bus.Sim.Knobs.Find(Add(), "k")!.IsOn);
         }
         else
         {

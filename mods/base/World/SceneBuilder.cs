@@ -1,7 +1,13 @@
 using Encke.Base.Flight;
+using Encke.Base.Power;
 using Encke.Base.Shipbuilding;
 
 namespace Encke.Base.World;
+
+/// <summary>A ship of the scene that flies, as the rules have it.</summary>
+/// <param name="Limits">What its engines can do.</param>
+/// <param name="Power">Its power system, or null for one that needs none.</param>
+public sealed record FlyingShip(FlightLimits Limits, PowerSystem? Power);
 
 /// <summary>Puts a scene's file in the world.</summary>
 public static class SceneBuilder
@@ -9,15 +15,15 @@ public static class SceneBuilder
     /// <summary>Builds the scene the game starts in.</summary>
     /// <param name="mod">The game's mod, to read files with.</param>
     /// <param name="world">Where to build it.</param>
-    /// <returns>What each ship that flies can do, by its id.</returns>
+    /// <returns>Each ship that flies, by its id.</returns>
     /// <exception cref="InvalidDataException">A file does not read, or makes no sense; the message says which and why.</exception>
-    public static Dictionary<ShipId, FlightLimits> Build(ModContext mod, SimWorld world)
+    public static Dictionary<ShipId, FlyingShip> Build(ModContext mod, SimWorld world)
     {
         string file = $"scenes/{world.Scene}.json";
         SceneFile scene = mod.ReadJson<SceneFile>(file);
         var shipyard = new Shipyard(mod);
         var bodies = new Dictionary<string, BodyPlan>();
-        var limits = new Dictionary<ShipId, FlightLimits>();
+        var flying = new Dictionary<ShipId, FlyingShip>();
 
         // Says which entry of the file was at fault.
         void Each<T>(string kind, IEnumerable<KeyValuePair<string, T>>? entries, Action<string, T> add)
@@ -81,9 +87,9 @@ public static class SceneBuilder
             ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, ship.Velocity), ship.Flown);
             if (ship.Flown && built.Limits is not null)
             {
-                limits.Add(id, built.Limits);
+                flying.Add(id, new FlyingShip(built.Limits, built.Power is null ? null : new PowerSystem(built.Power)));
             }
         });
-        return limits;
+        return flying;
     }
 }

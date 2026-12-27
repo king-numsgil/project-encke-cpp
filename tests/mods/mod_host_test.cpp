@@ -106,12 +106,13 @@ namespace encke::mods
         };
 
         // Displays at the pilot's seat and one at the copilot's, and the
-        // pilot's left armrest.
-        constexpr array<wire::DisplayInfo, 4> kDisplays{{
+        // pilot's left armrest and control panel.
+        constexpr array<wire::DisplayInfo, 5> kDisplays{{
             {.name = "pilot_mfd_left", .name_length = 14, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_mfd_centre", .name_length = 16, .width = 768.0f, .height = 512.0f},
             {.name = "copilot_mfd_left", .name_length = 16, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f},
+            {.name = "pilot_control_left", .name_length = 18, .width = 717.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -213,12 +214,25 @@ namespace encke::mods
                 });
             }
 
-            // The Vera Rubin's switches, as somebody would before looking at
-            // her displays: she starts cold and dark.
+            // The Vera Rubin's start, as short as it can be: she begins cold and
+            // dark. One bank on one bus, and the avionics on that.
+            bool avionics(ModHost const& host)
+            {
+                bool fine = host.turn_knob("battery", "ON") && host.turn_knob("bus_a", "ON") &&
+                            host.turn_knob("bank_1", "PRE");
+                // 13 seconds, for its leads to cool.
+                for (int count = 0; count < 13 * 60; ++count)
+                {
+                    fine = fine && step(host);
+                }
+                return fine && host.turn_knob("bank_1", "ON") && host.turn_knob("avionics_a", "ON") && step(host);
+            }
+
+            // And the displays' own switches.
             bool power(ModHost const& host)
             {
-                return host.turn_knob("battery", "ON") && host.turn_knob("pilot_mfd_power", "ON") &&
-                       host.turn_knob("copilot_mfd_power", "ON") && step(host);
+                return host.turn_knob("pilot_mfd_power", "ON") && host.turn_knob("copilot_mfd_power", "ON") &&
+                       avionics(host);
             }
 
             bool step(ModHost const& host)
@@ -332,7 +346,7 @@ namespace encke::mods
         CHECK(host.shutdown());
     }
 
-    TEST_CASE("the ship starts cold, and a touch of the armrest lights the displays", "[mods]")
+    TEST_CASE("the ship starts cold, and touches of her panels light the displays", "[mods]")
     {
         ModHost host;
         REQUIRE(start(host, nullptr));
@@ -347,9 +361,11 @@ namespace encke::mods
         CHECK(cold.text(3).contains("BATTERY"));
         CHECK(cold.text(3).contains("MFD POWER"));
         CHECK(cold.domes == array<u8, 2>{{0, 0}});
+        CHECK_FALSE(cold.displays[4].lit);
 
-        // The battery's ON, on the right of the upper row, then the displays'
-        // own below it. Pointing alone changes nothing.
+        // The displays' own switch, on the right of the lower row, then the
+        // battery's above it, which lights the power panel. Pointing alone
+        // changes nothing.
         Flown flown;
         flown.pointed = 3;
         flown.at      = f32vec2{490.0f, 160.0f};
@@ -362,18 +378,41 @@ namespace encke::mods
         CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
         flown.at.y = 160.0f;
         REQUIRE(flown.input(host));
-        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+        CHECK_FALSE(Frame{host, 0.0}.displays[4].lit);
         REQUIRE(flown.step(host));
+        CHECK(Frame{host, 0.0}.text(4).contains("AVIONICS"));
+        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+
+        // On that, from left to right: bus A, bank 1 to PRE, and once its leads
+        // are cold to ON, then the avionics.
+        auto const press = [&](f32 x, f32 y, int steps) {
+            flown.pointed = 4;
+            flown.at      = f32vec2{x, y};
+            flown.presses = 1;
+            bool fine     = flown.input(host) && flown.step(host);
+            flown.presses = 0;
+            for (int step = 1; step < steps; ++step)
+            {
+                fine = fine && flown.step(host);
+            }
+            return fine && Frame{host, 0.0}.drawn;
+        };
+        REQUIRE(press(510.0f, 102.0f, 1));
+        REQUIRE(press(274.0f, 65.0f, 13 * 60));
+        REQUIRE(press(342.0f, 65.0f, 1));
+        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+        REQUIRE(press(672.0f, 102.0f, 1));
+        flown.presses = 1;
         Frame const lit{host, 0.0};
         CHECK(lit.displays[1].lit);
         CHECK(lit.text(1).contains("FLIGHT"));
         CHECK_FALSE(lit.displays[2].lit);
         CHECK(lit.domes == array<u8, 2>{{0, 0}});
 
-        // The centre display's middle tab is the drive page's. The panel's own
-        // page has none.
+        // The centre display's second tab of four is the drive page's. The
+        // panels' own pages have none.
         flown.pointed = 1;
-        flown.at      = f32vec2{384.0f, 490.0f};
+        flown.at      = f32vec2{288.0f, 490.0f};
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
         CHECK(Frame{host, 0.0}.text(1).contains("PITCH"));
@@ -403,16 +442,29 @@ namespace encke::mods
 
         // The figure is the page's first command.
         auto const alpha = [&] { return Frame{host, 5.0}.displays[1].commands[0].colour >> 24; };
-        CHECK(alpha() == 90);
+        CHECK(alpha() == 89);
+
+        // The lamp takes a moment: its system sets a gauge that the page reads.
+        auto const half_second = [&] {
+            bool fine = true;
+            for (int count = 0; count < 30; ++count)
+            {
+                fine = fine && flown.step(host);
+            }
+            return fine;
+        };
         REQUIRE(host.turn_knob("dimmer_speed_light", "OFF"));
         REQUIRE(flown.step(host));
+        CHECK(alpha() < 89);
+        CHECK(alpha() > 0);
+        REQUIRE(half_second());
         CHECK(alpha() == 0);
 
         flown.pointed = 1;
         flown.at      = f32vec2{384.0f, 360.0f};
         flown.presses = 1;
         REQUIRE(flown.input(host));
-        REQUIRE(flown.step(host));
+        REQUIRE(half_second());
         CHECK(alpha() == 255);
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
@@ -436,10 +488,21 @@ namespace encke::mods
         REQUIRE(start(host, nullptr));
         REQUIRE(Flown::begin(host));
 
-        // Beside the seat, the lever does nothing.
+        // Cold and dark, the lever does nothing, and she keeps her spin.
         Flown flown;
-        flown.ship.assist         = true;
         flown.action("thrust").x = 1.0f;
+        flown.ship.spin_y        = 0.25;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 0.0);
+        CHECK(flown.ship.spin_y == 0.25);
+        CHECK(flown.ship.throttle == 0.0);
+        flown.ship.spin_y = 0.0;
+        REQUIRE(flown.input(host, false));
+        REQUIRE(flown.avionics(host));
+
+        // Nor does it beside the seat.
+        flown.ship.assist = true;
         REQUIRE(flown.input(host, false));
         REQUIRE(flown.step(host));
         CHECK(flown.ship.acceleration_y == 0.0);
@@ -482,7 +545,7 @@ namespace encke::mods
         flown.action("thrust").x = 1.0f;
         REQUIRE(flown.input(host));
         REQUIRE(Flown::begin(host));
-        REQUIRE(flown.step(host));
+        REQUIRE(flown.avionics(host));
         CHECK(flown.ship.acceleration_y == 0.0);
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
@@ -549,6 +612,7 @@ namespace encke::mods
 
         // The player's, with the guide's stronger drive.
         Flown flown;
+        REQUIRE(flown.avionics(host));
         flown.action("thrust").x = 1.0f;
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));

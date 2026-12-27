@@ -31,7 +31,8 @@ like this one, needs neither of the others.
 tab for every page of every mod along its bottom edge, labelled with the page's name,
 and **7**, **8** and **9** step the left, the centre and the right one through them.
 Your own code can do the same with `ShowNext`. The Vera Rubin's displays are dark until
-the battery and the MFD power are switched on, on the pilot's left armrest.
+her power is started: the battery and the MFD power are on the pilot's left armrest, and
+the rest on the control panel over it, left to right ([Ship systems](../ship-systems.md)).
 
 ## Showing it from the start
 
@@ -39,7 +40,7 @@ Which displays a ship has, and the page each starts with, is in the ship's file,
 such as [`ships/vera_rubin.json`](../../mods/base/ships/vera_rubin.json):
 
 ```json
-"pilot_mfd_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive", "power": ["battery", "pilot_mfd_power"] }
+"pilot_mfd_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive", "power": ["avionics_live", "pilot_mfd_power"] }
 ```
 
 `power` is explained in [Switches](switches.md).

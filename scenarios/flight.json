@@ -8,11 +8,20 @@
     // Physics steps once a frame, so the limiter would hold it to real time.
     "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
     "steps": [
-        // She starts cold and dark.
+        // She starts cold and dark, and does not fly without avionics. One bank on
+        // one bus is enough for those, once its leads have cooled for 13 seconds.
+        { "op": "settle" },
         { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bus_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "ON" },
+        { "op": "knob", "knob": "avionics_a", "to": "ON" },
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
         { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
-        { "op": "settle" },
+        // As long again fills the cells, whose figure would move from run to run
+        // while something settles.
+        { "op": "wait", "frames": 780 },
         { "op": "capture", "file": "seat.png" },
 
         // Down at the displays, then zoomed in on the middle one.

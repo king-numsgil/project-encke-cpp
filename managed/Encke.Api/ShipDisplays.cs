@@ -3,17 +3,28 @@ using System.Text;
 
 namespace Encke;
 
-/// <summary>What is lit while some knobs are all on: a dome, or a display.</summary>
-internal class Powered(Knob[] power)
+/// <summary>What a display or a dome needs to be lit.</summary>
+/// <param name="Knobs">Each in any position but off.</param>
+/// <param name="Gauges">Each over 0.</param>
+internal readonly record struct PowerNeeds(Knob[] Knobs, Gauge[] Gauges);
+
+/// <summary>What is lit while all it needs is on: a dome, or a display.</summary>
+internal class Powered(PowerNeeds power)
 {
-    // Until there is a power system to ask.
     public bool Lit
     {
         get
         {
-            foreach (Knob knob in power)
+            foreach (Knob knob in power.Knobs)
             {
                 if (!knob.IsOn)
+                {
+                    return false;
+                }
+            }
+            foreach (Gauge gauge in power.Gauges)
+            {
+                if (!(gauge.Value > 0))
                 {
                     return false;
                 }
@@ -23,13 +34,17 @@ internal class Powered(Knob[] power)
     }
 }
 
-/// <summary>A display or a panel as the simulation has it: which page it shows.</summary>
+/// <summary>A display or a panel as one end of the <see cref="ShipBus"/> has it: which page it shows.</summary>
+/// <param name="ship">Whose.</param>
+/// <param name="place">Which of the ship's.</param>
+/// <param name="changes">Where to write down that it changed, or null.</param>
 /// <param name="name">Its name.</param>
 /// <param name="page">What it starts with.</param>
 /// <param name="knobs">A panel's, or null for a display.</param>
 /// <param name="power">What must be on for it to be lit.</param>
 /// <param name="metres">How high it is.</param>
-internal sealed class ShipDisplay(string name, string? page, Knob[]? knobs, Knob[] power, double metres) : Powered(power)
+internal sealed class ShipDisplay(
+    ShipId ship, int place, List<ShipUpdate>? changes, string name, string? page, Knob[]? knobs, PowerNeeds power, double metres) : Powered(power)
 {
     public string Name { get; } = name;
     public double Metres { get; } = metres;
@@ -38,7 +53,16 @@ internal sealed class ShipDisplay(string name, string? page, Knob[]? knobs, Knob
 
     // By its full name, not its place among the pages: what is saved must
     // still mean the same with other mods installed. Null is blank.
-    public string? Page { get; set; } = page;
+    public string? Page { get; private set; } = page;
+
+    public void Show(string? page)
+    {
+        if (page != Page)
+        {
+            Page = page;
+            changes?.Add(new ShipUpdate(ship, UpdateKind.Page, place, Page: page));
+        }
+    }
 }
 
 /// <summary>A page's full name inside a command, which can hold no string.</summary>
@@ -60,11 +84,12 @@ internal struct ShowPage
 }
 
 /// <summary>
-/// The displays of every ship and what they show. It is the simulation's, so
-/// everyone aboard sees the same page on a display, and a save will have it.
-/// Client halves read it, and change it by a command only.
+/// The displays of every ship and what they show, at one end of the
+/// <see cref="ShipBus"/>. The simulation decides it, so everyone aboard sees the same
+/// page on a display, and a save will have it. Client halves ask by a command.
 /// </summary>
-internal sealed class ShipDisplays
+/// <param name="changes">Where to write down each that shows another page, or null.</param>
+internal sealed class ShipDisplays(List<ShipUpdate>? changes = null)
 {
     // The engine's own id, which no mod can have.
     private const string Owner = "encke";
@@ -79,12 +104,14 @@ internal sealed class ShipDisplays
     // Looked up, and never gone through.
     private readonly Dictionary<ShipId, Powered[]> _domes = [];
 
-    /// <summary>A ship's, once <paramref name="knobs"/> has its knobs, among which are all that the plans name.</summary>
-    public void Add(ShipId ship, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes, ShipKnobs knobs)
+    /// <summary>A ship's, once the others have its knobs and gauges, among which are all that the plans name.</summary>
+    public void Add(ShipId ship, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes, ShipKnobs knobs, ShipGauges gauges)
     {
-        Knob[] Named(IReadOnlyList<string>? names) => [.. (names ?? []).Select(n => knobs.Find(ship, n)!)];
-        _ships.Add(ship, [.. displays.Select(d => new ShipDisplay(d.Name, d.Page, d.Knobs is null ? null : Named(d.Knobs), Named(d.Power), d.Height))]);
-        _domes.Add(ship, [.. domes.Select(d => new Powered(Named(d.Power)))]);
+        PowerNeeds Needs(IReadOnlyList<string>? names) => new(
+            [.. (names ?? []).Select(n => knobs.Find(ship, n)).OfType<Knob>()], [.. (names ?? []).Select(n => gauges.Find(ship, n)).OfType<Gauge>()]);
+        _ships.Add(ship, [.. displays.Select((d, i) => new ShipDisplay(
+            ship, i, changes, d.Name, d.Page, d.Knobs is null ? null : [.. d.Knobs.Select(n => knobs.Find(ship, n)!)], Needs(d.Power), d.Height))]);
+        _domes.Add(ship, [.. domes.Select(d => new Powered(Needs(d.Power)))]);
     }
 
     /// <summary>A ship's domes that can be switched off, in the order of its plan.</summary>
@@ -131,6 +158,6 @@ internal sealed class ShipDisplays
             return;
         }
         ReadOnlySpan<byte> name = command.Name;
-        displays[command.Display].Page = Encoding.UTF8.GetString(name[..command.Length]);
+        displays[command.Display].Show(Encoding.UTF8.GetString(name[..command.Length]));
     }
 }

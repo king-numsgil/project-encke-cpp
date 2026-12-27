@@ -12,12 +12,14 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | the pages' colours and sizes | `mods/base/Pages/Style.cs` |
 | which displays and panels a ship has, their size and first page | `displays` in the ship's file, `mods/base/ships/` |
 | a ship's switches, what they start at, and what they light | `knobs`, and `power` of `displays` and `domes`, in the ship's file |
-| how a panel's switches look | `mods/base/Pages/SwitchesPage.cs` |
+| how a panel's switches look | `mods/base/Pages/KnobButton.cs`, and `SwitchesPage.cs` for the armrests' |
+| the power panel | `mods/base/Pages/PowerPanelPage.cs`; what it shows, `mods/base/Power` (`docs/ship-systems.md`) |
+| add a value of a ship's system for pages to show | a gauge: the system sets it, and `ShipInstruments.Gauge` reads it (`docs/ship-systems.md`) |
 | the tabs, and the dot where the player points | `DisplayTabs` in Encke.Api |
 | which keys step which displays | `mods/base/Pages/DisplayKeys.cs` |
 | what a page says | its own file, such as `mods/base/Pages/FlightPage.cs` |
 | add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
-| add a value for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `instruments.cpp`, `ShipReadings` in Encke.Api |
+| add a value of the engine's for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `instruments.cpp`, `ShipReadings` in Encke.Api |
 | add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter` |
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
@@ -31,7 +33,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   gathers `FlightData`, has the mods draw their pages (`docs/mods.md`), draws the
   dome's overlay on its background list and paints each page in a window the
   size of its display.
-- The pages are C#, the game mod's: `flight`, `drive` and `standby`. The actions
+- The pages are C#, the game mod's: `flight`, `drive`, `power` and `standby`. The actions
   `next_page_left`, `next_page_centre` and `next_page_right` step the pilot's
   three displays on, while the pilot is in the seat. The dome's overlay is still
   C++.
@@ -40,9 +42,9 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   own and says which of the ship's models it is in, and which screen there.
 - **What a display shows is part of the ship**, by decision: everyone aboard sees
   the same page on it, and a save will have it. `ShipDisplays` in Encke.Api holds
-  it for every ship, in the simulation half, by the page's full name. The client
-  half changes it by a command, `encke:show_page`, which arrives before the next
-  step; `DisplayBoard` remembers what it asked for until then, so that two presses
+  it for every ship by the page's full name, and the simulation half's copy counts. The
+  client half asks by a command, `encke:show_page`, which arrives before the next
+  step, and hears of the change over the ship's bus (`docs/ship-systems.md`); `DisplayBoard` remembers what it asked for until then, so that two presses
   in one frame count as two. Whatever a page comes to have settings for goes the
   same way: a page is one object for all its displays, and holds none.
 - A mistake in a display stops the game with a crash report, as a mod's exception
@@ -72,8 +74,8 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   one of two ways. Pinning `ev100` is what showed the few pixels at fault.
 - All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
   overlay, and under it a region for each display of the ship the player is aboard,
-  in rows, in the order of the ship's file. The Vera Rubin's eight displays and four
-  armrest panels fill it. A panel under `kSmallPanel` high gets half a display's
+  in rows, in the order of the ship's file. The Vera Rubin's eight displays, a pair of
+  control panels, of which there is one so far, and four armrest panels fill it. A panel under `kSmallPanel` high gets half a display's
   texels. Changing the image's height moves a few pixels of every capture with the
   dome in it, by a level or two.
   The renderer knows it only as an `Overlay` (`set_instruments`), recorded before
@@ -91,23 +93,24 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 - A front seat has three **MFDs**, `pilot_mfd_left`, `_centre` and `_right`; two
   **armrest panels**, `pilot_armrest_left` and `_right`; and beside it two large
-  **control panels**, blank so far, which will be `pilot_control_left` and `_right`. A
-  display's name is the seat, what it is there, and which.
+  **control panels**. The pilot's left, `pilot_control_left`, starts the ship's power; the
+  right, blank so far, is meant for the torch. A display's name is the seat, what it is
+  there, and which.
 - A **knob** is whatever can be set by hand: a name, a label, and positions, the first
   of which is off. The ship's file declares them. `ShipKnobs` in Encke.Api has how they
   stand, in the simulation half, and one command turns any of them,
   `encke:turn_knob`, whoever asks: a finger, a scenario's `knob` step, later a crewmate
-  or automation.
-- The Vera Rubin starts **cold and dark**, by decision: battery, MFD power and dome
-  power off. A display or dome is lit while every knob in its `power` is on. The
-  battery is one for the ship, shown on both front seats; the others are each seat's
-  own. The engines ask nothing of any of them until there is a power system. The
-  torchship has no knobs, and its displays are always lit.
+  or automation. A system may turn one back by itself, as a breaker that trips.
+- The Vera Rubin starts **cold and dark**, by decision. A display or dome is lit while
+  every knob and gauge in its `power` is on: for hers, the seat's own switch and the
+  avionics (`docs/ship-systems.md`), and for the control panel the battery, which is one
+  for the ship and on both front seats. The torchship has no knobs, and its displays are
+  always lit.
 - One without power is dark glass: `Scene::set_lit` takes it from the extract, so its
   own material shows. A dark dome does not show the sensor either, and with every dome
   dark the sensor is not drawn.
 - A **panel** is a display with a list of `knobs`: the two on each front seat's
-  armrests, always lit. It has no tabs, and shows only pages registered for panels.
+  armrests, always lit, and the pilot's left control panel. It has no tabs, and shows only pages registered for panels.
 - Each display has a **tab** for each page along its bottom edge, so a page has 460 of
   the 512 units. Those there is no room for are reached by one tab back and one on.
 - **Pointing** (`render/pointing`, `App::pointed_at`) is a ray from the eye: through the
@@ -145,12 +148,11 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 ## Known gaps
 
-- The two side displays say STANDBY. The navball is to be a small 3D render
+- The copilot's right display says STANDBY. The navball is to be a small 3D render
   shown as an image on a page.
 - The pilot's displays and panels are the only ones in reach, since no other seat can
   be sat in; a scenario's `page` and `knob` steps reach them all.
 - Any player may change any display or knob: the simulation does not ask which seat
   they are in, or whether they are aboard.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
-- The control panels beside the seats, and the rear seats' armrests, are blank, by choice:
-  pages are changed by tabs instead.
+- The other control panels beside the seats, and the rear seats' armrests, are blank.

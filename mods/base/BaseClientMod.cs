@@ -25,10 +25,12 @@ public sealed class BaseClientMod : IClientMod
         Displays displays = context.Displays;
         displays.Register("flight", new FlightPage());
         displays.Register("drive", new DrivePage());
+        displays.Register("power", new PowerPage());
         displays.Register("standby", new StandbyPage());
 
-        // For panels, so no display steps to it.
+        // For panels, so no display steps to them.
         displays.RegisterPanel("switches", new SwitchesPage());
+        displays.RegisterPanel("power_panel", new PowerPanelPage());
     }
 
     /// <inheritdoc/>

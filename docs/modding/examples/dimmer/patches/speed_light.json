@@ -1,5 +1,5 @@
-// A knob for the Vera Rubin, and a place for it on the pilot's right armrest,
-// after the switches there.
+// A knob for the Vera Rubin, a place for it on the pilot's right armrest, after the
+// switches there, and a gauge for how bright the lamp is.
 {
     "target": "base:ships/vera_rubin.json",
     "changes": [
@@ -8,6 +8,7 @@
             "path": "/knobs/dimmer_speed_light",
             "value": { "label": "SPEED LIGHT", "positions": ["OFF", "LOW", "HIGH"], "start": "LOW" }
         },
-        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" }
+        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" },
+        { "op": "add", "path": "/gauges/-", "value": "dimmer_glow" }
     ]
 }

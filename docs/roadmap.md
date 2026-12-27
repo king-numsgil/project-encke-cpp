@@ -160,8 +160,14 @@ Decided:
   using.
 - A game begins with the ship cold and dark.
 - A player touches only what is at the seat they are in.
-- Pages are changed by tabs on the displays themselves; the control panels beside the
-  seats stay blank.
+- Pages are changed by tabs on the displays themselves. The control panels beside the
+  seats were to stay blank; they start the ship instead, the pilot's left one her power
+  and later the cooling, the right one the torch, so that a cold start goes across the
+  cockpit from left to right.
+- Panels and systems talk through one bus: panels push changes, the simulation pushes
+  updates (`docs/ship-systems.md`).
+- Working the power system wrongly costs time and nothing else: its breakers protect the
+  banks from the crew.
 - A few panels run off cells of their own and are always lit, so that a dark ship can be
   started: the small ones on the front seats' armrests, with switches such as MFD
   power and dome power.
@@ -251,8 +257,8 @@ The order is decided. Each ends on something that can be checked.
 
 5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
    by hand. Power and cooling first. *Begun: each seat's displays are its own, the
-   armrests have switches, and displays are touched; see `docs/instruments.md` and
-   `docs/modding/switches.md`. Next, power; then cooling.*
+   armrests have switches, displays are touched, and the Vera Rubin's power is started by
+   hand; see `docs/instruments.md` and `docs/ship-systems.md`. Next, cooling.*
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be

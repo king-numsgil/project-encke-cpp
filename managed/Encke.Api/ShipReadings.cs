@@ -62,7 +62,12 @@ public readonly record struct ShipReadings
 public readonly record struct ShipInstruments(ShipReadings Live, ShipReadings Held)
 {
     internal ShipKnobs? Knobs { get; init; }
+    internal ShipGauges? Gauges { get; init; }
     internal ShipId Ship { get; init; }
+
+    /// <summary>One of the ship's gauges, or null if it has none of that name.</summary>
+    /// <param name="name">Its name in the ship's plan, such as <c>power_draw</c>.</param>
+    public Gauge? Gauge(string name) => Gauges?.Find(Ship, name);
 
     /// <summary>One of the ship's knobs, as it stands, or null if it has none of that name.</summary>
     /// <param name="name">Its name in the ship's plan, such as <c>battery</c>.</param>

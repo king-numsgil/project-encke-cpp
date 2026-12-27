@@ -1,24 +1,25 @@
 using Encke.Base.Flight;
+using Encke.Base.Power;
 using Encke.Base.World;
 
 namespace Encke.Base;
 
 /// <summary>
-/// The game's rules: so far, what is in the world as it begins, who flies a ship
-/// and what its engines do about it. With several players only the host runs
+/// The game's rules: so far, what is in the world as it begins, a ship's power, who
+/// flies it and what its engines do about it. With several players only the host runs
 /// this, for all of them.
 /// </summary>
 public sealed class BaseSimMod : ISimMod
 {
     private readonly Helm _helm = new();
 
-    // Of the ships this mod built. Looked up, and never gone through.
-    private Dictionary<ShipId, FlightLimits> _limits = [];
+    // The ships this mod built. Looked up, and never gone through.
+    private Dictionary<ShipId, FlyingShip> _flying = [];
 
     /// <inheritdoc/>
     public void OnSimStart(SimContext context)
     {
-        _limits = SceneBuilder.Build(context.Mod, context.World);
+        _flying = SceneBuilder.Build(context.Mod, context.World);
 
         ModLog log = context.Mod.Log;
         context.Commands.Handle("take_seat", (PlayerId from, in TakeSeat command) =>
@@ -41,12 +42,21 @@ public sealed class BaseSimMod : ISimMod
         foreach (SimShip ship in step.Ships)
         {
             // Another mod's ship, which that mod built, is that mod's to fly.
-            if (!_limits.TryGetValue(ship.Id, out FlightLimits? limits))
+            if (!_flying.TryGetValue(ship.Id, out FlyingShip? flying))
             {
                 continue;
             }
+            flying.Power?.Step(ship, step.Seconds);
+            if (ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 })
+            {
+                // The seat's controls go through the avionics, and flight assist
+                // is theirs. Without them nothing answers, and she coasts. A ship
+                // without a power system has no such gauge, and always answers.
+                ship.ShowControls(0, boost: false, assist: false);
+                continue;
+            }
             FlightControls controls = _helm.Controls(ship.Id);
-            FlightDemand demand = FlightController.Fly(limits, in controls, ship.Spin, step.Seconds);
+            FlightDemand demand = FlightController.Fly(flying.Limits, in controls, ship.Spin, step.Seconds);
             ship.Fly(demand.Acceleration, demand.Spin);
             ship.ShowControls(Math.Clamp(controls.Thrust, -1, 1), controls.Boost, controls.Assist);
         }

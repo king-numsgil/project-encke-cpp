@@ -1,15 +1,28 @@
-# Switches, and pages to touch
+# Switches, gauges, and pages to touch
 
 A ship has **knobs**: whatever can be set by hand, such as a switch with two
-positions or a selector with more. This guide builds `dimmer`, a page whose
-brightness is a knob, on the pilot's armrest and on the page itself. All of it is in
-[`examples/dimmer/`](examples/dimmer/). Read [Pages for the ship's
-displays](display-pages.md) and [patches](patches.md) before this.
+positions or a selector with more. And it has **gauges**: numbers that its systems keep for
+pages, and each other, to read. This guide builds `dimmer`, a page lit by a lamp. The
+lamp's knob is on the pilot's armrest and on the page itself, and the lamp takes a moment to
+follow it. All of it is in [`examples/dimmer/`](examples/dimmer/). Read [Pages for the
+ship's displays](display-pages.md), [Rules, input and commands](simulation.md) and
+[patches](patches.md) before this.
+
+## One bus
+
+A ship's panels and systems never call each other. They talk through the ship's bus:
+
+- A panel or a page **pushes a change**: this knob, to that position.
+- The simulation half takes it, and **pushes an update** for whatever changed, knobs and
+  gauges alike, to everyone aboard.
+
+So a page of yours can show and work any ship's system, the game's own included, by
+knowing names, and your system can be worked from any panel.
 
 ## A knob
 
-Knobs are in the ship's file, under `knobs`. This patch adds one to the Vera Rubin, and
-puts it on a panel:
+Knobs are in the ship's file, under `knobs`, and gauges under `gauges`. This patch adds one
+of each to the Vera Rubin, and puts the knob on a panel:
 
 ```json
 {
@@ -20,7 +33,8 @@ puts it on a panel:
             "path": "/knobs/dimmer_speed_light",
             "value": { "label": "SPEED LIGHT", "positions": ["OFF", "LOW", "HIGH"], "start": "LOW" }
         },
-        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" }
+        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" },
+        { "op": "add", "path": "/gauges/-", "value": "dimmer_glow" }
     ]
 }
 ```
@@ -31,24 +45,56 @@ puts it on a panel:
 | `positions` | the names of what it can be set to, two at least; the first is off |
 | `start` | the one it is in as the game begins |
 
-The knob's name is how everything finds it. All mods share a ship's knobs, so begin
+The name is how everything finds it. All mods share a ship's knobs and gauges, so begin
 yours with your mod's id.
 
 A **panel** is a display with a list of `knobs`. The game's page
 `base:switches` draws a row for each of them, and grows with the list: the small panels on
 the armrests have room for two or three.
 
-## Reading it
+## A system
+
+A system belongs to the simulation half. It reads knobs and sets gauges, for each ship that
+has them:
+
+```csharp
+public void OnStep(in SimStep step)
+{
+    foreach (SimShip ship in step.Ships)
+    {
+        // Null on a ship that the patch does not change.
+        if (ship.Knob("dimmer_speed_light") is not { } knob || ship.Gauge("dimmer_glow") is not { } glow)
+        {
+            continue;
+        }
+        double wanted = knob.Position switch
+        {
+            "OFF" => 0,
+            "LOW" => 0.35,
+            _ => 1,
+        };
+        double most = PerSecond * step.Seconds;
+        ship.SetGauge("dimmer_glow", glow.Value + Math.Clamp(wanted - glow.Value, -most, most));
+    }
+}
+```
+
+A knob's `Position` is the name of the one it is in, `Index` its number from 0, and `IsOn`
+whether it is in any but the first. A gauge has a `Value`, 0 until it is set, in whatever
+unit you say it has. Pages hear of it once the step is over.
+
+`SimShip.Turn` turns a knob from inside, as a breaker does that trips. The Vera Rubin's
+power, in `mods/base/Power`, is a larger system made the same way; `PowerNames` has its
+knobs and gauges, such as `power_draw`, in watts.
+
+## Reading it on a page
 
 A page asks the ship it draws for, by name:
 
 ```csharp
-// Null on a ship that the patch does not change.
+double glow = ship.Gauge("dimmer_glow")?.Value ?? 1;
 Knob? light = ship.Knob("dimmer_speed_light");
 ```
-
-`Position` is the name of the one it is in, `Index` its number from 0, and `IsOn` whether
-it is in any but the first. In the simulation half, `SimShip.Knob` gives the same.
 
 ## Something to press
 
@@ -75,9 +121,10 @@ from `canvas.Knobs`, the knobs of the panel it is on. A panel has no tabs, so it
 
 ## Power
 
-A display, or a dome in the ship's `domes`, may have a list called `power`: the knobs that
-must all be on for it to be lit. One without the list always is. Until ships have a power
-system, that is all the Vera Rubin's battery does.
+A display, or a dome in the ship's `domes`, may have a list called `power`: the knobs and
+gauges that must all be on for it to be lit. A gauge is on while it is over 0. One without
+the list is always lit. The Vera Rubin's displays want their seat's switch and
+`avionics_live`, a gauge of her power system.
 
-A knob that is not declared, or a start that is not one of the positions, stops the game
-as it begins, with a report that names it.
+A knob or gauge that is not declared, or a start that is not one of the positions, stops the
+game as it begins, with a report that names it.

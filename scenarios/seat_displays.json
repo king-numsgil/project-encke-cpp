@@ -5,8 +5,17 @@
 {
     "settings": { "scene": "space", "movement": "jetpack", "stats": false, "frame_limit": false },
     "steps": [
-        // She starts cold and dark.
+        // She starts cold and dark. One bank on one bus is enough for the avionics,
+        // once its leads have cooled for 13 seconds; as long again fills the cells,
+        // whose figure would move from run to run while something settles.
+        { "op": "settle" },
         { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bus_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "ON" },
+        { "op": "knob", "knob": "avionics_a", "to": "ON" },
+        { "op": "wait", "frames": 780 },
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
         { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
         { "op": "knob", "knob": "copilot_mfd_power", "to": "ON" },

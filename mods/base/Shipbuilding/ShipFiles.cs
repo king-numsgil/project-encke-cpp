@@ -1,4 +1,5 @@
 using Encke.Base.Flight;
+using Encke.Base.Power;
 
 namespace Encke.Base.Shipbuilding;
 
@@ -21,15 +22,18 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Domes">Its view domes that can be switched off, by a name of their own, or none.</param>
 /// <param name="Knobs">Its switches and the like, by a name of their own, or none.</param>
 /// <param name="PilotModel">The model that is the pilot's seat, by its name, whose displays the pilot can touch.</param>
+/// <param name="Power">Its power system, or none for one whose engines and displays ask for nothing.</param>
+/// <param name="Gauges">Gauges besides its power system's, by name, which other mods' systems set, or none.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
     OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null,
-    OrderedDictionary<string, DomeFile>? Domes = null, OrderedDictionary<string, KnobFile>? Knobs = null, string? PilotModel = null);
+    OrderedDictionary<string, DomeFile>? Domes = null, OrderedDictionary<string, KnobFile>? Knobs = null, string? PilotModel = null,
+    PowerFile? Power = null, string[]? Gauges = null);
 
 /// <summary>A view dome that can be switched off.</summary>
 /// <param name="Model">Which model it is in, by its name in the ship's file.</param>
-/// <param name="Power">The knobs that must all be on for it to be lit.</param>
+/// <param name="Power">The knobs and gauges that must all be on for it to be lit.</param>
 public sealed record DomeFile(string Model, string[] Power);
 
 /// <summary>A switch, or something else with a few positions to be set to.</summary>
@@ -45,7 +49,7 @@ public sealed record KnobFile(string Label, string[] Positions, string Start);
 /// <param name="Height">In metres.</param>
 /// <param name="Page">What it shows as the game begins, such as <c>base:flight</c>, or nothing.</param>
 /// <param name="Knobs">Makes it a panel, for these knobs.</param>
-/// <param name="Power">The knobs that must all be on for it to be lit, or none for one that always is.</param>
+/// <param name="Power">The knobs and gauges that must all be on for it to be lit, or none for one that always is.</param>
 public sealed record DisplayFile(
     string Model, string Screen, double Width, double Height, string? Page = null, string[]? Knobs = null, string[]? Power = null);
 

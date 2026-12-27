@@ -14,11 +14,8 @@ internal sealed unsafe class SimSession
     /// <summary>What the client halves send.</summary>
     public CommandQueue Commands { get; } = new();
 
-    /// <summary>What the ships' displays show.</summary>
-    public ShipDisplays Displays { get; private set; } = new();
-
-    /// <summary>How the ships' knobs stand.</summary>
-    public ShipKnobs Knobs { get; private set; } = new();
+    /// <summary>What the ships' panels, displays and systems talk through.</summary>
+    public ShipBus Bus { get; private set; } = new();
 
     /// <summary>Creates every mod's <see cref="ISimMod"/>, in load order, which build the world between them.</summary>
     /// <param name="mods">The mods.</param>
@@ -28,10 +25,8 @@ internal sealed unsafe class SimSession
     {
         var session = new SimSession(mods);
         var world = new SimWorld(scene);
-        session.Displays = world.Displays;
-        session.Displays.Listen(session.Commands);
-        session.Knobs = world.Knobs;
-        session.Knobs.Listen(session.Commands);
+        session.Bus = world.Bus;
+        session.Bus.Listen(session.Commands);
         foreach (ModHalf half in mods.SimHalves)
         {
             try
@@ -63,7 +58,7 @@ internal sealed unsafe class SimSession
             Array.Resize(ref _ships, count);
             for (int i = before; i < count; ++i)
             {
-                _ships[i] = new SimShip { Knobs = Knobs };
+                _ships[i] = new SimShip { Knobs = Bus.Sim.Knobs, Gauges = Bus.Sim.Gauges };
             }
         }
         for (int i = 0; i < count; ++i)
@@ -100,6 +95,7 @@ internal sealed unsafe class SimSession
         {
             _ships[i].End(ref step->Ships[i]);
         }
+        Bus.Publish();
         return true;
     }
 

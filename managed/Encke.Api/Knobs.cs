@@ -11,9 +11,13 @@ namespace Encke;
 public sealed class Knob
 {
     private readonly string[] _positions;
+    private readonly ShipId _ship;
+    private readonly List<ShipUpdate>? _changes;
 
-    internal Knob(KnobPlan plan, int place)
+    internal Knob(KnobPlan plan, ShipId ship, int place, List<ShipUpdate>? changes)
     {
+        _ship = ship;
+        _changes = changes;
         Name = plan.Name;
         Label = plan.Label;
         Place = place;
@@ -31,7 +35,7 @@ public sealed class Knob
     public IReadOnlyList<string> Positions => _positions;
 
     /// <summary>Which of <see cref="Positions"/> it is in, from 0.</summary>
-    public int Index { get; internal set; }
+    public int Index { get; private set; }
 
     /// <summary>The position it is in.</summary>
     public string Position => _positions[Index];
@@ -43,13 +47,23 @@ public sealed class Knob
     internal int Place { get; }
 
     internal int Find(string position) => Array.IndexOf(_positions, position);
+
+    internal void Set(int index)
+    {
+        if (index != Index)
+        {
+            Index = index;
+            _changes?.Add(new ShipUpdate(_ship, UpdateKind.Knob, Place, index));
+        }
+    }
 }
 
 /// <summary>To turn a knob.</summary>
 internal readonly record struct TurnKnob(ShipId Ship, int Knob, int Position);
 
-/// <summary>The knobs of every ship. The simulation's; client halves read them, and turn them by a command only.</summary>
-internal sealed class ShipKnobs
+/// <summary>The knobs of every ship, at one end of the <see cref="ShipBus"/>. The simulation's turn by a command, or by its own systems.</summary>
+/// <param name="changes">Where to write down each that turns, or null.</param>
+internal sealed class ShipKnobs(List<ShipUpdate>? changes = null)
 {
     private const string Owner = "encke";
     private const string Command = "turn_knob";
@@ -57,7 +71,10 @@ internal sealed class ShipKnobs
     // Looked up, and never gone through.
     private readonly Dictionary<ShipId, Knob[]> _ships = [];
 
-    public void Add(ShipId ship, IReadOnlyList<KnobPlan> knobs) => _ships.Add(ship, [.. knobs.Select((k, i) => new Knob(k, i))]);
+    public void Add(ShipId ship, IReadOnlyList<KnobPlan> knobs) => _ships.Add(ship, [.. knobs.Select((k, i) => new Knob(k, ship, i, changes))]);
+
+    /// <summary>A ship's, in the order of its plan.</summary>
+    public ReadOnlySpan<Knob> Of(ShipId ship) => _ships.TryGetValue(ship, out Knob[]? knobs) ? knobs : [];
 
     /// <summary>A ship's knob by its name, or null.</summary>
     public Knob? Find(ShipId ship, string name)
@@ -88,7 +105,7 @@ internal sealed class ShipKnobs
         if (_ships.TryGetValue(command.Ship, out Knob[]? knobs) && command.Knob >= 0 && command.Knob < knobs.Length
             && command.Position >= 0 && command.Position < knobs[command.Knob].Positions.Count)
         {
-            knobs[command.Knob].Index = command.Position;
+            knobs[command.Knob].Set(command.Position);
         }
     }
 }

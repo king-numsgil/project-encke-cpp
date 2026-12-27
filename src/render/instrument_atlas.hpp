@@ -21,10 +21,10 @@ namespace encke::instruments
         bool operator==(Region const&) const = default;
     };
 
-    // Room for the dome, three rows of displays, which the Vera Rubin's eight
-    // fill, and one of small panels.
+    // Room for the dome, four rows of displays, three of which the Vera Rubin's
+    // eight fill and one of which is her control panels', and one of small panels.
     inline constexpr u32 kAtlasWidth  = 2048;
-    inline constexpr u32 kAtlasHeight = 2816;
+    inline constexpr u32 kAtlasHeight = 3328;
 
     inline constexpr VkFormat kAtlasFormat = VK_FORMAT_R8G8B8A8_SRGB;
 
