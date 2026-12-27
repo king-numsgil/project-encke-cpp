@@ -76,6 +76,25 @@ namespace encke
         }
     }
 
+    optional<f64vec2> Window::cursor() const
+    {
+        if (window_ == nullptr || SDL_GetMouseFocus() != window_)
+        {
+            return nullopt;
+        }
+        // Logical units, as the position is.
+        int width  = 0;
+        int height = 0;
+        if (!SDL_GetWindowSize(window_, &width, &height) || width <= 0 || height <= 0)
+        {
+            return nullopt;
+        }
+        f32 x = 0.0f;
+        f32 y = 0.0f;
+        SDL_GetMouseState(&x, &y);
+        return f64vec2{static_cast<f64>(x) / width, static_cast<f64>(y) / height};
+    }
+
     bool Window::key_down(SDL_Scancode key) const
     {
         int         count = 0;

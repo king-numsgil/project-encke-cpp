@@ -5,7 +5,7 @@ materials. `README.md` is the one-page version.
 
 Made by `VeraRubin/export_manual.py` from the exported files themselves. Don't edit it here: the next run overwrites it.
 
-**In short:** 15 files, 63 props to place, 2,034 draws and 2.73 million triangles with everything placed, 16 volumes, 86 colliders.
+**In short:** 15 files, 63 props to place, 2,022 draws and 2.72 million triangles with everything placed, 16 volumes, 86 colliders.
 
 ## Contents
 
@@ -83,12 +83,12 @@ Each is a `.gltf` with a `.bin`. All of them use the images in `textures/`. Draw
 | `vera_rubin_torch` | prop, x1 | 30 | 136 | 190,532 | 9.5 | The main drive, complete with lasers, mirrors, coils and bell |
 | `vera_rubin_candle` | prop, x4 | 5 | 21 | 126,412 | 8.0 | One landing engine with gimbal and nozzle |
 | `vera_rubin_power_ring` | prop, x4 | 9 | 65 | 57,632 | 1.8 | One ring of eight segments; segment 1 is the keystone |
-| `vera_rubin_seat_pilot` | prop, x2 | 27 | 71 | 81,214 | 5.4 | Seat with stick, throttle, three screens and view dome |
-| `vera_rubin_seat_rear` | prop, x2 | 19 | 53 | 52,174 | 3.5 | Same seat with one screen, no stick, throttle or dome |
+| `vera_rubin_seat_pilot` | prop, x2 | 26 | 68 | 78,850 | 5.2 | Seat with stick, throttle, three screens and view dome |
+| `vera_rubin_seat_rear` | prop, x2 | 18 | 50 | 49,810 | 3.3 | Same seat with one screen, no stick, throttle or dome |
 | `vera_rubin_electronics_a` | prop, x25 | 1 | 1 | 328 | 0.0 | One box, system A (orange) |
 | `vera_rubin_electronics_b` | prop, x25 | 1 | 1 | 328 | 0.0 | One box, system B (blue) |
 
-**With all props placed: 2,034 draws and 2,733,529 triangles.**
+**With all props placed: 2,022 draws and 2,724,073 triangles.**
 
 A part gets its own file only if it repeats, can be swapped out, or deserves its own textures later. Everything else stays with its deck.
 
@@ -740,7 +740,7 @@ pumps in the model. The hull is one mesh, so a quarter has to be picked by azimu
 
 | Where you are | Draw |
 | --- | --- |
-| Cockpit, hatch shut | `cockpit` and its props: 389 draws of 2,034 |
+| Cockpit, hatch shut | `cockpit` and its props: 377 draws of 2,022 |
 | Any other deck, or the hatch open | Your deck, the ones above and below, and more when looking along the ladder |
 | Hot bay | `hotbay`, `torch`, `candle`, and `hull` for the inside of the skin |
 | Outside | `hull`, `hotbay`, `torch`, `candle` |
@@ -1415,7 +1415,6 @@ Seat
           Seat_Stick_Gimbal   [hinge -Z -14 to 14°]
             Seat_Stick   [hinge +X -14 to 14°]
         Seat_Footrest   [slide -Z -0.04 to 0.1 m]
-        Seat_Harness
         Seat_Headrest   [slide -Z -0.03 to 0.1 m]
         Seat_Screens   [hinge +Y 0 to 125°]
           Screen_Seat_Centre   [screen seat_centre]
@@ -1444,7 +1443,6 @@ Seat
           Controls_Seat_R   [screen seat_r_controls]
           Controls_Seat_Side_R   [screen seat_r_side_controls]
         Seat_Footrest   [slide -Z -0.04 to 0.1 m]
-        Seat_Harness
         Seat_Headrest   [slide -Z -0.03 to 0.1 m]
         Seat_Screens   [hinge +Y 0 to 125°]
           Screen_Seat_Centre   [screen seat_centre]

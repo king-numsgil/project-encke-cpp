@@ -11,13 +11,13 @@ internal sealed class DrivePage : IDisplayPage
     // left, over the top, to the lower right.
     private const float DialFrom = -135;
     private const float DialTo = 135;
-    private const float DialRadius = 118;
-    private const float DialY = 222;
+    private const float DialRadius = 104;
+    private const float DialY = 198;
 
     // What the drive gives boosted, so that the needle never leaves the dial.
     private const int DialG = 6;
 
-    private const float BarsTop = 366;
+    private const float BarsTop = 320;
     private const float BarRow = 34;
     private const float BarHeight = 14;
 

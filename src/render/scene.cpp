@@ -35,6 +35,7 @@ namespace encke
         ship      = entt::null;
         pilot_eye = {};
         ship_id   = 0;
+        domes     = 0;
         displays.clear();
         mistake.clear();
 

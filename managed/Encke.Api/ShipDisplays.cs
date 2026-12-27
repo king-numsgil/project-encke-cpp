@@ -3,10 +3,36 @@ using System.Text;
 
 namespace Encke;
 
-/// <summary>A display as the simulation has it: which page it shows.</summary>
-internal sealed class ShipDisplay(string name, string? page)
+/// <summary>What is lit while some knobs are all on: a dome, or a display.</summary>
+internal class Powered(Knob[] power)
+{
+    // Until there is a power system to ask.
+    public bool Lit
+    {
+        get
+        {
+            foreach (Knob knob in power)
+            {
+                if (!knob.IsOn)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+}
+
+/// <summary>A display or a panel as the simulation has it: which page it shows.</summary>
+/// <param name="name">Its name.</param>
+/// <param name="page">What it starts with.</param>
+/// <param name="knobs">A panel's, or null for a display.</param>
+/// <param name="power">What must be on for it to be lit.</param>
+internal sealed class ShipDisplay(string name, string? page, Knob[]? knobs, Knob[] power) : Powered(power)
 {
     public string Name { get; } = name;
+    public bool IsPanel => knobs is not null;
+    public IReadOnlyList<Knob> Knobs { get; } = knobs ?? [];
 
     // By its full name, not its place among the pages: what is saved must
     // still mean the same with other mods installed. Null is blank.
@@ -48,8 +74,19 @@ internal sealed class ShipDisplays
     /// <summary>Every ship's, by its id.</summary>
     public IEnumerable<(ShipId Ship, ShipDisplay Display)> All => _ships.SelectMany(s => s.Value.Select(d => (s.Key, d)));
 
-    public void Add(ShipId ship, IReadOnlyList<ShipDisplayPlan> displays) =>
-        _ships.Add(ship, [.. displays.Select(d => new ShipDisplay(d.Name, d.Page))]);
+    // Looked up, and never gone through.
+    private readonly Dictionary<ShipId, Powered[]> _domes = [];
+
+    /// <summary>A ship's, once <paramref name="knobs"/> has its knobs, among which are all that the plans name.</summary>
+    public void Add(ShipId ship, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes, ShipKnobs knobs)
+    {
+        Knob[] Named(IReadOnlyList<string>? names) => [.. (names ?? []).Select(n => knobs.Find(ship, n)!)];
+        _ships.Add(ship, [.. displays.Select(d => new ShipDisplay(d.Name, d.Page, d.Knobs is null ? null : Named(d.Knobs), Named(d.Power)))]);
+        _domes.Add(ship, [.. domes.Select(d => new Powered(Named(d.Power)))]);
+    }
+
+    /// <summary>A ship's domes that can be switched off, in the order of its plan.</summary>
+    public ReadOnlySpan<Powered> DomesOf(ShipId ship) => _domes.TryGetValue(ship, out Powered[]? domes) ? domes : [];
 
     /// <summary>A ship's displays, in the order of its plan.</summary>
     public ReadOnlySpan<ShipDisplay> Of(ShipId ship) => _ships.TryGetValue(ship, out ShipDisplay[]? displays) ? displays : [];

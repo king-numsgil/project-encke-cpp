@@ -40,5 +40,10 @@ namespace encke
         seat.zoom(false, 10.0);
         seat.place(camera, lens);
         CHECK(std::abs(lens.vertical_fov - Camera{}.vertical_fov) < 1e-12);
+
+        // Faced a quarter turn left, whatever it looked at before.
+        seat.face(glm::radians(90.0), 0.0);
+        seat.place(camera, lens);
+        CHECK(glm::distance(camera.rotation * f64vec3{0.0, 0.0, -1.0}, f64vec3{-1.0, 0.0, 0.0}) < 1e-12);
     }
 }

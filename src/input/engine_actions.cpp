@@ -45,6 +45,7 @@ namespace encke::input
         need(actions.fly_fast, "fly_fast", ActionType::Bool);
         need(actions.fly_slow, "fly_slow", ActionType::Bool);
         need(actions.zoom, "zoom", ActionType::Bool);
+        need(actions.press, "press", ActionType::Bool);
 
         want_context(contexts.engine, "engine");
         want_context(contexts.debug, "debug");

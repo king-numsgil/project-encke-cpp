@@ -12,13 +12,14 @@ Start here:
 5. [Rules, input and commands](simulation.md): a button that does something, and
    tuning values in JSON.
 6. [Changing the game's data, and adding ships](patches.md): no code needed.
+7. [Switches, and pages to touch](switches.md): knobs, and the panels they are on.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.
 
 ## What a mod can do today
 
-It can write to the log, add pages to the ship's displays, read the player's
+It can write to the log, add pages and switches to the ship's displays, read the player's
 controls, and run rules of its own at every step of the simulation, where it sees
 how each ship moves. It can change the game's ships and scenes, and add ships,
 planets and stars of its own to the start of a game. It cannot yet fly the game's

@@ -54,6 +54,10 @@ namespace encke
         // screen edge. For mouse look.
         void set_relative_mouse(bool relative);
 
+        // Where the cursor is in the window: x right and y down, 0 to 1.
+        // Nullopt while it is elsewhere.
+        optional<f64vec2> cursor() const;
+
         // Current state of a key, by physical position, so WASD stays WASD on
         // any keyboard layout.
         bool key_down(SDL_Scancode key) const;

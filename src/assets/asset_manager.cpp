@@ -339,6 +339,7 @@ namespace encke
                     collision->positions.push_back(vertex.position);
                 }
                 collision->indices = primitive.indices;
+                optional<ScreenQuad> const quad = screen_quad(span<Vertex const>{primitive.vertices});
 
                 vector<TerrainVertex> second_uvs;
                 second_uvs.reserve(primitive.second_uvs.size());
@@ -361,6 +362,7 @@ namespace encke
                     .metallic  = material.metallic,
                     .emissive  = material.emissive,
                     .collision = std::move(collision),
+                    .quad      = quad,
                 });
             }
         }

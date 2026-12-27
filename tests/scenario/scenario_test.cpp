@@ -200,6 +200,24 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "page", "page": "base:drive" }] })", "test"));
     }
 
+    TEST_CASE("knob and look steps read what they turn, and to where", "[scenario]")
+    {
+        optional<Scenario> const scenario = parse(R"({ "steps": [
+            { "op": "knob", "knob": "battery", "to": "ON" },
+            { "op": "look", "left": 40.5, "up": -52 }
+        ] })", "test");
+        REQUIRE(scenario.has_value());
+        CHECK(std::get<TurnKnob>(scenario->steps[0]).knob == "battery");
+        CHECK(std::get<TurnKnob>(scenario->steps[0]).to == "ON");
+        CHECK(op_name(scenario->steps[0]) == "knob");
+        CHECK(std::get<Look>(scenario->steps[1]).left == 40.5);
+        CHECK(std::get<Look>(scenario->steps[1]).up == -52.0);
+        CHECK(op_name(scenario->steps[1]) == "look");
+
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "knob", "knob": "battery" }] })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "knob", "to": "ON" }] })", "test"));
+    }
+
     TEST_CASE("a scenario with a mistake in it is refused", "[scenario]")
     {
         // An unknown op, a misspelt field, a bad enum name, a path out of the

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets/handle.hpp"
+#include "assets/screen_quad.hpp"
 
 namespace encke
 {
@@ -116,6 +117,23 @@ namespace encke
     struct InstrumentScreen
     {
         f32vec4 region{0.0f};
+
+        // Its place among Scene::displays, and whether it has power: without,
+        // it is dark glass, its own material (Scene::set_lit).
+        u32  index = 0;
+        bool lit   = true;
+
+        // Where a finger could land on it (render/pointing); none for one
+        // that the player's seat does not have.
+        optional<ScreenQuad> touch;
+    };
+
+    // Beside a ViewScreen that can be switched off: its place among the ship's
+    // domes, and whether it has power. Dark, it shows its own material.
+    struct DomePower
+    {
+        u32  index = 0;
+        bool lit   = true;
     };
 
     // Beside a Renderable inside something without windows, such as a ship's

@@ -64,10 +64,50 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.Equal(["Seat_Pilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"], seats.Select(m => m.Node));
         Assert.All(seats, m => Assert.Equal("vera_rubin_cockpit.gltf", Path.GetFileName(ship.Plan.Models[m.On!.Value].File)));
 
-        // Three displays to a front seat and one to a rear one.
+        // Three displays to a front seat and one to a rear one, and a panel on
+        // each of the front seats' armrests.
         Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"],
-            ship.Plan.Displays!.Select(d => ship.Plan.Models[d.Model].Node));
-        Assert.Equal(new ShipDisplayPlan("pilot_centre", ship.Plan.Displays![1].Model, "seat_centre", 0.3, 0.2, "base:flight"), ship.Plan.Displays[1]);
+            ship.Plan.Displays!.Where(d => d.Knobs is null).Select(d => ship.Plan.Models[d.Model].Node));
+        ShipDisplayPlan centre = ship.Plan.Displays![1];
+        Assert.Equal(new ShipDisplayPlan("pilot_centre", centre.Model, "seat_centre", 0.3, 0.2, "base:flight"), centre with { Power = null });
+        Assert.Equal(["battery", "pilot_mfd_power"], centre.Power!);
+        Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot"],
+            ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => ship.Plan.Models[d.Model].Node));
+
+        // She starts cold and dark, but for the armrests.
+        Assert.All(ship.Plan.Knobs!, k => Assert.Equal(k.Positions[0], k.Start));
+        Assert.All(ship.Plan.Displays!, d => Assert.Equal(d.Knobs is null, d.Power is not null));
+        Assert.Equal(["Seat_Pilot", "Seat_Copilot"], ship.Plan.Domes!.Select(d => ship.Plan.Models[d.Model].Node));
+        Assert.Equal("Seat_Pilot", ship.Plan.Models[ship.Plan.PilotModel!.Value].Node);
+    }
+
+    [Theory]
+    [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "ON" } }""", "k", null)]
+    [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "HALF" } }""", "k", "the knob k cannot start at \"HALF\"")]
+    [InlineData("""{ "k": { "label": "K", "positions": ["ON"], "start": "ON" } }""", "k", "the knob k needs two positions")]
+    [InlineData("""{ "k": { "label": "K", "positions": ["ON", "ON"], "start": "ON" } }""", "k", "the knob k needs two positions")]
+    [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "ON" } }""", "l", "asks for the knob \"l\"")]
+    public void KnobsAreDeclaredBeforeTheyAreUsed(string knobs, string power, string? complaint)
+    {
+        Put("m.gltf", "");
+        Put("ships/tug.json", $$"""
+            { "name": "Tug", "mass": 100, "luminance": 1, "slots": {}, "knobs": {{knobs}},
+              "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" } },
+              "domes": { "d": { "model": "m", "power": ["{{power}}"] } } }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": {} }""");
+        var world = new SimWorld("space");
+        ShipId Add() => world.AddShip(
+            new Shipyard(Game(BaseFolder())).Build("tug:tug").Plan, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))));
+
+        if (complaint is null)
+        {
+            Assert.True(world.Knobs.Find(Add(), "k")!.IsOn);
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.ThrowsAny<Exception>(() => Add()).Message);
+        }
     }
 
     [Theory]

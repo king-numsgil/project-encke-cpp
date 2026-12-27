@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0xd2006ed86ab80188;
+    inline constexpr u64 kVersion = 0x2746c8d1f86dc7ad;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -17,6 +17,7 @@ namespace encke::mods::wire
     struct ShipModel;
     struct ShipLight;
     struct ShipDisplay;
+    struct ShipDome;
     struct Viewpoint;
     struct ShipSpawn;
     struct GroundPose;
@@ -337,6 +338,15 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipDisplay, width) == 28);
     static_assert(offsetof(ShipDisplay, height) == 32);
 
+    // A view dome of a ship that can be switched off. One that is not listed is always on.
+    struct ShipDome
+    {
+        // Which of the ship's models it is in, by its place in the list.
+        i32 model;
+    };
+    static_assert(sizeof(ShipDome) == 4);
+    static_assert(offsetof(ShipDome, model) == 0);
+
     // Where something looks from, in the ship's frame.
     struct Viewpoint
     {
@@ -427,8 +437,14 @@ namespace encke::mods::wire
         i32 display_count;
         // Its displays, or null for none.
         ShipDisplay const* displays;
+        // Its domes that can be switched off, or null for none.
+        ShipDome const* domes;
+        // How many.
+        i32 dome_count;
+        // The model that is the pilot's seat, whose displays they can touch, or -1.
+        i32 pilot_model;
     };
-    static_assert(sizeof(ShipSpawn) == 184);
+    static_assert(sizeof(ShipSpawn) == 200);
     static_assert(offsetof(ShipSpawn, id) == 0);
     static_assert(offsetof(ShipSpawn, owner) == 4);
     static_assert(offsetof(ShipSpawn, flown) == 8);
@@ -455,6 +471,9 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipSpawn, light_count) == 168);
     static_assert(offsetof(ShipSpawn, display_count) == 172);
     static_assert(offsetof(ShipSpawn, displays) == 176);
+    static_assert(offsetof(ShipSpawn, domes) == 184);
+    static_assert(offsetof(ShipSpawn, dome_count) == 192);
+    static_assert(offsetof(ShipSpawn, pilot_model) == 196);
 
     // A place on the ground of a scene that has one.
     struct GroundPose
@@ -630,13 +649,25 @@ namespace encke::mods::wire
         u32 ship;
         // Whether they are in its pilot's seat.
         bool in_seat;
+        // The display they point at, by its place among client_start's, or -1.
+        i32 pointed;
+        // Where on it, in its units.
+        f32 pointed_x;
+        // See pointed_x.
+        f32 pointed_y;
+        // How often they pressed there since the last frame.
+        u32 presses;
     };
-    static_assert(sizeof(ClientInput) == 24);
+    static_assert(sizeof(ClientInput) == 40);
     static_assert(offsetof(ClientInput, actions) == 0);
     static_assert(offsetof(ClientInput, action_count) == 8);
     static_assert(offsetof(ClientInput, player) == 12);
     static_assert(offsetof(ClientInput, ship) == 16);
     static_assert(offsetof(ClientInput, in_seat) == 20);
+    static_assert(offsetof(ClientInput, pointed) == 24);
+    static_assert(offsetof(ClientInput, pointed_x) == 28);
+    static_assert(offsetof(ClientInput, pointed_y) == 32);
+    static_assert(offsetof(ClientInput, presses) == 36);
 
     // One shape or line of text on a display. Lengths and positions are in the display's units, x
     // to the right and y down from its top left.
@@ -694,6 +725,8 @@ namespace encke::mods::wire
         i32 text_length;
         // The colour behind it all, as DrawCommand's.
         u32 back;
+        // Whether it has power. One without is dark glass.
+        bool lit;
     };
     static_assert(sizeof(DisplayFrame) == 32);
     static_assert(offsetof(DisplayFrame, commands) == 0);
@@ -701,6 +734,7 @@ namespace encke::mods::wire
     static_assert(offsetof(DisplayFrame, command_count) == 16);
     static_assert(offsetof(DisplayFrame, text_length) == 20);
     static_assert(offsetof(DisplayFrame, back) == 24);
+    static_assert(offsetof(DisplayFrame, lit) == 28);
 
     // One frame of the mods' client half.
     struct ClientFrame
@@ -713,12 +747,19 @@ namespace encke::mods::wire
         DisplayFrame* displays;
         // How many displays.
         i32 display_count;
+        // How many domes.
+        i32 dome_count;
+        // One for each ShipDome of the ship, in their order: 1 if it has power and 0 if not, filled
+        // in by .NET.
+        u8* domes_lit;
     };
-    static_assert(sizeof(ClientFrame) == 32);
+    static_assert(sizeof(ClientFrame) == 40);
     static_assert(offsetof(ClientFrame, live) == 0);
     static_assert(offsetof(ClientFrame, held) == 8);
     static_assert(offsetof(ClientFrame, displays) == 16);
     static_assert(offsetof(ClientFrame, display_count) == 24);
+    static_assert(offsetof(ClientFrame, dome_count) == 28);
+    static_assert(offsetof(ClientFrame, domes_lit) == 32);
 
     // What .NET may call in the engine. Main thread only unless a function says otherwise.
     struct EngineApi
@@ -768,6 +809,9 @@ namespace encke::mods::wire
         // Asks for a page on one of the displays client_start named, both by name, from the next
         // step on. For scenarios. False if there is no such display or page.
         bool (*client_show_page)(char const* display, i32 display_length, char const* page, i32 page_length) noexcept;
+        // Asks for a knob of client_start's ship to be turned to one of its positions, both by
+        // name, before the next step. For scenarios. False if there is no such knob or position.
+        bool (*client_turn_knob)(char const* knob, i32 knob_length, char const* position, i32 position_length) noexcept;
         // Draws every display's page. Returns 0, or -1 if one threw, having called fault: the game
         // stops then.
         i32 (*client_frame)(ClientFrame const* frame) noexcept;
@@ -777,14 +821,15 @@ namespace encke::mods::wire
         // Ends the process through .NET's own shutdown. Does not return.
         void (*exit)(i32 code) noexcept;
     };
-    static_assert(sizeof(ManagedApi) == 72);
+    static_assert(sizeof(ManagedApi) == 80);
     static_assert(offsetof(ManagedApi, sim_start) == 0);
     static_assert(offsetof(ManagedApi, sim_step) == 8);
     static_assert(offsetof(ManagedApi, client_actions) == 16);
     static_assert(offsetof(ManagedApi, client_input) == 24);
     static_assert(offsetof(ManagedApi, client_start) == 32);
     static_assert(offsetof(ManagedApi, client_show_page) == 40);
-    static_assert(offsetof(ManagedApi, client_frame) == 48);
-    static_assert(offsetof(ManagedApi, shutdown) == 56);
-    static_assert(offsetof(ManagedApi, exit) == 64);
+    static_assert(offsetof(ManagedApi, client_turn_knob) == 48);
+    static_assert(offsetof(ManagedApi, client_frame) == 56);
+    static_assert(offsetof(ManagedApi, shutdown) == 64);
+    static_assert(offsetof(ManagedApi, exit) == 72);
 }

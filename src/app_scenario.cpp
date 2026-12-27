@@ -351,6 +351,26 @@ namespace encke
                     }
                     return StepResult::Done;
                 }
+                else if constexpr (std::is_same_v<S, scenario::TurnKnob>)
+                {
+                    if (!mods_->turn_knob(s.knob, s.to))
+                    {
+                        log::error("scenario: no knob \"%s\" on the ship, or no position \"%s\" of it", s.knob.c_str(),
+                                   s.to.c_str());
+                        return StepResult::Failed;
+                    }
+                    return StepResult::Done;
+                }
+                else if constexpr (std::is_same_v<S, scenario::Look>)
+                {
+                    if (movement_ != Movement::Seat)
+                    {
+                        log::error("scenario: look needs \"movement\": \"seat\"");
+                        return StepResult::Failed;
+                    }
+                    seat_.face(glm::radians(s.left), glm::radians(s.up));
+                    return StepResult::Done;
+                }
                 else if constexpr (std::is_same_v<S, scenario::Walk>)
                 {
                     if (movement_ != Movement::Walk)

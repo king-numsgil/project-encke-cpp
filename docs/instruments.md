@@ -10,7 +10,10 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | --- | --- |
 | the dome's colours and sizes, where a tape lies, the arrows' margin | `ui/instruments/style.hpp` |
 | the pages' colours and sizes | `mods/base/Pages/Style.cs` |
-| which displays a ship has, their size and first page | `displays` in the ship's file, `mods/base/ships/` |
+| which displays and panels a ship has, their size and first page | `displays` in the ship's file, `mods/base/ships/` |
+| a ship's switches, what they start at, and what they light | `knobs`, and `power` of `displays` and `domes`, in the ship's file |
+| how a panel's switches look | `mods/base/Pages/SwitchesPage.cs` |
+| the tabs, and the dot where the player points | `DisplayTabs` in Encke.Api |
 | which keys step which displays | `mods/base/Pages/DisplayKeys.cs` |
 | what a page says | its own file, such as `mods/base/Pages/FlightPage.cs` |
 | add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
@@ -69,8 +72,10 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   one of two ways. Pinning `ev100` is what showed the few pixels at fault.
 - All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
   overlay, and under it a region for each display of the ship the player is aboard,
-  in rows, in the order of the ship's file. The Vera Rubin's eight fill it. The
-  control panels will need a larger one, or regions for those near the viewer only.
+  in rows, in the order of the ship's file. The Vera Rubin's eight displays and four
+  armrest panels fill it. A panel under `kSmallPanel` high gets half a display's
+  texels. Changing the image's height moves a few pixels of every capture with the
+  dome in it, by a level or two.
   The renderer knows it only as an `Overlay` (`set_instruments`), recorded before
   everything else, since it binds its own buffers. It is cleared to nothing,
   so colour comes out multiplied by coverage.
@@ -81,6 +86,33 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   so that a page read from the seat does not crawl.
 - Pages and the overlay are not metered by the sensor's exposure, being added
   in the G-buffer over its finished picture.
+
+## Knobs, panels and touch
+
+- A **knob** is whatever can be set by hand: a name, a label, and positions, the first
+  of which is off. The ship's file declares them. `ShipKnobs` in Encke.Api has how they
+  stand, in the simulation half, and one command turns any of them,
+  `encke:turn_knob`, whoever asks: a finger, a scenario's `knob` step, later a crewmate
+  or automation.
+- The Vera Rubin starts **cold and dark**, by decision: battery, MFD power and dome
+  power off. A display or dome is lit while every knob in its `power` is on. The
+  battery is one for the ship, shown on both front seats; the others are each seat's
+  own. The engines ask nothing of any of them until there is a power system. The
+  torchship has no knobs, and its displays are always lit.
+- One without power is dark glass: `Scene::set_lit` takes it from the extract, so its
+  own material shows. A dark dome does not show the sensor either, and with every dome
+  dark the sensor is not drawn.
+- A **panel** is a display with a list of `knobs`: the two on each front seat's
+  armrests, always lit. It has no tabs, and shows only pages registered for panels.
+- Each display has a **tab** for each page along its bottom edge, so a page has 460 of
+  the 512 units. Those there is no room for are reached by one tab back and one on.
+- **Pointing** (`render/pointing`, `App::pointed_at`) is a ray from the eye: through the
+  middle of the view while the mouse turns the head, through its cursor while Alt has let
+  it go, unless the overlay has it. It meets the displays of the pilot's own seat
+  alone (`pilot_model`), as flat rectangles found from their meshes' UVs, and nothing is
+  in its way: a model over a panel would hide it but not stop a finger.
+- The action `press` presses. Where the ray lands crosses with the input, and .NET
+  finds what is there from what the page drew last, which is what the player saw.
 
 ## The dome
 
@@ -108,9 +140,10 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 - The two side displays say STANDBY. The navball is to be a small 3D render
   shown as an image on a page.
-- No touching the displays. Keys step the pilot's only, since no other seat can be
-  sat in; a scenario's `page` step reaches them all.
-- Any player may change any display: the simulation does not ask which seat they
-  are in, or whether they are aboard.
+- The pilot's displays and panels are the only ones in reach, since no other seat can
+  be sat in; a scenario's `page` and `knob` steps reach them all.
+- Any player may change any display or knob: the simulation does not ask which seat
+  they are in, or whether they are aboard.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
-- The control panels, the `Controls_` nodes of the Vera Rubin's models, are blank.
+- The large panels beside the seats, and those at the rear ones, are blank, by choice:
+  pages are changed by tabs instead.

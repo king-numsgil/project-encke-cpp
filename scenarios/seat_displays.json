@@ -5,6 +5,12 @@
 {
     "settings": { "scene": "space", "movement": "jetpack", "stats": false, "frame_limit": false },
     "steps": [
+        // She starts cold and dark.
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+        { "op": "knob", "knob": "copilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "copilot_dome_power", "to": "ON" },
         { "op": "camera", "position": [1.25, 28.451, 1.309], "target": [1.25, 28.05, 1.75] },
         { "op": "settle" },
         { "op": "capture", "file": "copilot.png" },

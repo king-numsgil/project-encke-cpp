@@ -10,11 +10,14 @@ namespace encke::instruments
 {
     TEST_CASE("the Vera Rubin's displays all fit, apart, in their own proportions", "[instruments]")
     {
-        // The two front seats' three, and one at each rear seat.
+        // The two front seats' three, one at each rear seat, and the front
+        // seats' armrests.
         f32vec2 const side{0.19f, 0.2f};
         f32vec2 const centre{0.3f, 0.2f};
         f32vec2 const rear{0.24f, 0.16f};
-        array<f32vec2, 8> const sizes{{side, centre, side, side, centre, side, rear, rear}};
+        f32vec2 const armrest{0.074f, 0.058f};
+        array<f32vec2, 12> const sizes{
+            {side, centre, side, side, centre, side, rear, rear, armrest, armrest, armrest, armrest}};
 
         vector<optional<Region>> const regions = lay_out(sizes);
         REQUIRE(regions.size() == sizes.size());
@@ -37,6 +40,9 @@ namespace encke::instruments
         CHECK(regions[0]->width == 486);
         CHECK(regions[1]->width == 768);
         CHECK(regions[7]->width == 768);
+        CHECK(regions[8]->width == 327);
+        CHECK(regions[8]->height == kPanelTexels);
+        CHECK(regions[11]->y == regions[8]->y);
     }
 
     TEST_CASE("a display there is no room for has no region", "[instruments]")

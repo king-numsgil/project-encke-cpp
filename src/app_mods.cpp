@@ -4,6 +4,7 @@
 
 #include "mods/mod_host.hpp"
 #include "physics/ship_flight.hpp"
+#include "ui/instruments/page_painter.hpp"
 #include "world/transform.hpp"
 
 // What passes between the engine and the mods: what is in the world as a game
@@ -112,7 +113,13 @@ namespace encke
                     .sensor    = pose(ship.sensor, true),
                     .lights    = {},
                     .displays  = {},
+                    .domes     = {},
+                    .pilot_model = ship.pilot_model >= 0 ? optional{static_cast<size_t>(ship.pilot_model)} : nullopt,
                 };
+                for (wire::ShipDome const& dome : span{ship.domes, static_cast<size_t>(ship.dome_count)})
+                {
+                    plan.domes.push_back(static_cast<size_t>(dome.model));
+                }
                 for (wire::ShipDisplay const& display : span{ship.displays, static_cast<size_t>(ship.display_count)})
                 {
                     plan.displays.push_back(ShipPlan::Display{
@@ -227,12 +234,25 @@ namespace encke
         physics::ShipFlight const* const flight = scene_.registry.valid(scene_.ship)
                                                       ? scene_.registry.try_get<physics::ShipFlight>(scene_.ship)
                                                       : nullptr;
+        optional<Pointed> const pointed = pointed_at();
+        f32vec2                 on{0.0f};
+        if (pointed.has_value())
+        {
+            // Its UVs, in the units its page is drawn in.
+            instruments::Region const& region = scene_.displays[pointed->display].region;
+            on = pointed->at * f32vec2{static_cast<f32>(region.width), static_cast<f32>(region.height)} /
+                 instruments::display_scale(region);
+        }
         if (!mods_->send_input(mods::wire::ClientInput{
                 .actions      = action_values_.data(),
                 .action_count = static_cast<i32>(count),
                 .player       = kLocalPlayer,
                 .ship         = flight != nullptr ? flight->id : 0u,
                 .in_seat      = flight != nullptr && movement_ == Movement::Seat,
+                .pointed      = pointed.has_value() ? static_cast<i32>(pointed->display) : -1,
+                .pointed_x    = on.x,
+                .pointed_y    = on.y,
+                .presses      = input_.fired(actions_.press),
             }))
         {
             stop_for_fault();

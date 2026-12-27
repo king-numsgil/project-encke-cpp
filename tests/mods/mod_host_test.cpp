@@ -105,11 +105,13 @@ namespace encke::mods
             .on_ground = flat_ground,
         };
 
-        // Displays at the pilot's seat and one at the copilot's.
-        constexpr array<wire::DisplayInfo, 3> kDisplays{{
+        // Displays at the pilot's seat and one at the copilot's, and the
+        // pilot's left armrest.
+        constexpr array<wire::DisplayInfo, 4> kDisplays{{
             {.name = "pilot_left", .name_length = 10, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_centre", .name_length = 12, .width = 768.0f, .height = 512.0f},
             {.name = "copilot_left", .name_length = 12, .width = 486.0f, .height = 512.0f},
+            {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -123,7 +125,8 @@ namespace encke::mods
         struct Frame
         {
             array<wire::DisplayFrame, kDisplays.size()> displays{};
-            bool                                        drawn = false;
+            array<u8, 2>                                domes{};   // the pilot's and the copilot's
+            bool                                       drawn = false;
 
             Frame(ModHost const& host, f64 speed)
             {
@@ -133,6 +136,8 @@ namespace encke::mods
                                         .held          = &ship,
                                         .displays      = displays.data(),
                                         .display_count = static_cast<i32>(displays.size()),
+                                        .dome_count    = static_cast<i32>(domes.size()),
+                                        .domes_lit     = domes.data(),
                 });
             }
 
@@ -168,6 +173,11 @@ namespace encke::mods
             wire::ShipStep                            ship{};
             u64                                       steps = 0;
 
+            // What they point at, by its place among kDisplays, and press.
+            i32     pointed = -1;
+            f32vec2 at{0.0f};
+            u32     presses = 0;
+
             static bool begin(ModHost const& host, string_view scene = "space")
             {
                 g_ships.clear();
@@ -196,7 +206,19 @@ namespace encke::mods
                     .player       = player,
                     .ship         = 1,
                     .in_seat      = in_seat,
+                    .pointed      = pointed,
+                    .pointed_x    = at.x,
+                    .pointed_y    = at.y,
+                    .presses      = presses,
                 });
+            }
+
+            // The Vera Rubin's switches, as somebody would before looking at
+            // her displays: she starts cold and dark.
+            bool power(ModHost const& host)
+            {
+                return host.turn_knob("battery", "ON") && host.turn_knob("pilot_mfd_power", "ON") &&
+                       host.turn_knob("copilot_mfd_power", "ON") && step(host);
             }
 
             bool step(ModHost const& host)
@@ -265,6 +287,8 @@ namespace encke::mods
 
         // The guide's gauge puts itself on the pilot's left display; the
         // copilot's has a page of its own.
+        Flown flown;
+        REQUIRE(flown.power(host));
         Frame const first{host, 12.5};
         REQUIRE(first.drawn);
         CHECK(first.text(0).contains("12.5m/s"));
@@ -275,7 +299,6 @@ namespace encke::mods
         // Two presses in one frame, from the gauge: round to the first, which
         // is the game's flight page, and on to its drive page. Not before the
         // step that hears of them, and on that display alone.
-        Flown flown;
         flown.action("next_page_left").fired = 1;
         REQUIRE(flown.input(host));
         REQUIRE(flown.input(host));
@@ -300,9 +323,97 @@ namespace encke::mods
 
         // Another game starts over.
         REQUIRE(Flown::begin(host));
+        CHECK_FALSE(Frame{host, 7.0}.displays[0].lit);
+        REQUIRE(flown.power(host));
         Frame const again{host, 7.0};
         CHECK(again.text(0).contains("7.0m/s"));
         CHECK(again.text(2).contains("FLIGHT"));
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("the ship starts cold, and a touch of the armrest lights the displays", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, nullptr));
+        REQUIRE(Flown::begin(host));
+
+        // Only the armrest's panel has cells of its own.
+        Frame const cold{host, 0.0};
+        REQUIRE(cold.drawn);
+        CHECK_FALSE(cold.displays[1].lit);
+        CHECK(cold.displays[1].command_count == 0);
+        CHECK(cold.displays[3].lit);
+        CHECK(cold.text(3).contains("BATTERY"));
+        CHECK(cold.text(3).contains("MFD POWER"));
+        CHECK(cold.domes == array<u8, 2>{{0, 0}});
+
+        // The battery's ON, on the right of the upper row, then the displays'
+        // own below it. Pointing alone changes nothing.
+        Flown flown;
+        flown.pointed = 3;
+        flown.at      = f32vec2{490.0f, 160.0f};
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        flown.presses = 1;
+        flown.at.y    = 415.0f;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+        flown.at.y = 160.0f;
+        REQUIRE(flown.input(host));
+        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+        REQUIRE(flown.step(host));
+        Frame const lit{host, 0.0};
+        CHECK(lit.displays[1].lit);
+        CHECK(lit.text(1).contains("FLIGHT"));
+        CHECK_FALSE(lit.displays[2].lit);
+        CHECK(lit.domes == array<u8, 2>{{0, 0}});
+
+        // The centre display's middle tab is the drive page's. The panel's own
+        // page has none.
+        flown.pointed = 1;
+        flown.at      = f32vec2{384.0f, 490.0f};
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(Frame{host, 0.0}.text(1).contains("PITCH"));
+        CHECK(Frame{host, 0.0}.text(1).contains("IDLE"));
+        CHECK_FALSE(lit.text(1).contains("SWITCHES"));
+
+        // A dome of its own for each seat.
+        CHECK(host.turn_knob("copilot_dome_power", "ON"));
+        REQUIRE(flown.step(host));
+        CHECK(Frame{host, 0.0}.domes == array<u8, 2>{{0, 1}});
+        CHECK_FALSE(host.turn_knob("battery", "HALF"));
+        CHECK_FALSE(host.turn_knob("nothing", "ON"));
+        CHECK_FALSE(host.show_page("pilot_centre", "base:switches"));
+
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("the guide's knob is turned by a button on its page", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(host.show_page("pilot_centre", "dimmer:speed"));
+        Flown flown;
+        REQUIRE(flown.power(host));
+
+        // The figure is the page's first command.
+        auto const alpha = [&] { return Frame{host, 5.0}.displays[1].commands[0].colour >> 24; };
+        CHECK(alpha() == 90);
+        REQUIRE(host.turn_knob("dimmer_speed_light", "OFF"));
+        REQUIRE(flown.step(host));
+        CHECK(alpha() == 0);
+
+        flown.pointed = 1;
+        flown.at      = f32vec2{384.0f, 360.0f};
+        flown.presses = 1;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(alpha() == 255);
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
     }

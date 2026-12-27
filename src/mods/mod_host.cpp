@@ -188,6 +188,12 @@ namespace encke::mods
                                          static_cast<i32>(page.size()));
     }
 
+    bool ModHost::turn_knob(string_view knob, string_view position) const
+    {
+        return managed_.client_turn_knob(knob.data(), static_cast<i32>(knob.size()), position.data(),
+                                         static_cast<i32>(position.size()));
+    }
+
     bool ModHost::draw_client(wire::ClientFrame const& frame) const
     {
         return managed_.client_frame(&frame) == 0;

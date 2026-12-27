@@ -33,7 +33,23 @@ public sealed class Displays
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(page);
-        _board.Register(_modId, name, page);
+        _board.Register(_modId, name, page, panel: false);
+    }
+
+    /// <summary>
+    /// Adds a page for control panels, which are the displays with
+    /// <see cref="ShipDisplayPlan.Knobs"/>. Only they can show it, and no tab leads
+    /// to it. Otherwise as <see cref="Register"/>.
+    /// </summary>
+    /// <param name="name">As for <see cref="Register"/>.</param>
+    /// <param name="page">What draws it, from the canvas's <see cref="DisplayCanvas.Knobs"/>. One object can be on several panels at once.</param>
+    /// <exception cref="ArgumentException">The name is badly formed or too long, or this mod has used it already.</exception>
+    /// <exception cref="InvalidOperationException">The game has begun.</exception>
+    public void RegisterPanel(string name, IDisplayPage page)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(page);
+        _board.Register(_modId, name, page, panel: true);
     }
 
     /// <summary>
@@ -43,7 +59,7 @@ public sealed class Displays
     /// </summary>
     /// <param name="ship">Which ship the display is in.</param>
     /// <param name="display">Its name there, such as <c>pilot_left</c>.</param>
-    /// <param name="count">How many pages on. Nothing happens for 0 or less.</param>
+    /// <param name="count">How many pages on. Nothing happens for 0 or less, or on a display without power.</param>
     /// <returns>Whether the ship has such a display.</returns>
     public bool ShowNext(ShipId ship, string display, int count = 1)
     {

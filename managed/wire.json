@@ -173,6 +173,13 @@
             ]
         },
         {
+            "name": "ShipDome",
+            "doc": "A view dome of a ship that can be switched off. One that is not listed is always on.",
+            "fields": [
+                { "name": "model", "type": "i32", "doc": "Which of the ship's models it is in, by its place in the list." }
+            ]
+        },
+        {
             "name": "Viewpoint",
             "doc": "Where something looks from, in the ship's frame.",
             "fields": [
@@ -216,7 +223,10 @@
                 { "name": "lights", "type": "ShipLight const*", "doc": "Its lamps, or null for none." },
                 { "name": "light_count", "type": "i32", "doc": "How many." },
                 { "name": "display_count", "type": "i32", "doc": "How many displays." },
-                { "name": "displays", "type": "ShipDisplay const*", "doc": "Its displays, or null for none." }
+                { "name": "displays", "type": "ShipDisplay const*", "doc": "Its displays, or null for none." },
+                { "name": "domes", "type": "ShipDome const*", "doc": "Its domes that can be switched off, or null for none." },
+                { "name": "dome_count", "type": "i32", "doc": "How many." },
+                { "name": "pilot_model", "type": "i32", "doc": "The model that is the pilot's seat, whose displays they can touch, or -1." }
             ]
         },
         {
@@ -304,7 +314,11 @@
                 { "name": "action_count", "type": "i32", "doc": "How many." },
                 { "name": "player", "type": "u32", "doc": "The player at this computer, from 1." },
                 { "name": "ship", "type": "u32", "doc": "The flown ship they are aboard, or 0." },
-                { "name": "in_seat", "type": "bool", "doc": "Whether they are in its pilot's seat." }
+                { "name": "in_seat", "type": "bool", "doc": "Whether they are in its pilot's seat." },
+                { "name": "pointed", "type": "i32", "doc": "The display they point at, by its place among client_start's, or -1." },
+                { "name": "pointed_x", "type": "f32", "doc": "Where on it, in its units." },
+                { "name": "pointed_y", "type": "f32", "doc": "See pointed_x." },
+                { "name": "presses", "type": "u32", "doc": "How often they pressed there since the last frame." }
             ]
         },
         {
@@ -333,7 +347,8 @@
                 { "name": "text", "type": "utf8 const*", "doc": "Every text of the display, one after another. As commands." },
                 { "name": "command_count", "type": "i32", "doc": "How many commands." },
                 { "name": "text_length", "type": "i32", "doc": "In bytes." },
-                { "name": "back", "type": "u32", "doc": "The colour behind it all, as DrawCommand's." }
+                { "name": "back", "type": "u32", "doc": "The colour behind it all, as DrawCommand's." },
+                { "name": "lit", "type": "bool", "doc": "Whether it has power. One without is dark glass." }
             ]
         },
         {
@@ -343,7 +358,9 @@
                 { "name": "live", "type": "ShipData const*", "doc": "The ship as it is now, for what moves." },
                 { "name": "held", "type": "ShipData const*", "doc": "The same a moment ago, for numbers to read." },
                 { "name": "displays", "type": "DisplayFrame*", "doc": "One for each DisplayInfo, in their order." },
-                { "name": "display_count", "type": "i32", "doc": "How many displays." }
+                { "name": "display_count", "type": "i32", "doc": "How many displays." },
+                { "name": "dome_count", "type": "i32", "doc": "How many domes." },
+                { "name": "domes_lit", "type": "u8*", "doc": "One for each ShipDome of the ship, in their order: 1 if it has power and 0 if not, filled in by .NET." }
             ]
         }
     ],
@@ -462,6 +479,17 @@
                         { "name": "display_length", "type": "i32" },
                         { "name": "page", "type": "utf8 const*" },
                         { "name": "page_length", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "client_turn_knob",
+                    "doc": "Asks for a knob of client_start's ship to be turned to one of its positions, both by name, before the next step. For scenarios. False if there is no such knob or position.",
+                    "returns": "bool",
+                    "parameters": [
+                        { "name": "knob", "type": "utf8 const*" },
+                        { "name": "knob_length", "type": "i32" },
+                        { "name": "position", "type": "utf8 const*" },
+                        { "name": "position_length", "type": "i32" }
                     ]
                 },
                 {

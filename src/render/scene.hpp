@@ -106,8 +106,14 @@ namespace encke
             string              screen;
             instruments::Region region;
             f32vec2             size{0.0f};
+            u32                 index     = 0;       // among Scene::displays
+            bool                touchable = false;   // by the player at this computer
         };
         vector<Display> displays;
+
+        // Its view dome's place among those of the ship that can be switched
+        // off (DomePower); none for one that cannot. Likewise its own.
+        optional<u32> dome;
 
         // Further models spawned at named nodes of this one, at its scale
         // and luminance: a placement node carrying no geometry of its own,
@@ -118,6 +124,7 @@ namespace encke
             ModelHandle     model;
             Collision       collision = Collision::None;
             vector<Display> displays;
+            optional<u32>   dome;
         };
         vector<Attachment> attachments;
 
@@ -196,6 +203,11 @@ namespace encke
 
         vector<Lamp>    lights;
         vector<Display> displays;
+
+        // The models with a view dome that can be switched off, and the one
+        // that is the pilot's seat, whose displays they can touch.
+        vector<size_t>   domes;
+        optional<size_t> pilot_model;
     };
 
     class Scene
@@ -307,6 +319,13 @@ namespace encke
         };
         u32             ship_id = 0;
         vector<Display> displays;
+
+        // How many of its domes can be switched off.
+        u32 domes = 0;
+
+        // Which of `displays` and of those domes have power, in their order.
+        // Each does until this says otherwise.
+        void set_lit(span<u8 const> displays_lit, span<u8 const> domes_lit);
 
         // What is wrong with a display the game gave that ship, the first such
         // thing, or empty. A mod's mistake, for which the game is to stop. Some

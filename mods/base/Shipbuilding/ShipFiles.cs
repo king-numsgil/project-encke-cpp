@@ -17,11 +17,26 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="PilotEye">Where the pilot's eyes are, in the ship's frame.</param>
 /// <param name="Sensor">What its view domes show.</param>
 /// <param name="Lights">Its lamps, by a name of their own, or none.</param>
-/// <param name="Displays">Its displays, by a name of their own, or none.</param>
+/// <param name="Displays">Its displays and control panels, by a name of their own, or none.</param>
+/// <param name="Domes">Its view domes that can be switched off, by a name of their own, or none.</param>
+/// <param name="Knobs">Its switches and the like, by a name of their own, or none.</param>
+/// <param name="PilotModel">The model that is the pilot's seat, by its name, whose displays the pilot can touch.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
     OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
-    OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null);
+    OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null,
+    OrderedDictionary<string, DomeFile>? Domes = null, OrderedDictionary<string, KnobFile>? Knobs = null, string? PilotModel = null);
+
+/// <summary>A view dome that can be switched off.</summary>
+/// <param name="Model">Which model it is in, by its name in the ship's file.</param>
+/// <param name="Power">The knobs that must all be on for it to be lit.</param>
+public sealed record DomeFile(string Model, string[] Power);
+
+/// <summary>A switch, or something else with a few positions to be set to.</summary>
+/// <param name="Label">What a panel writes beside it.</param>
+/// <param name="Positions">Their names, two at least. The first is off.</param>
+/// <param name="Start">The one it is in as the game begins.</param>
+public sealed record KnobFile(string Label, string[] Positions, string Start);
 
 /// <summary>A screen of one of the ship's models that shows pages.</summary>
 /// <param name="Model">Which model, by its name in the ship's file.</param>
@@ -29,7 +44,10 @@ public sealed record ShipFile(
 /// <param name="Width">In metres.</param>
 /// <param name="Height">In metres.</param>
 /// <param name="Page">What it shows as the game begins, such as <c>base:flight</c>, or nothing.</param>
-public sealed record DisplayFile(string Model, string Screen, double Width, double Height, string? Page = null);
+/// <param name="Knobs">Makes it a control panel, for these knobs.</param>
+/// <param name="Power">The knobs that must all be on for it to be lit, or none for one that always is.</param>
+public sealed record DisplayFile(
+    string Model, string Screen, double Width, double Height, string? Page = null, string[]? Knobs = null, string[]? Power = null);
 
 /// <summary>
 /// A place for a module: for a piece of equipment, or, on a hull that has one,

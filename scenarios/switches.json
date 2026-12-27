@@ -1,0 +1,43 @@
+// The cockpit from cold and dark to lit, by touch: the pilot looks at each switch
+// on their armrests and presses it, then a tab under the centre display. "press"
+// takes what the middle of the view was on in the frame before, so a wait comes
+// between looking and pressing.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        { "op": "settle" },
+        { "op": "look", "left": 0, "up": -12 },
+        { "op": "capture", "file": "cold.png" },
+
+        // The left armrest: the battery, which lights the rear seats' displays
+        // only, then the displays' own switch.
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 40.9, "up": -52.4 },
+        { "op": "capture", "file": "armrest_cold.png" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": 43.3, "up": -53.6 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "capture", "file": "armrest_on.png" },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+        { "op": "look", "left": 0, "up": -12 },
+        { "op": "capture", "file": "displays_on.png" },
+
+        // The right armrest: the dome.
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": -44.3, "up": -51.1 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "capture", "file": "armrest_right.png" },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+        { "op": "look", "left": 0, "up": -12 },
+        { "op": "capture", "file": "all_on.png" },
+
+        // The centre display's middle tab: from the flight page to the drive's.
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 0, "up": -32.9 },
+        { "op": "capture", "file": "tab_pointed.png" },
+        { "op": "action", "action": "press" },
+        { "op": "capture", "file": "tab_pressed.png" }
+    ]
+}

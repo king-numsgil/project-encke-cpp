@@ -1,0 +1,10 @@
+{
+    "id": "dimmer",
+    "name": "A speed page with a light of its own",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Dimmer.dll",
+    "dependencies": {
+        "base": "0.1.0"
+    }
+}

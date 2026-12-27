@@ -258,6 +258,7 @@ add_library(encke_core OBJECT
     src/render/scene.cpp
     src/render/scene_bodies.cpp
     src/render/scene_field.cpp
+    src/render/pointing.cpp
     src/render/scene_models.cpp
     src/render/scene_game.cpp
     src/render/seat_camera.cpp
@@ -656,6 +657,7 @@ add_executable(encke_tests
     tests/render/camera_test.cpp
     tests/render/gltf_test.cpp
     tests/render/instrument_atlas_test.cpp
+    tests/render/pointing_test.cpp
     tests/render/scene_models_test.cpp
     tests/render/seat_camera_test.cpp
     tests/render/shadows_test.cpp

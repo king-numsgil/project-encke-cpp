@@ -158,7 +158,11 @@ Decided:
   touched there: buttons modelled into the mesh would be a cage. What is touched is
   pointed at with the middle of the view or a free cursor, whichever the player is
   using.
-- A few panels run off the battery and are always lit, so that a dark ship can be
+- A game begins with the ship cold and dark.
+- A player touches only what is at the seat they are in.
+- Pages are changed by tabs on the displays themselves; the large panels beside the
+  seats stay blank.
+- A few panels run off cells of their own and are always lit, so that a dark ship can be
   started: the small ones on the front seats' armrests, with switches such as MFD
   power and dome power.
 - Systems tick ten times a second, counted in physics steps. What needs the
@@ -246,8 +250,9 @@ The order is decided. Each ends on something that can be checked.
 ### The core
 
 5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
-   by hand. Power and cooling first. *Begun: each seat's displays are its own.
-   Next, touching panels and the armrests' switches; then power, then cooling.*
+   by hand. Power and cooling first. *Begun: each seat's displays are its own, the
+   armrests have switches, and displays are touched; see `docs/instruments.md` and
+   `docs/modding/switches.md`. Next, power; then cooling.*
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be

@@ -131,9 +131,16 @@ namespace encke
 
             Geomorph const* const   geomorph = registry.try_get<Geomorph>(entity);
             BodyMap const* const    body_map = registry.try_get<BodyMap>(entity);
-            ViewScreen const* const screen   = list.sensor.has_value() ? registry.try_get<ViewScreen>(entity) : nullptr;
+            DomePower const* const  power    = registry.try_get<DomePower>(entity);
+            ViewScreen const* const screen   = list.sensor.has_value() && (power == nullptr || power->lit)
+                                                   ? registry.try_get<ViewScreen>(entity)
+                                                   : nullptr;
 
-            InstrumentScreen const* const display = registry.try_get<InstrumentScreen>(entity);
+            InstrumentScreen const* display = registry.try_get<InstrumentScreen>(entity);
+            if (display != nullptr && !display->lit)
+            {
+                display = nullptr;
+            }
 
             // What moves between a ship and the world is indoors by the space
             // it is in.

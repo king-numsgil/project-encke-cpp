@@ -8,7 +8,7 @@
 #include "render/instrument_atlas.hpp"
 
 #include <algorithm>
-#include <limits>
+#include <cmath>
 
 // A loaded model's nodes as entities.
 namespace encke
@@ -28,28 +28,11 @@ namespace encke
         // Models on a node count from here, clear of the parts.
         constexpr u64 kFirstModelChild = u64{1} << 32u;
 
-        // Whether a flat rectangle measures `expected` metres, within 2%,
-        // however its vertices are turned: by its shortest side and its
-        // diagonal. True for a mesh that is not four corners.
-        bool measures(CollisionMesh const& mesh, f32vec3 const& scale, f32vec2 expected)
+        // Whether a screen measures `expected` metres, within 2%.
+        bool measures(ScreenQuad const& quad, f32vec3 const& scale, f32vec2 expected)
         {
-            if (mesh.positions.size() != 4)
-            {
-                return true;
-            }
-            f32 shortest = std::numeric_limits<f32>::max();
-            f32 longest  = 0.0f;
-            for (size_t a = 0; a < 4; ++a)
-            {
-                for (size_t b = a + 1; b < 4; ++b)
-                {
-                    f32 const apart = glm::distance(mesh.positions[a] * scale, mesh.positions[b] * scale);
-                    shortest        = std::min(shortest, apart);
-                    longest         = std::max(longest, apart);
-                }
-            }
             auto const near = [](f32 value, f32 wanted) { return std::abs(value - wanted) <= 0.02f * wanted; };
-            return near(shortest, std::min(expected.x, expected.y)) && near(longest, glm::length(expected));
+            return near(glm::length(quad.across * scale), expected.x) && near(glm::length(quad.down * scale), expected.y);
         }
     }
 
@@ -164,12 +147,24 @@ namespace encke
                                                             .elevation_low  = node.dome->elevation_low,
                                                             .elevation_high = node.dome->elevation_high,
                                                         });
+                    if (spawn.dome.has_value())
+                    {
+                        registry.emplace<DomePower>(drawn, DomePower{.index = *spawn.dome, .lit = true});
+                    }
                 }
                 if (display != spawn.displays.end())
                 {
                     registry.emplace<InstrumentScreen>(
-                        drawn, InstrumentScreen{.region = instruments::uv_region(display->region)});
-                    if (part.collision != nullptr && !measures(*part.collision, size, display->size))
+                        drawn, InstrumentScreen{.region = instruments::uv_region(display->region),
+                                                .index  = display->index,
+                                                .lit    = true,
+                                                .touch  = display->touchable ? part.quad : nullopt});
+                    if (display->touchable && !part.quad.has_value())
+                    {
+                        log::warn("scene: the display %s is not a flat rectangle of four vertices; it cannot be touched",
+                                  display->name.c_str());
+                    }
+                    if (part.quad.has_value() && !measures(*part.quad, size, display->size))
                     {
                         log::warn("scene: the display %s is not %g by %g m in its model; its pages are stretched",
                                   display->name.c_str(), static_cast<f64>(display->size.x),
@@ -227,6 +222,7 @@ namespace encke
                                                     .indoors          = spawn.indoors,
                                                     .order = order_under(spawn.order, kFirstModelChild + at),
                                                     .displays         = attachment.displays,
+                                                    .dome             = attachment.dome,
                                                     .attachments      = {},
                                                     .inside           = {},
                                                 });
@@ -263,6 +259,7 @@ namespace encke
                                                     .indoors          = spawn.indoors,
                                                     .order = order_under(spawn.order, kFirstModelChild + index),
                                                     .displays         = {},
+                                                    .dome             = nullopt,
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });

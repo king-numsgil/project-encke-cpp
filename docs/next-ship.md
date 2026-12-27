@@ -117,6 +117,8 @@ and order still holds.
 - Its kind, axis and positions, each position with a name and an angle.
 - Controls at least 2 cm apart, or they are hard to point at from the pilot's eye.
 - Panel labels legible from the seat without zooming, and checked there.
+- Nothing between the pilot's eye and a panel. The Vera Rubin's harness straps hid half
+  of each armrest panel, and were taken out for it.
 - Small readouts and warning lights are nodes with ids too.
 - Lay panels out in the order of the cold start, so that the procedure moves across
   the cockpit in a way a person can learn.

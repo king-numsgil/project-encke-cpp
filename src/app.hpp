@@ -13,6 +13,7 @@
 #include "platform/worker_pool.hpp"
 #include "render/fly_camera.hpp"
 #include "render/movement.hpp"
+#include "render/pointing.hpp"
 #include "render/renderer.hpp"
 #include "render/scene.hpp"
 #include "render/scene_kind.hpp"
@@ -202,6 +203,10 @@ namespace encke
         // running stays, and false. Called when the editor changes
         // anything.
         bool apply_bindings();
+
+        // What the pilot points at: a display or panel of their own seat, and
+        // where on it. Nullopt out of the seat.
+        optional<Pointed> pointed_at() const;
 
         // What happens when one of the engine's actions fires.
         void handle_engine_actions();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets/handle.hpp"
+#include "assets/screen_quad.hpp"
 
 namespace encke
 {
@@ -66,6 +67,9 @@ namespace encke
         f32vec3 emissive{0.0f};   // relative; the scene scales it to luminance
 
         std::shared_ptr<CollisionMesh const> collision;
+
+        // For a mesh that is one, as every display's is.
+        optional<ScreenQuad> quad;
     };
 
     // One glTF mesh: a part per primitive, each drawn by its own entity.

@@ -303,6 +303,7 @@ namespace encke
                       .indoors          = false,
                       .order            = 0,
                       .displays         = {},
+                      .dome             = nullopt,
                       .attachments      = {},
                       .inside           = {},
                   });

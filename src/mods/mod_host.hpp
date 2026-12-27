@@ -70,6 +70,10 @@ namespace encke::mods
         // step on. False if there is no such display or page.
         bool show_page(string_view display, string_view page) const;
 
+        // Has a knob of `ship` turned to one of its positions, both by name,
+        // likewise. False if there is no such knob or position.
+        bool turn_knob(string_view knob, string_view position) const;
+
         // The player's input, each frame before its steps, and a step of the
         // simulation, into the ships of which goes what it decided. False as
         // for draw_client().

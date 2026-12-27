@@ -59,4 +59,12 @@ public readonly record struct ShipReadings
 /// Taken ten times a second, for numbers. A number that changes every frame
 /// cannot be read.
 /// </param>
-public readonly record struct ShipInstruments(ShipReadings Live, ShipReadings Held);
+public readonly record struct ShipInstruments(ShipReadings Live, ShipReadings Held)
+{
+    internal ShipKnobs? Knobs { get; init; }
+    internal ShipId Ship { get; init; }
+
+    /// <summary>One of the ship's knobs, as it stands, or null if it has none of that name.</summary>
+    /// <param name="name">Its name in the ship's plan, such as <c>battery</c>.</param>
+    public Knob? Knob(string name) => Knobs?.Find(Ship, name);
+}

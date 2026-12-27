@@ -17,7 +17,7 @@ namespace encke::input
         ActionId toggle_jetpack, look;
         ActionId walk_move, sprint, jump;
         ActionId fly_move, fly_roll, fly_speed, fly_fast, fly_slow;
-        ActionId zoom;
+        ActionId zoom, press;
     };
 
     struct EngineContexts

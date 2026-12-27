@@ -72,6 +72,15 @@ namespace encke::scenario
                         ok = false;
                     }
                 }
+                else if (TurnKnob const* const turned = std::get_if<TurnKnob>(&step))
+                {
+                    if (turned->knob.empty() || turned->to.empty())
+                    {
+                        log::error("%.*s: step %zu: knob wants a knob's name and \"to\", a position's",
+                                   static_cast<int>(source.size()), source.data(), index);
+                        ok = false;
+                    }
+                }
                 else if (Settings const* const settings = std::get_if<Settings>(&step))
                 {
                     for (auto const& [name, set] : {std::pair{"scene", settings->scene.has_value()},

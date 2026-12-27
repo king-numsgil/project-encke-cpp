@@ -82,7 +82,7 @@ design changes: a new decision, a gap closed or found.
 | `docs/physics.md` | stepping, determinism, terrain collision, static colliders, ship spaces, flying a ship, the walking character, camera control |
 | `docs/scene-and-assets.md` | the registry and the extract, transforms, assets and streaming, textures and UVs, glTF, the test scene |
 | `docs/input.md` | joysticks and the HOTAS, the probe, the device monitor and its JSONL log, the action layer: controls, bindings, modifiers, triggers, contexts, layered binding files; the bindings editor |
-| `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, the shared image, the star angles, the marker arrows |
+| `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, knobs, panels and touch, the shared image, the star angles, the marker arrows |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
 | `docs/mods.md` | .NET in the engine: starting and ending it, the boundary and its generator, loading mods, building the C# |
@@ -249,7 +249,10 @@ game mod's scenes to put in the field or in space, and may differ between files.
 - `fly` runs with the octree live, so its runs differ; `walk` counts physics
   steps. `spawn` drops a grid of boxes or spheres. `model` places a glTF from
   `assets/` to look at, and `light` a spot lamp. `page` has one of the ship's
-  displays show a page, at any seat. `action` holds an action
+  displays show a page, at any seat. `knob` turns one of its knobs: the Vera Rubin
+  starts cold and dark, so a capture of her displays or dome switches them on first.
+  `look` turns the pilot's head, and the action `press` touches what the frame before
+  had in the middle of the view. `action` holds an action
   at a value for some frames, in place of the devices, and with `"hold"`
   through the steps after it; it counts frames, so walking by it is not
   reproducible where `walk` is.

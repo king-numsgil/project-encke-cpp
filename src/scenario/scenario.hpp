@@ -200,6 +200,22 @@ namespace encke::scenario
         string page;
     };
 
+    // Turns a knob of that ship: "battery", say, to "ON". Which there are is in
+    // the ship's file. One, or a position, there is none of fails the step.
+    struct TurnKnob
+    {
+        string knob;
+        string to;
+    };
+
+    // Turns the pilot's head, from straight ahead: degrees left and up. The
+    // middle of the view is what "press" presses. Fails out of the seat.
+    struct Look
+    {
+        f64 left = 0.0;
+        f64 up   = 0.0;
+    };
+
     // Frozen, the octree selects and swaps nothing: what is on screen stays
     // while the camera moves, for looking at seams from where it did not
     // choose its chunks.
@@ -212,7 +228,7 @@ namespace encke::scenario
 
     using Step = std::variant<Settle, Capture, Camera, Fly, Wait, FreezeTerrain, ThawTerrain,
                               Interactive, Settings, Spawn, Walk, Action, PlaceModel, PlaceLight,
-                              ShowPage>;
+                              ShowPage, TurnKnob, Look>;
 
     struct Scenario
     {

@@ -21,6 +21,9 @@ namespace encke
         // further it is zoomed, so that what is looked at moves as fast.
         void look(f32vec2 const& pixels);
 
+        // Turns the head to `left` and `up` of straight ahead, radians.
+        void face(f64 left, f64 up);
+
         // Moves toward zoomed in or out for `seconds`, taking
         // render.json's seat.zoom_seconds from one to the other.
         void zoom(bool in, f64 seconds);

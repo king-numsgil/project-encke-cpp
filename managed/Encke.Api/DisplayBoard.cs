@@ -4,23 +4,31 @@ using System.Text.RegularExpressions;
 namespace Encke;
 
 /// <summary>A page and the mod it came with.</summary>
-internal sealed class RegisteredPage(string modId, string name, IDisplayPage page)
+internal sealed class RegisteredPage(string modId, string name, IDisplayPage page, bool panel)
 {
     public string ModId { get; } = modId;
     public IDisplayPage Page { get; } = page;
     public string FullName { get; } = $"{modId}:{name}";
+
+    /// <summary>On its tab.</summary>
+    public string Label { get; } = name.Replace('_', ' ').ToUpperInvariant();
+
+    /// <summary>For control panels, and not for displays.</summary>
+    public bool IsPanel { get; } = panel;
 }
 
-/// <summary>A display that is drawn at this computer.</summary>
+/// <summary>A display or a panel that is drawn at this computer.</summary>
 /// <param name="name">Its name.</param>
 /// <param name="width">Of its canvas.</param>
-/// <param name="height">Of its canvas.</param>
+/// <param name="height">Of the whole of it, tabs included.</param>
 /// <param name="state">The simulation's end of it, or null if the ship has no such display, which stays blank.</param>
 internal sealed class DisplayState(string name, float width, float height, ShipDisplay? state)
 {
     public string Name { get; } = name;
-    public DisplayCanvas Canvas { get; } = new(width, height);
+    public bool HasTabs { get; } = state is { IsPanel: false };
+    public DisplayCanvas Canvas { get; } = new(width, state is { IsPanel: false } ? height - DisplayTabs.Height : height, state?.Knobs);
     public string? Page => state?.Page;
+    public bool Lit => state?.Lit ?? true;
 }
 
 /// <summary>
@@ -28,13 +36,16 @@ internal sealed class DisplayState(string name, float width, float height, ShipD
 /// <see cref="Displays"/>. What a display shows is the simulation's, in
 /// <see cref="ShipDisplays"/>.
 /// </summary>
-internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, ShipDisplays ships, CommandQueue commands)
+internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, ShipId drawn, ShipDisplays ships, CommandQueue commands)
 {
     // Pages stay in the order they were registered, which is load order, and
     // that is the same on every machine: stepping through them must be too.
+    // _tabs has the places of those that displays can show.
     private readonly List<RegisteredPage> _pages = [];
+    private readonly List<int> _tabs = [];
     private readonly CommandQueue _commands = commands;
     private readonly CommandSender<ShowPage> _show = ShipDisplays.Sender(commands);
+    private readonly CommandSender<TurnKnob> _turn = ShipKnobs.Sender(commands);
     private bool _sealed;
 
     // What was asked for and is not there yet: a second press before the next
@@ -48,7 +59,7 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
     private static partial Regex PageName();
 
-    public void Register(string modId, string name, IDisplayPage page)
+    public void Register(string modId, string name, IDisplayPage page, bool panel)
     {
         if (_sealed)
         {
@@ -58,7 +69,7 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         {
             throw new ArgumentException($"a page cannot be named \"{name}\"; use lower case letters, digits and _, starting with a letter", nameof(name));
         }
-        var registered = new RegisteredPage(modId, name, page);
+        var registered = new RegisteredPage(modId, name, page, panel);
         if (Encoding.UTF8.GetByteCount(registered.FullName) > PageNameBytes.MostBytes)
         {
             throw new ArgumentException($"{registered.FullName} is too long; with the mod's id a page's name can have {PageNameBytes.MostBytes} characters", nameof(name));
@@ -67,36 +78,45 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         {
             throw new ArgumentException($"there is a page {registered.FullName} already", nameof(name));
         }
+        if (!panel)
+        {
+            _tabs.Add(_pages.Count);
+        }
         _pages.Add(registered);
     }
 
     /// <summary>No more pages: every mod has started.</summary>
     public void Seal() => _sealed = true;
 
-    /// <summary>Once every page is there, whether each that a ship's display starts with is.</summary>
+    /// <summary>Once every page is there, whether each that a ship's display starts with is, and suits it.</summary>
     /// <exception cref="InvalidDataException">Some are not. It names them all.</exception>
     public void CheckPages()
     {
         var missing = new List<string>();
         foreach ((ShipId ship, ShipDisplay display) in ships.All)
         {
-            if (display.Page is not null && Find(display.Page) < 0)
+            int page = Find(display.Page);
+            if (display.Page is not null && page < 0)
             {
-                missing.Add($"the display {display.Name} of {ship} starts with \"{display.Page}\"");
+                missing.Add($"the display {display.Name} of {ship} starts with \"{display.Page}\", and no mod has such a page");
+            }
+            else if (page >= 0 && _pages[page].IsPanel != display.IsPanel)
+            {
+                missing.Add($"the display {display.Name} of {ship} starts with \"{display.Page}\", which is a page for {(display.IsPanel ? "displays, and this is a panel" : "panels, and this is none")}");
             }
         }
         if (missing.Count > 0)
         {
-            throw new InvalidDataException($"{string.Join("; ", missing)}: no mod has such a page; there are {string.Join(", ", _pages.Select(p => p.FullName))}");
+            throw new InvalidDataException($"{string.Join("; ", missing)}; there are {string.Join(", ", _pages.Select(p => p.FullName))}");
         }
     }
 
-    /// <summary>Asks for a page. False if there is no such display or page.</summary>
+    /// <summary>Asks for a page. False if there is no such display or page, or the page does not suit it.</summary>
     public bool Show(ShipId ship, string display, string page)
     {
         int at = ships.Find(ship, display);
         int index = Find(page);
-        if (at < 0 || index < 0)
+        if (at < 0 || index < 0 || _pages[index].IsPanel != ships.Of(ship)[at].IsPanel)
         {
             return false;
         }
@@ -106,7 +126,8 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
 
     /// <summary>
     /// Asks for the page <paramref name="count"/> further on, round to the first
-    /// again. From blank, one on is the first. False if there is no such display.
+    /// again. From blank, one on is the first. Nothing on a panel, or a display
+    /// without power. False if there is no such display.
     /// </summary>
     public bool ShowNext(ShipId ship, string display, int count)
     {
@@ -115,15 +136,56 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         {
             return false;
         }
-        if (count > 0 && _pages.Count > 0)
+        ShipDisplay state = ships.Of(ship)[at];
+        if (count > 0 && _tabs.Count > 0 && !state.IsPanel && state.Lit)
         {
-            Ask(ship, at, (int)(((long)Latest(ship, at) + count) % _pages.Count));
+            Ask(ship, at, _tabs[(int)(((long)_tabs.IndexOf(Latest(ship, at)) + count) % _tabs.Count)]);
         }
         return true;
     }
 
     /// <summary>What a display shows, or null while it is blank.</summary>
     public RegisteredPage? Showing(DisplayState display) => Find(display.Page) is var index and >= 0 ? _pages[index] : null;
+
+    /// <summary>What goes over a page: the tabs, and where the player points.</summary>
+    public void Finish(DisplayState display)
+    {
+        if (display.HasTabs)
+        {
+            DisplayTabs.Draw(display.Canvas, _pages, _tabs, _tabs.IndexOf(Find(display.Page)));
+        }
+        DisplayTabs.DrawPointer(display.Canvas);
+    }
+
+    /// <summary>Points at a display, or at none for -1, and presses what is there, as it was last drawn.</summary>
+    public void Point(int display, float x, float y, bool press)
+    {
+        foreach (DisplayState other in Displays)
+        {
+            other.Canvas.Pointer = null;
+        }
+        if (display < 0 || display >= Displays.Length || !Displays[display].Lit)
+        {
+            return;
+        }
+        DisplayState state = Displays[display];
+        state.Canvas.Pointer = (x, y);
+        if (!press || state.Canvas.At(x, y) is not { } area)
+        {
+            return;
+        }
+        if (area.Knob is { } knob)
+        {
+            _turn.Send(new TurnKnob(drawn, knob.Place, area.Index));
+        }
+        else if (ships.Find(drawn, state.Name) is var at and >= 0)
+        {
+            Ask(drawn, at, area.Index);
+        }
+    }
+
+    /// <summary>Asks for a knob to be turned.</summary>
+    public void Turn(ShipId ship, Knob knob, int position) => _turn.Send(new TurnKnob(ship, knob.Place, position));
 
     private void Ask(ShipId ship, int display, int page)
     {

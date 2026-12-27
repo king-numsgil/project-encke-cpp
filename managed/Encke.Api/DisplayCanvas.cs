@@ -18,15 +18,21 @@ public enum TextAlign
     Right = 2,
 }
 
+/// <summary>A rectangle to press: a knob and the position to turn it to, or, without a knob, a page to show.</summary>
+internal readonly record struct TouchArea(float X, float Y, float Width, float Height, Knob? Knob, int Index)
+{
+    public bool Has(float x, float y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
+}
+
 /// <summary>
 /// What a display page draws on. It starts empty every frame, and what is drawn
 /// later covers what was drawn before.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Positions start at the top left corner, x to the right and y down. Every
-/// display is 512 units high, whatever its resolution, and
-/// <see cref="Width"/> units wide. What lies outside is cut off.
+/// Positions start at the top left corner, x to the right and y down. A page
+/// has <see cref="Width"/> by <see cref="Height"/> units to draw on, whatever the
+/// display's resolution. Under it are the tabs, which cover what reaches there.
 /// </para>
 /// <para>
 /// Angles are in degrees, clockwise from straight up, as on a clock. A shape
@@ -43,11 +49,18 @@ public sealed unsafe class DisplayCanvas
     private int _textLength;
     private Colour _back;
 
-    internal DisplayCanvas(float width, float height)
+    // What can be touched, those drawn later over those before.
+    private readonly List<TouchArea> _touch = [];
+
+    internal DisplayCanvas(float width, float height, IReadOnlyList<Knob>? knobs = null)
     {
         Width = width;
         Height = height;
+        Knobs = knobs ?? [];
     }
+
+    /// <summary>Where the player points on it, or null.</summary>
+    internal (float X, float Y)? Pointer { get; set; }
 
     /// <summary>
     /// The display's width in its units, by its proportions: 512 for a square
@@ -55,16 +68,75 @@ public sealed unsafe class DisplayCanvas
     /// </summary>
     public float Width { get; }
 
-    /// <summary>The display's height in its units: 512.</summary>
+    /// <summary>
+    /// How much of the display's height a page has: 460 of its 512 units, the
+    /// rest being the tabs', and on a control panel, which has no tabs, all 512.
+    /// </summary>
     public float Height { get; }
 
-    /// <summary>Removes everything drawn so far and fills the display with <paramref name="colour"/>. It is black without.</summary>
+    /// <summary>The knobs that a control panel is for, in the order of the ship's plan. Empty on a display.</summary>
+    public IReadOnlyList<Knob> Knobs { get; }
+
+    /// <summary>
+    /// Removes everything drawn so far, with what could be touched, and fills
+    /// the display with <paramref name="colour"/>. It is black without.
+    /// </summary>
     /// <param name="colour">The colour of an empty display.</param>
     public void Clear(Colour colour)
     {
         _commandCount = 0;
         _textLength = 0;
+        _touch.Clear();
         _back = colour;
+    }
+
+    /// <summary>
+    /// Makes a rectangle something to press: it turns a knob to a position. It
+    /// draws nothing; draw the button yourself, brighter while it is pointed at.
+    /// </summary>
+    /// <remarks>
+    /// Only the player in the seat the display is at can press it. Fingers are
+    /// not exact: make it 2 cm or more each way, and leave a gap to the next. Where
+    /// two overlap, the later one is pressed.
+    /// </remarks>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How far it reaches to the right.</param>
+    /// <param name="height">How far it reaches down.</param>
+    /// <param name="knob">What it turns: one of <see cref="Knobs"/>, or from <see cref="ShipInstruments.Knob"/>.</param>
+    /// <param name="position">What to, one of the knob's <see cref="Knob.Positions"/>.</param>
+    /// <returns>Whether the player points at it now.</returns>
+    /// <exception cref="ArgumentException">The knob has no such position.</exception>
+    public bool Touch(float x, float y, float width, float height, Knob knob, string position)
+    {
+        ArgumentNullException.ThrowIfNull(knob);
+        ArgumentNullException.ThrowIfNull(position);
+        int index = knob.Find(position);
+        return index >= 0
+            ? AddTouch(new TouchArea(x, y, width, height, knob, index))
+            : throw new ArgumentException($"the knob {knob.Name} has no position \"{position}\"; it has {string.Join(", ", knob.Positions)}", nameof(position));
+    }
+
+    /// <summary>The same for a page to show on the display itself, by its place among the board's.</summary>
+    internal bool TouchPage(float x, float y, float width, float height, int page) => AddTouch(new TouchArea(x, y, width, height, null, page));
+
+    /// <summary>What is pressed there, or null.</summary>
+    internal TouchArea? At(float x, float y)
+    {
+        for (int i = _touch.Count - 1; i >= 0; --i)
+        {
+            if (_touch[i].Has(x, y))
+            {
+                return _touch[i];
+            }
+        }
+        return null;
+    }
+
+    private bool AddTouch(in TouchArea area)
+    {
+        _touch.Add(area);
+        return Pointer is { } at && area.Has(at.X, at.Y);
     }
 
     /// <summary>Draws a straight line.</summary>
@@ -182,7 +254,7 @@ public sealed unsafe class DisplayCanvas
             Colour = colour.Packed,
         });
 
-    private void AddText(float x, float y, ReadOnlySpan<char> text, float height, Colour colour, TextAlign align)
+    internal void AddText(float x, float y, ReadOnlySpan<char> text, float height, Colour colour, TextAlign align)
     {
         // Every height has to be drawn into the font's image first, so an
         // endless choice of them would fill it. Written so that NaN fails.

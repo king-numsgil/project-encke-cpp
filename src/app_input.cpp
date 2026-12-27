@@ -114,6 +114,38 @@ namespace encke
         }
     }
 
+    optional<Pointed> App::pointed_at() const
+    {
+        if (movement_ != Movement::Seat)
+        {
+            return nullopt;
+        }
+
+        // With the middle of the view while the mouse turns the head, and
+        // with its cursor while it is let go, unless the UI has it. A scenario
+        // has no mouse.
+        f64vec2 at{0.5};
+        if (!looking_ && !runner_.running())
+        {
+            optional<f64vec2> const cursor = window_.cursor();
+            if (!cursor.has_value() || !focused_ || ui_.wants_mouse())
+            {
+                return nullopt;
+            }
+            at = *cursor;
+        }
+
+        // As the last frame was drawn: what the player saw when they pressed.
+        auto const* const eye = scene_.registry.try_get<WorldTransform>(scene_.camera);
+        if (eye == nullptr)
+        {
+            return nullopt;
+        }
+        VkExtent2D const extent = swapchain_.extent();
+        f64 const        aspect = static_cast<f64>(extent.width) / static_cast<f64>(extent.height);
+        return point_at(scene_.registry, ray_through(*eye, scene_.registry.get<Camera>(scene_.camera), at, aspect));
+    }
+
     void App::handle_engine_actions()
     {
         if (input_.fired(actions_.toggle_ui))

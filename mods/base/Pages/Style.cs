@@ -2,7 +2,8 @@ namespace Encke.Base.Pages;
 
 /// <summary>
 /// The colours and sizes that the game's pages share, so that they look like
-/// one ship's. Sizes are in a display's units: it is 512 high.
+/// one ship's. Sizes are in a display's units: a page has 460 of them down, over
+/// the tabs.
 /// </summary>
 internal static class Style
 {
@@ -28,5 +29,5 @@ internal static class Style
     public const float UnitHeight = 26;
 
     /// <summary>From the top of one row to the top of the next.</summary>
-    public const float Row = 49;
+    public const float Row = 48;
 }

@@ -60,6 +60,11 @@
         "tactical_right":  { "model": "tactical_seat", "screen": "seat_right",  "width": 0.125, "height": 0.125, "page": "base:standby" }
     },
 
+    // Which of the models the pilot sits in: they can touch its displays. This
+    // ship has no switches, so its displays are always lit; vera_rubin.json has
+    // "knobs", and what goes with them.
+    "pilot_model": "pilot_seat",
+
     // The middle of the pilot's view dome, facing the way the seat does.
     "pilot_eye": { "at": [0, 26.712, 1.459], "ahead": [0, 0, 1], "up": [0, 1, 0] },
 

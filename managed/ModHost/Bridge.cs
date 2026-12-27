@@ -44,6 +44,7 @@ internal static unsafe class Bridge
             Engine.Connect(arguments->Engine);
             arguments->Managed->ClientStart = &ClientStart;
             arguments->Managed->ClientShowPage = &ClientShowPage;
+            arguments->Managed->ClientTurnKnob = &ClientTurnKnob;
             arguments->Managed->ClientFrame = &ClientFrame;
             arguments->Managed->ClientActions = &ClientActions;
             arguments->Managed->ClientInput = &ClientInput;
@@ -89,6 +90,21 @@ internal static unsafe class Bridge
         catch (Exception e)
         {
             Report("ClientShowPage", e);
+            return false;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static bool ClientTurnKnob(byte* knob, int knobLength, byte* position, int positionLength)
+    {
+        try
+        {
+            return s_client is not null
+                && s_client.Turn(Encoding.UTF8.GetString(knob, knobLength), Encoding.UTF8.GetString(position, positionLength));
+        }
+        catch (Exception e)
+        {
+            Report("ClientTurnKnob", e);
             return false;
         }
     }

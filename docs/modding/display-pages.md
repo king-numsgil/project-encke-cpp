@@ -27,9 +27,11 @@ the `ISimMod` with its [rules](simulation.md). When Encke has multiplayer, a ser
 will never create `IClientMod`, since nobody looks at it. A mod that only draws,
 like this one, needs neither of the others.
 
-`Register` adds a page. The pilot can bring it up on any of their displays: **7**,
-**8** and **9** step the left, the centre and the right one through every page of
-every mod. Your own code can do the same with `ShowNext`.
+`Register` adds a page. The pilot can bring it up on any of their displays: each has a
+tab for every page of every mod along its bottom edge, labelled with the page's name,
+and **7**, **8** and **9** step the left, the centre and the right one through them.
+Your own code can do the same with `ShowNext`. The Vera Rubin's displays are dark until
+the battery and the MFD power are switched on, on the pilot's left armrest.
 
 ## Showing it from the start
 
@@ -37,8 +39,10 @@ Which displays a ship has, and the page each starts with, is in the ship's file,
 such as [`ships/vera_rubin.json`](../../mods/base/ships/vera_rubin.json):
 
 ```json
-"pilot_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive" }
+"pilot_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive", "power": ["battery", "pilot_mfd_power"] }
 ```
+
+`power` is explained in [Switches](switches.md).
 
 So to be there from the start, a page needs a [patch](patches.md). This is
 `patches/pilot_left.json`, for which `mod.json` has `base` in its `dependencies`:
@@ -94,7 +98,8 @@ internal sealed class SpeedPage : IDisplayPage
 
 ## Drawing
 
-Every display is 512 units high, whatever its resolution, and as wide as its
+Every display is 512 units high, whatever its resolution. The tabs have the lowest 52,
+and your page the 460 above them, `canvas.Height`. It is as wide as its
 proportions make it: the Vera Rubin's centre ones 768, those beside them 486, and the
 torchship's 512. Your page can end up on any of them, so lay it out by
 `canvas.Width`. Positions start at the top left, x to the right and **y down**.
@@ -108,6 +113,8 @@ Angles are degrees clockwise from straight up, as on a clock.
 | `Outline(x, y, width, height, lineWidth, colour)` | a rectangle's edge, inside it |
 | `Arc(x, y, radius, from, to, lineWidth, colour)` | part of a circle about x, y |
 | `Text(x, y, text, height, colour, align)` | one line of text, its top at y |
+
+`Touch` makes part of a page something to press: see [Switches](switches.md).
 
 Later calls cover earlier ones. Colours are the usual 0 to 255, as in a paint
 program, with an optional opacity. There is one font, with the characters of a US

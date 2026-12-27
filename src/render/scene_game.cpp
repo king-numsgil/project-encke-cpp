@@ -58,8 +58,21 @@ namespace encke
         sensor    = entt::null;
         pilot_eye = {};
         ship_id   = 0;
+        domes     = 0;
         displays.clear();
         mistake.clear();
+    }
+
+    void Scene::set_lit(span<u8 const> displays_lit, span<u8 const> domes_lit)
+    {
+        for (auto const [entity, screen] : registry.view<InstrumentScreen>().each())
+        {
+            screen.lit = screen.index >= displays_lit.size() || displays_lit[screen.index] != 0;
+        }
+        for (auto const [entity, dome] : registry.view<DomePower>().each())
+        {
+            dome.lit = dome.index >= domes_lit.size() || domes_lit[dome.index] != 0;
+        }
     }
 
     void Scene::note_mistake(string const& what)
@@ -165,13 +178,21 @@ namespace encke
                                  ": it has too many, or this one is too wide");
                     continue;
                 }
+                screens[display.model].push_back(ModelSpawn::Display{.name      = display.name,
+                                                                     .screen    = display.screen,
+                                                                     .region    = *regions[index],
+                                                                     .size      = display.size,
+                                                                     .index     = static_cast<u32>(displays.size()),
+                                                                     .touchable = display.model == plan.pilot_model});
                 displays.push_back(Display{.name = display.name, .region = *regions[index]});
-                screens[display.model].push_back(ModelSpawn::Display{.name   = display.name,
-                                                                     .screen = display.screen,
-                                                                     .region = *regions[index],
-                                                                     .size   = display.size});
             }
+            domes = static_cast<u32>(plan.domes.size());
         }
+        auto const dome_of = [&](size_t model) -> optional<u32> {
+            auto const found = std::ranges::find(plan.domes, model);
+            return aboard && found != plan.domes.end() ? optional{static_cast<u32>(found - plan.domes.begin())}
+                                                       : nullopt;
+        };
 
         for (size_t index = 0; index < plan.models.size(); ++index)
         {
@@ -196,6 +217,7 @@ namespace encke
                 .indoors          = model.indoors,
                 .order            = (u64{plan.id} << 32u) + index,
                 .displays         = screens[index],
+                .dome             = dome_of(index),
                 .attachments      = {},
                 .inside           = {},
             };
@@ -206,7 +228,8 @@ namespace encke
                     spawning.attachments.push_back({.node      = plan.models[other].node,
                                                     .model     = handles[other],
                                                     .collision = plan.models[other].collision,
-                                                    .displays  = screens[other]});
+                                                    .displays  = screens[other],
+                                                    .dome      = dome_of(other)});
                 }
             }
 
@@ -300,6 +323,7 @@ namespace encke
                                   .indoors          = indoors,
                                   .order            = 0,
                                   .displays         = {},
+                                  .dome             = nullopt,
                                   .attachments      = {},
                                   .inside           = {},
                               }));

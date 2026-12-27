@@ -55,7 +55,9 @@ namespace encke::instruments
         // Draws this frame's from the scene as last updated, `seconds` after
         // the last, the displays' pages by the mods. `loading` is whether more
         // of the scene's models may be on their way.
-        Result update(Scene const& scene, f64 seconds, mods::ModHost const& mods, bool loading);
+        // Which displays and domes have power, by the mods, goes into the scene
+        // (Scene::set_lit).
+        Result update(Scene& scene, f64 seconds, mods::ModHost const& mods, bool loading);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;
@@ -79,5 +81,9 @@ namespace encke::instruments
 
         // What the mods drew this frame, for each of the scene's displays.
         vector<mods::wire::DisplayFrame> pages_;
+
+        // 1 for each display and each dome with power.
+        vector<u8> displays_lit_;
+        vector<u8> domes_lit_;
     };
 }

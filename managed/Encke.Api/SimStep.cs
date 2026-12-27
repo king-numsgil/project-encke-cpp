@@ -49,6 +49,12 @@ public sealed class SimShip
     /// <summary>How it turns, in radians a second about its own axes, by the right hand.</summary>
     public Vec3 Spin { get; private set; }
 
+    internal ShipKnobs? Knobs { get; init; }
+
+    /// <summary>One of its knobs, as it stands in this step, or null if it has none of that name.</summary>
+    /// <param name="name">Its name in the ship's plan, such as <c>battery</c>.</param>
+    public Knob? Knob(string name) => Knobs?.Find(Id, name);
+
     internal Vec3 Acceleration { get; private set; }
     internal Vec3 NextSpin { get; private set; }
     internal double Throttle { get; private set; }

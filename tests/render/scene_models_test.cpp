@@ -86,7 +86,8 @@ namespace encke
         spawn.attachments.push_back({.node      = "Seat_B",
                                      .model     = assets.load_model(folder.file("stool")),
                                      .collision = ModelSpawn::Collision::None,
-                                     .displays  = {}});
+                                     .displays  = {},
+                                     .dome      = nullopt});
         scene.spawn(f64vec3{0.0}, kUpright, spawn);
         assets.start();
         REQUIRE(load_all(assets));
@@ -157,6 +158,21 @@ namespace encke
         CHECK(shown[0].second == instruments::uv_region(scene.displays[0].region));
         CHECK(shown[1].first == 5.0);
         CHECK(shown[1].second == instruments::uv_region(scene.displays[1].region));
+
+        // Each goes dark by its own place; one not told of keeps its light.
+        auto const lit = [&] {
+            vector<std::pair<u32, bool>> all;
+            for (auto const [entity, screen] : scene.registry.view<InstrumentScreen const>().each())
+            {
+                all.emplace_back(screen.index, screen.lit);
+            }
+            std::ranges::sort(all);
+            return all;
+        };
+        scene.set_lit(array<u8, 2>{{1, 0}}, {});
+        CHECK(lit() == vector<std::pair<u32, bool>>{{0, true}, {1, false}});
+        scene.set_lit(array<u8, 1>{{0}}, {});
+        CHECK(lit() == vector<std::pair<u32, bool>>{{0, false}, {1, true}});
     }
 
     TEST_CASE("a display its model has no screen for, or too many of them, is a mistake", "[scene]")

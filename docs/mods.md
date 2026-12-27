@@ -129,8 +129,9 @@ whatever there is of ships, commands and displays.
   the engine draws. Pages are registered during that call and fixed after it, so
   stepping through them goes the same way on every run. Then every ship's displays
   are checked: one that starts with a page no mod has stops the game.
-- What a display shows is the simulation's (`docs/instruments.md`). The command that
-  changes it is the API's own, under the id `encke`, which no mod can have.
+- What a display shows, and how a ship's knobs stand, is the simulation's
+  (`docs/instruments.md`). The commands that change them are the API's own, under the
+  id `encke`, which no mod can have.
 - Each frame with a flown ship, `ModHost::draw_client` crosses once. .NET draws
   every display's page into a list of commands, and the engine paints the lists
   (`docs/instruments.md`). One crossing for all displays, not one for each line.

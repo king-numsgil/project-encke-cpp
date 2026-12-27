@@ -118,7 +118,7 @@ namespace encke::instruments
         return infos;
     }
 
-    Instruments::Result Instruments::update(Scene const& scene, f64 seconds, mods::ModHost const& mods, bool loading)
+    Instruments::Result Instruments::update(Scene& scene, f64 seconds, mods::ModHost const& mods, bool loading)
     {
         optional<FlightData> const data = gather(scene);
         if (context_ == nullptr || !data.has_value())
@@ -136,6 +136,7 @@ namespace encke::instruments
         }
 
         pages_.assign(scene.displays.size(), mods::wire::DisplayFrame{});
+        domes_lit_.assign(scene.domes, 1);
         mods::wire::ShipData const live = ship_data(readings_.live);
         mods::wire::ShipData const held = ship_data(readings_.held);
         if (!mods.draw_client(mods::wire::ClientFrame{
@@ -143,10 +144,18 @@ namespace encke::instruments
                 .held          = &held,
                 .displays      = pages_.data(),
                 .display_count = static_cast<i32>(pages_.size()),
+                .dome_count    = static_cast<i32>(domes_lit_.size()),
+                .domes_lit     = domes_lit_.data(),
             }))
         {
             return Result::Faulted;
         }
+        displays_lit_.clear();
+        for (mods::wire::DisplayFrame const& page : pages_)
+        {
+            displays_lit_.push_back(page.lit ? 1 : 0);
+        }
+        scene.set_lit(displays_lit_, domes_lit_);
 
         Current const current{*this};
         // Nothing here moves by itself, so any step will do; this one keeps

@@ -35,6 +35,12 @@ namespace encke
         pitch_ = std::clamp(pitch_ - static_cast<f64>(pixels.y) * radians, -kPitchLimit, kPitchLimit);
     }
 
+    void SeatCamera::face(f64 left, f64 up)
+    {
+        yaw_   = left;
+        pitch_ = std::clamp(up, -kPitchLimit, kPitchLimit);
+    }
+
     void SeatCamera::zoom(bool in, f64 seconds)
     {
         f64 const step = seconds / config::render().seat.zoom_seconds;

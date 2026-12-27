@@ -27,6 +27,9 @@ public sealed unsafe class SimWorld
     /// <summary>The displays of the ships added.</summary>
     internal ShipDisplays Displays { get; } = new();
 
+    /// <summary>And their knobs.</summary>
+    internal ShipKnobs Knobs { get; } = new();
+
     /// <summary>Adds a star.</summary>
     /// <param name="star">What and where.</param>
     /// <exception cref="ArgumentException">A number makes no sense.</exception>
@@ -126,7 +129,22 @@ public sealed unsafe class SimWorld
         Check(state.Pose.Position.IsFinite && state.Pose.Rotation.IsUnit && state.Velocity.IsFinite && state.Spin.IsFinite, "a ship", state);
         CheckModels(ship.Models);
         IReadOnlyList<ShipDisplayPlan> screens = ship.Displays ?? [];
-        CheckDisplays(screens, ship.Models.Count);
+        IReadOnlyList<ShipDomePlan> domePlans = ship.Domes ?? [];
+        IReadOnlyList<KnobPlan> knobs = ship.Knobs ?? [];
+        CheckKnobs(knobs);
+        CheckDisplays(screens, ship.Models.Count, knobs);
+        foreach (ShipDomePlan dome in domePlans)
+        {
+            if (dome.Model < 0 || dome.Model >= ship.Models.Count)
+            {
+                throw new ArgumentException("a dome must be in one of the ship's models");
+            }
+            CheckKnobNames("a dome", dome.Power, knobs);
+        }
+        if (ship.PilotModel is { } seat && (seat < 0 || seat >= ship.Models.Count))
+        {
+            throw new ArgumentException("the pilot's seat must be one of the ship's models");
+        }
 
         var lights = new ShipLight[ship.Lights?.Count ?? 0];
         for (int i = 0; i < lights.Length; ++i)
@@ -162,6 +180,8 @@ public sealed unsafe class SimWorld
         Viewpoint sensor = View(ship.Sensor);
         var models = new ShipModel[modelNames.Length];
         var displays = new Wire.ShipDisplay[displayNames.Length];
+        ShipDome[] domes = [.. domePlans.Select(d => new ShipDome { Model = d.Model })];
+        fixed (ShipDome* firstDome = domes)
         fixed (byte* names = text.ToArray())
         fixed (ShipModel* first = models)
         fixed (ShipLight* firstLight = lights) // null for an empty array
@@ -226,11 +246,15 @@ public sealed unsafe class SimWorld
                 LightCount = lights.Length,
                 DisplayCount = displays.Length,
                 Displays = firstDisplay,
+                Domes = firstDome,
+                DomeCount = domes.Length,
+                PilotModel = ship.PilotModel ?? -1,
             };
             Engine.AddShip(&spawn);
         }
         var id = new ShipId(++_ships);
-        Displays.Add(id, screens);
+        Knobs.Add(id, knobs);
+        Displays.Add(id, screens, domePlans, Knobs);
         return id;
     }
 
@@ -295,7 +319,38 @@ public sealed unsafe class SimWorld
         }
     }
 
-    private static void CheckDisplays(IReadOnlyList<ShipDisplayPlan> displays, int models)
+    private static void CheckKnobs(IReadOnlyList<KnobPlan> knobs)
+    {
+        var names = new HashSet<string>();
+        foreach (KnobPlan knob in knobs)
+        {
+            if (string.IsNullOrEmpty(knob.Name) || !names.Add(knob.Name))
+            {
+                throw new ArgumentException($"each of a ship's knobs needs a name of its own, not \"{knob.Name}\"");
+            }
+            if (knob.Positions.Count < 2 || knob.Positions.Distinct().Count() < knob.Positions.Count)
+            {
+                throw new ArgumentException($"the knob {knob.Name} needs two positions or more, each with a name of its own");
+            }
+            if (!knob.Positions.Contains(knob.Start))
+            {
+                throw new ArgumentException($"the knob {knob.Name} cannot start at \"{knob.Start}\"; it has {string.Join(", ", knob.Positions)}");
+            }
+        }
+    }
+
+    private static void CheckKnobNames(string what, IReadOnlyList<string>? names, IReadOnlyList<KnobPlan> knobs)
+    {
+        foreach (string name in names ?? [])
+        {
+            if (!knobs.Any(k => k.Name == name))
+            {
+                throw new ArgumentException($"{what} asks for the knob \"{name}\", which the ship does not have; it has {string.Join(", ", knobs.Select(k => k.Name))}");
+            }
+        }
+    }
+
+    private static void CheckDisplays(IReadOnlyList<ShipDisplayPlan> displays, int models, IReadOnlyList<KnobPlan> knobs)
     {
         var names = new HashSet<string>();
         foreach (ShipDisplayPlan display in displays)
@@ -312,6 +367,8 @@ public sealed unsafe class SimWorld
             {
                 throw new ArgumentException($"the display {display.Name} cannot measure {display.Width} by {display.Height} m");
             }
+            CheckKnobNames($"the display {display.Name}", display.Knobs, knobs);
+            CheckKnobNames($"the display {display.Name}", display.Power, knobs);
         }
     }
 

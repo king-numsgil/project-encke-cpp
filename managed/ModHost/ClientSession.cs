@@ -11,11 +11,13 @@ internal sealed unsafe class ClientSession
     private readonly InputActions _actions;
     private readonly CommandQueue _commands;
     private readonly ShipId _ship;
+    private readonly SimSession _sim;
     private readonly List<(ModContext Mod, IClientMod Instance)> _halves = [];
 
-    private ClientSession(LoadedMods mods, ShipId ship, DisplayBoard board, InputActions actions, CommandQueue commands)
+    private ClientSession(LoadedMods mods, SimSession sim, ShipId ship, DisplayBoard board, InputActions actions, CommandQueue commands)
     {
         _mods = mods;
+        _sim = sim;
         _ship = ship;
         _board = board;
         _actions = actions;
@@ -41,8 +43,8 @@ internal sealed unsafe class ClientSession
             states.Add(new DisplayState(name, displays[i].Width, displays[i].Height, place < 0 ? null : sim.Displays.Of(ship)[place]));
         }
 
-        var board = new DisplayBoard(states, sim.Displays, commands);
-        var session = new ClientSession(mods, ship, board, actions, commands);
+        var board = new DisplayBoard(states, ship, sim.Displays, commands);
+        var session = new ClientSession(mods, sim, ship, board, actions, commands);
         foreach (ModHalf half in mods.ClientHalves)
         {
             try
@@ -79,6 +81,18 @@ internal sealed unsafe class ClientSession
     /// <returns>Whether there are such a display and page.</returns>
     public bool Show(string display, string page) => _board.Show(_ship, display, page);
 
+    /// <summary>Asks for one of the ship's knobs to be turned.</summary>
+    /// <returns>Whether there are such a knob and position.</returns>
+    public bool Turn(string knob, string position)
+    {
+        if (_sim.Knobs.Find(_ship, knob) is not { } found || found.Find(position) is not (var index and >= 0))
+        {
+            return false;
+        }
+        _board.Turn(_ship, found, index);
+        return true;
+    }
+
     /// <summary>Hands every mod this frame's input.</summary>
     /// <returns>Whether none threw, as for <see cref="Frame"/>.</returns>
     public bool Input(ClientInput* input)
@@ -86,6 +100,7 @@ internal sealed unsafe class ClientSession
         _actions.Take(input->Actions, input->ActionCount);
         var player = new PlayerInput(new PlayerId(input->Player), new ShipId(input->Ship), input->InSeat);
         _commands.LocalPlayer = player.Player;
+        _board.Point(input->Pointed, input->PointedX, input->PointedY, input->Presses > 0);
         foreach ((ModContext mod, IClientMod instance) in _halves)
         {
             try
@@ -106,12 +121,23 @@ internal sealed unsafe class ClientSession
     /// <returns>Whether none threw. If one did, the engine has been told all there is to tell, and the game is to stop.</returns>
     public bool Frame(ClientFrame* frame)
     {
-        var ship = new ShipInstruments(new ShipReadings(in *frame->Live), new ShipReadings(in *frame->Held));
+        var ship = new ShipInstruments(new ShipReadings(in *frame->Live), new ShipReadings(in *frame->Held)) { Knobs = _sim.Knobs, Ship = _ship };
+        ReadOnlySpan<Powered> domes = _sim.Displays.DomesOf(_ship);
+        for (int i = 0; i < frame->DomeCount; ++i)
+        {
+            frame->DomesLit[i] = i >= domes.Length || domes[i].Lit ? (byte)1 : (byte)0;
+        }
         int count = Math.Min(frame->DisplayCount, _board.Displays.Length);
         for (int i = 0; i < count; ++i)
         {
             DisplayState display = _board.Displays[i];
             display.Canvas.Begin();
+            frame->Displays[i].Lit = display.Lit;
+            if (!display.Lit)
+            {
+                display.Canvas.Finish(&frame->Displays[i]);
+                continue;
+            }
             if (_board.Showing(display) is { } page)
             {
                 try
@@ -125,6 +151,7 @@ internal sealed unsafe class ClientSession
                     return false;
                 }
             }
+            _board.Finish(display);
             display.Canvas.Finish(&frame->Displays[i]);
         }
         return true;

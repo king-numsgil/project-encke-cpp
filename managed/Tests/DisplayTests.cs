@@ -17,16 +17,35 @@ public unsafe class DisplayTests
     // A ship with two displays, the first starting with `left`.
     private static (DisplayBoard Board, CommandQueue Commands) Ship(string? left = null)
     {
+        (DisplayBoard board, CommandQueue commands, _) = Ship(
+            [new ShipDisplayPlan("left", 0, "seat_left", 1, 1, left), new ShipDisplayPlan("centre", 0, "seat_centre", 1, 1)], []);
+        return (board, commands);
+    }
+
+    private static (DisplayBoard Board, CommandQueue Commands, ShipKnobs Knobs) Ship(ShipDisplayPlan[] displays, KnobPlan[] plans)
+    {
+        var knobs = new ShipKnobs();
+        knobs.Add(s_ship, plans);
         var ships = new ShipDisplays();
-        ships.Add(s_ship, [new ShipDisplayPlan("left", 0, "seat_left", 1, 1, left), new ShipDisplayPlan("centre", 0, "seat_centre", 1, 1)]);
+        ships.Add(s_ship, displays, [], knobs);
         var commands = new CommandQueue();
         ships.Listen(commands);
+        knobs.Listen(commands);
         commands.Seal();
         DisplayState[] states = [.. ships.Of(s_ship).ToArray().Select(d => new DisplayState(d.Name, 512, 512, d))];
-        return (new DisplayBoard(states, ships, commands), commands);
+        return (new DisplayBoard(states, s_ship, ships, commands), commands, knobs);
     }
 
     private static DisplayBoard Board() => Ship().Board;
+
+    // Draws a display as a frame would.
+    private static void Draw(DisplayBoard board, int display)
+    {
+        DisplayState state = board.Displays[display];
+        state.Canvas.Begin();
+        board.Showing(state)?.Page.Draw(state.Canvas, default);
+        board.Finish(state);
+    }
 
     private static string? Showing(DisplayBoard board, int display) => board.Showing(board.Displays[display])?.FullName;
 
@@ -82,6 +101,117 @@ public unsafe class DisplayTests
 
         Assert.False(first.ShowNext(s_ship, "right"));
         Assert.False(first.ShowNext(new ShipId(2), "left"));
+    }
+
+    [Fact]
+    public void ATabShowsItsPage()
+    {
+        (DisplayBoard board, CommandQueue commands) = Ship("base:a");
+        var displays = new Displays("base", board);
+        displays.Register("a", new Page());
+        displays.RegisterPanel("switches", new Page());
+        displays.Register("b", new Page());
+        Draw(board, 0);
+
+        // Two tabs, half of the width each: the panels' page has none.
+        board.Point(0, 400, 459, press: true);
+        commands.Deliver();
+        Assert.Equal("base:a", Showing(board, 0));
+        board.Point(0, 400, 490, press: false);
+        commands.Deliver();
+        Assert.Equal("base:a", Showing(board, 0));
+        board.Point(0, 400, 490, press: true);
+        commands.Deliver();
+        Assert.Equal("base:b", Showing(board, 0));
+        Assert.Null(Showing(board, 1));
+        Assert.False(board.Show(s_ship, "left", "base:switches"));
+    }
+
+    [Fact]
+    public void ManyPagesShareTheTabsThereIsRoomFor()
+    {
+        (DisplayBoard board, CommandQueue commands) = Ship("base:p0");
+        var displays = new Displays("base", board);
+        for (int i = 0; i < 9; ++i)
+        {
+            displays.Register($"p{i}", new Page());
+        }
+
+        // Five fit: one back, three pages about the one shown, one on.
+        void Press(float x)
+        {
+            Draw(board, 0);
+            board.Point(0, x, 490, press: true);
+            commands.Deliver();
+        }
+        Press(500);
+        Assert.Equal("base:p1", Showing(board, 0));
+        Press(10);
+        Press(10);
+        Assert.Equal("base:p8", Showing(board, 0));
+        Press(500);
+        Assert.Equal("base:p0", Showing(board, 0));
+        Press(350);
+        Assert.Equal("base:p2", Showing(board, 0));
+    }
+
+    [Fact]
+    public void APanelTurnsKnobsAndTheyLightDisplays()
+    {
+        (DisplayBoard board, CommandQueue commands, ShipKnobs knobs) = Ship(
+            [
+                new ShipDisplayPlan("screen", 0, "s", 1, 1, "base:a", null, ["battery", "power"]),
+                new ShipDisplayPlan("panel", 0, "p", 1, 1, "base:switches", ["power"]),
+            ],
+            [new KnobPlan("battery", "BATTERY", ["OFF", "ON"], "ON"), new KnobPlan("power", "POWER", ["OFF", "ON"], "OFF")]);
+        var displays = new Displays("base", board);
+        displays.Register("a", new Page());
+        displays.Register("b", new Page());
+        displays.RegisterPanel("switches", new Page(canvas =>
+        {
+            Knob knob = Assert.Single(canvas.Knobs);
+            canvas.Touch(0, 0, 512, 512, knob, "OFF");
+            canvas.Touch(100, 100, 100, 100, knob, "ON");
+            Assert.Throws<ArgumentException>(() => canvas.Touch(0, 0, 1, 1, knob, "HALF"));
+        }));
+        board.CheckPages();
+        Assert.False(board.Displays[0].Lit);
+        Assert.True(board.Displays[1].Lit);
+        Assert.Equal((460f, 512f), (board.Displays[0].Canvas.Height, board.Displays[1].Canvas.Height));
+
+        // Dark, it takes neither a key nor a finger.
+        Draw(board, 0);
+        board.ShowNext(s_ship, "screen", 1);
+        board.Point(0, 400, 490, press: true);
+        commands.Deliver();
+        Assert.Equal("base:a", Showing(board, 0));
+
+        // The later of two that overlap, at the next step.
+        Draw(board, 1);
+        board.Point(1, 150, 150, press: true);
+        Assert.False(board.Displays[0].Lit);
+        commands.Deliver();
+        Assert.True(board.Displays[0].Lit);
+        Assert.Equal("ON", knobs.Find(s_ship, "power")!.Position);
+        board.Point(1, 50, 50, press: true);
+        commands.Deliver();
+        Assert.False(board.Displays[0].Lit);
+
+        CommandSender<TurnKnob> sender = ShipKnobs.Sender(commands);
+        sender.Send(new TurnKnob(s_ship, 2, 1));
+        sender.Send(new TurnKnob(s_ship, 1, 2));
+        sender.Send(new TurnKnob(s_ship, -1, -1));
+        sender.Send(new TurnKnob(new ShipId(9), 1, 1));
+        commands.Deliver();
+        Assert.False(knobs.Find(s_ship, "power")!.IsOn);
+    }
+
+    [Fact]
+    public void APanelDoesNotStartWithADisplaysPage()
+    {
+        DisplayBoard board = Ship([new ShipDisplayPlan("panel", 0, "p", 1, 1, "base:a", [])], []).Board;
+        new Displays("base", board).Register("a", new Page());
+        Assert.Contains("a page for displays, and this is a panel", Assert.Throws<InvalidDataException>(board.CheckPages).Message);
     }
 
     [Fact]
@@ -186,7 +316,10 @@ public unsafe class DisplayTests
     [Fact]
     public void DrawingAPageMakesNoGarbage()
     {
-        DisplayCanvas canvas = Canvas();
+        DisplayBoard board = Ship("base:a").Board;
+        new Displays("base", board).Register("a", new Page());
+        board.Point(0, 100, 490, press: false);
+        DisplayCanvas canvas = board.Displays[0].Canvas;
         void Draw(double value)
         {
             canvas.Begin();
@@ -194,6 +327,7 @@ public unsafe class DisplayTests
             canvas.Line(0, 0, 10, 10, 2, s_white);
             canvas.Text(0, 0, "label", 38, s_white);
             canvas.Text(0, 0, $"{value:F3} of {value / 3:F2}", 38, s_white, TextAlign.Right);
+            board.Finish(board.Displays[0]);
         }
 
         // Buffers grown and borrowed, and everything compiled.

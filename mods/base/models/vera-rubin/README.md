@@ -37,7 +37,7 @@ All `physics: "convex_hull"`, never more than 255 points, and without a material
 
 ## What to draw
 
-- With the cockpit hatch shut, the cockpit and its props are enough: 389 draws of 2,034.
+- With the cockpit hatch shut, the cockpit and its props are enough: 377 draws of 2,022.
 - The other decks are open to each other through the ladder holes: draw your own, the ones above and below, and further ones
   when looking along the ladder. A deck's ceiling is the floor of the deck above, so it is in that deck's file.
 - From the hot bay, the inside of the skin shows: draw `hull` too. From outside, draw `hull`, `hotbay`, `torch` and `candle`;

@@ -40,7 +40,14 @@ public sealed class Shipyard(ModContext mod)
         EnginesFile? engines = null;
         var models = new List<ShipModelPlan>();
         Dictionary<string, int> places = AddModels(shipName, ship.Models, default, models);
-        ShipDisplayPlan[] displays = Displays(shipName, ship.Displays, places);
+        int Model(string what, string name) => places.TryGetValue(name, out int place)
+            ? place
+            : throw new InvalidDataException($"{shipName}: {what} is in \"{name}\", which is not one of its models: {string.Join(", ", places.Keys)}");
+        ShipDisplayPlan[] displays = [.. (ship.Displays ?? []).Select(d => new ShipDisplayPlan(
+            d.Key, Model($"the display \"{d.Key}\"", d.Value.Model), d.Value.Screen, d.Value.Width, d.Value.Height, d.Value.Page, d.Value.Knobs, d.Value.Power))];
+        ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
+        KnobPlan[] knobs = [.. (ship.Knobs ?? []).Select(k => new KnobPlan(k.Key, k.Value.Label, k.Value.Positions, k.Value.Start))];
+        int? pilot = ship.PilotModel is null ? null : Model("the pilot", ship.PilotModel);
         foreach ((string slotName, SlotFile slot) in ship.Slots)
         {
             if (!fit.Modules.TryGetValue(slotName, out string? moduleId))
@@ -77,7 +84,7 @@ public sealed class Shipyard(ModContext mod)
             }
         }
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
-        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays), engines?.For(mass));
+        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot), engines?.For(mass));
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>
@@ -92,22 +99,6 @@ public sealed class Shipyard(ModContext mod)
         return colon > 0 && colon < id.Length - 1
             ? $"{id[..colon]}:{folder}/{id[(colon + 1)..]}.json"
             : throw new InvalidDataException($"\"{id}\" in {folder} is not an id such as base:torchship");
-    }
-
-    // The displays of the file `from`, whose models came at `places` in the
-    // ship's list.
-    private static ShipDisplayPlan[] Displays(string from, OrderedDictionary<string, DisplayFile>? displays, Dictionary<string, int> places)
-    {
-        var plans = new List<ShipDisplayPlan>();
-        foreach ((string name, DisplayFile display) in displays ?? [])
-        {
-            if (!places.TryGetValue(display.Model, out int model))
-            {
-                throw new InvalidDataException($"{from}: the display \"{name}\" is in \"{display.Model}\", which is not one of its models: {string.Join(", ", places.Keys)}");
-            }
-            plans.Add(new ShipDisplayPlan(name, model, display.Screen, display.Width, display.Height, display.Page));
-        }
-        return [.. plans];
     }
 
     // The models of the file `from`, whose mod's own files they name, `at` a
