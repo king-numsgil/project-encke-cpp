@@ -19,9 +19,17 @@
         { "op": "knob", "knob": "avionics_a", "to": "ON" },
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
         { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
-        // As long again fills the cells, whose figure would move from run to run
+        // The torch lights on three banks, so two more, and the tie. That takes as
+        // long again, and fills the cells, whose figure would move from run to run
         // while something settles.
+        { "op": "knob", "knob": "bus_b", "to": "ON" },
+        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
+        { "op": "knob", "knob": "bank_2", "to": "PRE" },
+        { "op": "knob", "knob": "bank_3", "to": "PRE" },
         { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "ON" },
+        { "op": "knob", "knob": "bank_3", "to": "ON" },
+        { "op": "knob", "knob": "torch_power", "to": "ON" },
         { "op": "capture", "file": "seat.png" },
 
         // Down at the displays, then zoomed in on the middle one.

@@ -9,6 +9,7 @@ internal static class DisplayTabs
     // The narrowest a tab gets before some are left out, 3.75 cm on a front
     // seat's display.
     private const float Narrowest = 96;
+    private const float Widest = 256;
     private const float Gap = 4;
     private const float TextHeight = 24;
 
@@ -30,7 +31,7 @@ internal static class DisplayTabs
     /// <summary>Draws them under the page.</summary>
     /// <param name="canvas">What to draw on.</param>
     /// <param name="pages">Every page of the board.</param>
-    /// <param name="tabs">Which of them have a tab, in order.</param>
+    /// <param name="tabs">Which of them have a tab here, in order.</param>
     /// <param name="shown">The place among <paramref name="tabs"/> of the one shown, or -1.</param>
     public static void Draw(DisplayCanvas canvas, IReadOnlyList<RegisteredPage> pages, List<int> tabs, int shown)
     {
@@ -44,7 +45,8 @@ internal static class DisplayTabs
         int fit = Math.Max(1, (int)(canvas.Width / Narrowest));
         if (tabs.Count <= fit)
         {
-            float width = canvas.Width / tabs.Count;
+            // A panel's few do not stretch over all of it.
+            float width = Math.Min(canvas.Width / tabs.Count, Widest);
             for (int i = 0; i < tabs.Count; ++i)
             {
                 Tab(canvas, i * width, y, width, pages[tabs[i]].Label, tabs[i], i == shown);

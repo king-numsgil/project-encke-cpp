@@ -4,14 +4,14 @@ using System.Text.RegularExpressions;
 namespace Encke;
 
 /// <summary>A page and the mod it came with.</summary>
-internal sealed class RegisteredPage(string modId, string name, IDisplayPage page, bool panel)
+internal sealed class RegisteredPage(string modId, string name, IDisplayPage page, bool panel, string? label)
 {
     public string ModId { get; } = modId;
     public IDisplayPage Page { get; } = page;
     public string FullName { get; } = $"{modId}:{name}";
 
     /// <summary>On its tab.</summary>
-    public string Label { get; } = name.Replace('_', ' ').ToUpperInvariant();
+    public string Label { get; } = label ?? name.Replace('_', ' ').ToUpperInvariant();
 
     /// <summary>For panels, and not for displays.</summary>
     public bool IsPanel { get; } = panel;
@@ -25,9 +25,18 @@ internal sealed class RegisteredPage(string modId, string name, IDisplayPage pag
 internal sealed class DisplayState(string name, float width, float height, ShipDisplay? state)
 {
     public string Name { get; } = name;
-    public bool HasTabs { get; } = state is { IsPanel: false };
-    public DisplayCanvas Canvas { get; } = new(width, state is { IsPanel: false } ? height - DisplayTabs.Height : height, state?.Knobs);
+    public bool IsPanel { get; } = state is null or { IsPanel: true };
+
+    /// <summary>A display always, and a panel that has several pages.</summary>
+    public bool HasTabs { get; } = state is { HasTabs: true };
+    public DisplayCanvas Canvas { get; } = new(width, state is { HasTabs: true } ? height - DisplayTabs.Height : height, state?.Knobs);
     public string? Page => state?.Page;
+
+    /// <summary>The pages a panel has tabs for, by their full names.</summary>
+    public IReadOnlyList<string> Pages => state?.Pages ?? [];
+
+    /// <summary>The same by their places among the board's, once they have been looked up.</summary>
+    public List<int>? Tabs { get; set; }
 
     /// <summary>How high the whole of it is on the ship.</summary>
     public double Metres { get; } = state?.Metres ?? 0.2;
@@ -62,7 +71,7 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
     private static partial Regex PageName();
 
-    public void Register(string modId, string name, IDisplayPage page, bool panel)
+    public void Register(string modId, string name, IDisplayPage page, bool panel, string? label = null)
     {
         if (_sealed)
         {
@@ -72,7 +81,7 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         {
             throw new ArgumentException($"a page cannot be named \"{name}\"; use lower case letters, digits and _, starting with a letter", nameof(name));
         }
-        var registered = new RegisteredPage(modId, name, page, panel);
+        var registered = new RegisteredPage(modId, name, page, panel, label);
         if (Encoding.UTF8.GetByteCount(registered.FullName) > PageNameBytes.MostBytes)
         {
             throw new ArgumentException($"{registered.FullName} is too long; with the mod's id a page's name can have {PageNameBytes.MostBytes} characters", nameof(name));
@@ -91,21 +100,31 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     /// <summary>No more pages: every mod has started.</summary>
     public void Seal() => _sealed = true;
 
-    /// <summary>Once every page is there, whether each that a ship's display starts with is, and suits it.</summary>
+    /// <summary>Once every page is there, whether each that a ship's display starts with or has a tab for is, and suits it.</summary>
     /// <exception cref="InvalidDataException">Some are not. It names them all.</exception>
     public void CheckPages()
     {
         var missing = new List<string>();
         foreach ((ShipId ship, ShipDisplay display) in ships.All)
         {
-            int page = Find(display.Page);
-            if (display.Page is not null && page < 0)
+            Check("starts with", display.Page);
+            foreach (string tab in display.Pages)
             {
-                missing.Add($"the display {display.Name} of {ship} starts with \"{display.Page}\", and no mod has such a page");
+                // The first page is one of them, and has been told of.
+                Check("has a tab for", tab == display.Page ? null : tab);
             }
-            else if (page >= 0 && _pages[page].IsPanel != display.IsPanel)
+
+            void Check(string does, string? name)
             {
-                missing.Add($"the display {display.Name} of {ship} starts with \"{display.Page}\", which is a page for {(display.IsPanel ? "displays, and this is a panel" : "panels, and this is none")}");
+                int page = Find(name);
+                if (name is not null && page < 0)
+                {
+                    missing.Add($"the display {display.Name} of {ship} {does} \"{name}\", and no mod has such a page");
+                }
+                else if (page >= 0 && _pages[page].IsPanel != display.IsPanel)
+                {
+                    missing.Add($"the display {display.Name} of {ship} {does} \"{name}\", which is a page for {(display.IsPanel ? "displays, and this is a panel" : "panels, and this is none")}");
+                }
             }
         }
         if (missing.Count > 0)
@@ -120,6 +139,12 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         int at = ships.Find(ship, display);
         int index = Find(page);
         if (at < 0 || index < 0 || _pages[index].IsPanel != ships.Of(ship)[at].IsPanel)
+        {
+            return false;
+        }
+        // A panel with tabs shows those pages alone.
+        IReadOnlyList<string> pages = ships.Of(ship)[at].Pages;
+        if (pages.Count > 0 && !pages.Contains(page))
         {
             return false;
         }
@@ -155,10 +180,13 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     {
         if (display.HasTabs)
         {
-            DisplayTabs.Draw(display.Canvas, _pages, _tabs, _tabs.IndexOf(Find(display.Page)));
+            List<int> tabs = display.IsPanel ? display.Tabs ??= Places(display.Pages) : _tabs;
+            DisplayTabs.Draw(display.Canvas, _pages, tabs, tabs.IndexOf(Find(display.Page)));
         }
-        DisplayTabs.DrawPointer(display.Canvas, display.Metres, edged: !display.HasTabs);
+        DisplayTabs.DrawPointer(display.Canvas, display.Metres, edged: display.IsPanel);
     }
+
+    private List<int> Places(IReadOnlyList<string> pages) => [.. pages.Select(Find).Where(p => p >= 0)];
 
     /// <summary>Points at a display, or at none for -1, and presses what is there, as it was last drawn.</summary>
     public void Point(int display, float x, float y, bool press)

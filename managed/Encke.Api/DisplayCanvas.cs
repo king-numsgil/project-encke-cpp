@@ -70,7 +70,7 @@ public sealed unsafe class DisplayCanvas
 
     /// <summary>
     /// How much of the display's height a page has: 460 of its 512 units, the
-    /// rest being the tabs', and on a panel, which has no tabs, all 512.
+    /// rest being the tabs', and on a panel without tabs all 512.
     /// </summary>
     public float Height { get; }
 

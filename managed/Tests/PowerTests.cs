@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Encke.Base.Flight;
 using Encke.Base.Power;
 using Encke.Base.Shipbuilding;
 using Encke.Wire;
@@ -181,6 +182,53 @@ public class PowerTests
 
         Press("bus_tie", "OPEN");
         Assert.Equal(Supply.None, SupplyOf(1));
+    }
+
+    [Fact]
+    public void TheTorchLightsOnThreeBanksAndBurnsOnLess()
+    {
+        FlightControls ahead = FlightControls.Centred(assist: true) with { Thrust = 0.5, Boost = true, Right = 1 };
+        double Thrust() => Torch.Limit(_ship, in ahead).Thrust;
+
+        // Two banks on its own bus are not enough, though the breaker is shut.
+        Press("battery", "ON");
+        Press("bus_a", "ON");
+        Press("bank_1", "PRE");
+        Press("bank_3", "PRE");
+        Run(13);
+        Press("bank_1", "ON");
+        Press("bank_3", "ON");
+        Press("torch_power", "ON");
+        Assert.Equal((2e9, 0, 2e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
+        Assert.Equal((0, 1), (Thrust(), Torch.Limit(_ship, in ahead).Right));
+        Assert.Equal(0, Read("torch_lit"));
+
+        // A third, over the tie.
+        Press("bus_tie", "SHUT");
+        Press("bus_b", "ON");
+        Press("bank_2", "PRE");
+        Run(13);
+        Press("bank_2", "ON");
+        Assert.Equal((3e9, 3e9), (Read("bus_a_limit"), Read("bus_b_limit")));
+        Press("torch_power", "OFF");
+        Assert.Equal(0, Thrust());
+        Press("torch_power", "ON");
+        Assert.Equal(0.5, Thrust());
+        Assert.Equal(1, Read("torch_lit"));
+
+        // Lit, it needs no more than a live bus, until the lever is back.
+        Press("bus_tie", "OPEN");
+        Assert.Equal(0.5, Thrust());
+        Torch.Limit(_ship, FlightControls.Centred(assist: true));
+        Assert.Equal(0, Read("torch_lit"));
+        Assert.Equal(0, Thrust());
+
+        // Nor does it outlive its bus.
+        Press("bus_tie", "SHUT");
+        Assert.Equal(0.5, Thrust());
+        Press("bus_tie", "OPEN");
+        Press("bus_a", "OFF");
+        Assert.Equal(0, Thrust());
     }
 
     [Fact]

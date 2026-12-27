@@ -1,9 +1,9 @@
 // The ship's power from cold and dark, by touch on the pilot's left control panel:
-// first the mistake of a bank switched on warm, then as it should be, and last a
-// brown-out on the other bus. "press" takes what the middle of the view was on in the
-// frame before, so a wait comes between looking and pressing. Physics steps once a
-// frame, and the power's ticks count from the last knob turned, so the captures
-// repeat.
+// first the mistake of a bank switched on warm, then as it should be, a brown-out on
+// the other bus, and last the torch, which wants three banks and the tie. "press"
+// takes what the middle of the view was on in the frame before, so a wait comes
+// between looking and pressing. Physics steps once a frame, and the power's ticks count
+// from the last knob turned, so the captures repeat.
 {
     "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
     "steps": [
@@ -12,19 +12,19 @@
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
 
         // Bus A, on the cells, and bank 1 straight to ON.
-        { "op": "look", "left": 43.1, "up": -23.7 },
+        { "op": "look", "left": 43.2, "up": -23.3 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": 48.5, "up": -22.7 },
+        { "op": "look", "left": 48.5, "up": -22.5 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "capture", "file": "hot_leads.png" },
 
         // RESET, and PRE until the leads are cold.
-        { "op": "look", "left": 38.2, "up": -34.0 },
+        { "op": "look", "left": 38.6, "up": -32.2 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": 50.6, "up": -22.7 },
+        { "op": "look", "left": 50.7, "up": -22.5 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "wait", "frames": 180 },
@@ -32,13 +32,18 @@
         { "op": "wait", "frames": 600 },
         { "op": "capture", "file": "ready.png" },
 
-        // ON, and the avionics.
-        { "op": "look", "left": 48.5, "up": -22.7 },
+        // ON, then the avionics and the torch's breaker, which one bank does not
+        // satisfy.
+        { "op": "look", "left": 48.5, "up": -22.5 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": 38.1, "up": -23.5 },
+        { "op": "look", "left": 39.5, "up": -22.2 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
+        { "op": "look", "left": 39.3, "up": -24.1 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": 44, "up": -27 },
         { "op": "capture", "file": "side_a.png" },
 
         // The other bus is on the cells, and avionics are too much for them. Side A
@@ -47,14 +52,31 @@
         { "op": "knob", "knob": "bus_b", "to": "ON" },
         { "op": "capture", "file": "brown_out.png" },
 
-        // The tie feeds bus B from side A. Then the displays, the power page among
-        // them.
-        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
-        { "op": "capture", "file": "tied.png" },
-        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+        // The displays, with the lever ahead, and nothing to answer it.
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
         { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+        { "op": "action", "action": "thrust", "value": [0.5], "frames": 30, "hold": true },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
         { "op": "look", "left": 0, "up": -30 },
-        { "op": "capture", "file": "displays.png" }
+        { "op": "capture", "file": "torch_out.png" },
+        { "op": "action", "action": "thrust", "value": [0] },
+
+        // The tie feeds bus B from side A, and two more banks light the torch.
+        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
+        { "op": "knob", "knob": "power_reset", "to": "RESET" },
+        { "op": "wait" },
+        { "op": "knob", "knob": "bus_b", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "PRE" },
+        { "op": "knob", "knob": "bank_4", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "ON" },
+        { "op": "knob", "knob": "bank_4", "to": "ON" },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 44, "up": -27 },
+        { "op": "capture", "file": "tied.png" },
+        { "op": "action", "action": "thrust", "value": [0.5], "frames": 30, "hold": true },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "torch_lit.png" }
     ]
 }

@@ -16,6 +16,10 @@ namespace Encke.Base.Power;
 /// bank on that bus to PRE until its leads are cold, then ON. Now the bus has power
 /// for its avionics, and the cells are free to do the same for the other.
 /// </para>
+/// <para>
+/// A bank gives only so much at once. The torch, on bus A, wants more to light than
+/// that side's two have, so the tie must bring it the other side's as well.
+/// </para>
 /// </remarks>
 public sealed class PowerSystem
 {
@@ -52,6 +56,7 @@ public sealed class PowerSystem
     private Knob _battery = null!;
     private Knob _tie = null!;
     private Knob _reset = null!;
+    private Knob _torch = null!;
 
     // Every knob, and how it stood after the last tick.
     private Knob[] _knobs = [];
@@ -85,11 +90,12 @@ public sealed class PowerSystem
         Require(cells.Reserve >= 0 && cells.Reserve < cells.Restart && cells.Restart <= cells.Capacity, "the cells' reserve, restart and capacity must rise in that order");
         Require(cells.Charge >= 0 && cells.Charge <= cells.Capacity, "the cells cannot hold their charge");
         Require(cells.MostOutput > 0 && cells.ChargeRate > 0, "the cells' most_output and charge_rate must be over 0");
-        Require(banks.Capacity > 0 && banks.Cryocooler >= 0, "the banks need a capacity over 0, and a cryocooler that is not under 0");
+        Require(banks.Capacity > 0 && banks.MostOutput > 0 && banks.Cryocooler >= 0,
+            "the banks need a capacity and a most_output over 0, and a cryocooler that is not under 0");
         Require(banks.Charge.Length == PowerNames.Banks && banks.Charge.All(c => c >= 0 && c <= banks.Capacity), $"the banks' charge is {PowerNames.Banks} numbers, none over their capacity");
         Require(leads.Cold > 0 && leads.Cold < leads.Ready && leads.Ready < leads.Warm, "the leads' cold, ready and warm must rise in that order");
         Require(leads.CoolSeconds > 0 && leads.WarmSeconds > 0 && leads.Chiller >= 0, "the leads need times over 0, and a chiller that is not under 0");
-        Require(loads.Essential >= 0 && loads.House >= 0 && loads.Avionics >= 0 && relight >= 0, "no load is under 0, and nor is the reserve");
+        Require(loads.Essential >= 0 && loads.House >= 0 && loads.Avionics >= 0 && loads.TorchStart >= 0 && relight >= 0, "no load is under 0, and nor is the reserve");
 
         foreach ((string name, string[] positions) in PowerNames.Knobs)
         {
@@ -128,6 +134,7 @@ public sealed class PowerSystem
         _battery = Named(PowerNames.Battery);
         _tie = Named(PowerNames.Tie);
         _reset = Named(PowerNames.Reset);
+        _torch = Named(PowerNames.Torch);
         for (int i = 0; i < _banks.Length; ++i)
         {
             _banks[i].Knob = Named(PowerNames.Bank[i]);
@@ -137,7 +144,7 @@ public sealed class PowerSystem
             _buses[i].Feed = Named(PowerNames.Bus[i]);
             _buses[i].Avionics = Named(PowerNames.Avionics[i]);
         }
-        _knobs = [_battery, _tie, _reset, .. _banks.Select(b => b.Knob), .. _buses.Select(b => b.Feed), .. _buses.Select(b => b.Avionics)];
+        _knobs = [_battery, _tie, _reset, _torch, .. _banks.Select(b => b.Knob), .. _buses.Select(b => b.Feed), .. _buses.Select(b => b.Avionics)];
         _stood = new int[_knobs.Length];
     }
 
@@ -241,6 +248,17 @@ public sealed class PowerSystem
             }
             _buses[i].Supply = supply;
         }
+    }
+
+    // The most a bus can give at once.
+    private double LimitOf(int bus)
+    {
+        double limit = _buses[bus].Supply == Supply.Cells ? _file.Cells.MostOutput : 0;
+        foreach (Bank bank in _banks)
+        {
+            limit += Feeds(bank, bus) ? _file.Banks.MostOutput : 0;
+        }
+        return limit;
     }
 
     // Each bus's load. Returns what the cells give of it.
@@ -355,7 +373,10 @@ public sealed class PowerSystem
             load += _buses[i].Load;
             ship.SetGauge(PowerNames.BusSupply[i], (int)_buses[i].Supply);
             ship.SetGauge(PowerNames.BusTrip[i], (int)_buses[i].Trip);
+            ship.SetGauge(PowerNames.BusLimit[i], LimitOf(i));
         }
+        ship.SetGauge(PowerNames.TorchFeed, _torch.IsOn ? LimitOf(0) : 0);
+        ship.SetGauge(PowerNames.TorchStart, _file.Loads.TorchStart);
         double usable = Math.Max(0, charge - _file.RelightReserve);
         ship.SetGauge(PowerNames.BankCapacity, _file.Banks.Capacity);
         ship.SetGauge(PowerNames.CellsCharge, _cells / _file.Cells.Capacity);

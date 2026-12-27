@@ -60,6 +60,9 @@ public static class PowerNames
     /// <summary>A knob for each side's avionics.</summary>
     public static readonly string[] Avionics = ["avionics_a", "avionics_b"];
 
+    /// <summary>The knob that connects the torch's drivers to bus A.</summary>
+    public const string Torch = "torch_power";
+
     /// <summary>What is in the cells, 0 to 1.</summary>
     public const string CellsCharge = "cells_charge";
 
@@ -96,16 +99,28 @@ public static class PowerNames
     /// <summary>Each bus's <see cref="Trip"/>.</summary>
     public static readonly string[] BusTrip = ["bus_a_trip", "bus_b_trip"];
 
+    /// <summary>The most each bus can give at once, in watts, from whatever feeds it.</summary>
+    public static readonly string[] BusLimit = ["bus_a_limit", "bus_b_limit"];
+
+    /// <summary>What the torch has on bus A, in watts: the bus's limit while its breaker is shut, or 0.</summary>
+    public const string TorchFeed = "torch_feed";
+
+    /// <summary>What <see cref="TorchFeed"/> must be for the torch to light, in watts.</summary>
+    public const string TorchStart = "torch_start";
+
+    /// <summary>1 while the torch burns, or 0. <see cref="Flight.Torch"/> sets it.</summary>
+    public const string TorchLit = "torch_lit";
+
     /// <summary>Every gauge, for the ship's plan.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
+        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchStart, TorchLit, .. BusLimit, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
     ];
 
     /// <summary>What each knob must be able to do, in order.</summary>
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
         (Battery, ["OFF", "ON"]), (Tie, ["OPEN", "SHUT"]), (Reset, ["OFF", "RESET"]),
-        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Select(n => (n, new[] { "OFF", "ON" })),
+        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Append(Torch).Select(n => (n, new[] { "OFF", "ON" })),
     ];
 }

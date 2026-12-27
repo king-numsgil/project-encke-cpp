@@ -228,6 +228,20 @@ namespace encke::mods
                 return fine && host.turn_knob("bank_1", "ON") && host.turn_knob("avionics_a", "ON") && step(host);
             }
 
+            // The torch's, after that: two more banks and the tie, since it lights
+            // on three.
+            bool torch(ModHost const& host)
+            {
+                bool fine = host.turn_knob("bus_b", "ON") && host.turn_knob("bus_tie", "SHUT") &&
+                            host.turn_knob("bank_2", "PRE") && host.turn_knob("bank_3", "PRE");
+                for (int count = 0; count < 13 * 60; ++count)
+                {
+                    fine = fine && step(host);
+                }
+                return fine && host.turn_knob("bank_2", "ON") && host.turn_knob("bank_3", "ON") &&
+                       host.turn_knob("torch_power", "ON") && step(host);
+            }
+
             // And the displays' own switches.
             bool power(ModHost const& host)
             {
@@ -397,11 +411,12 @@ namespace encke::mods
             }
             return fine && Frame{host, 0.0}.drawn;
         };
-        REQUIRE(press(510.0f, 102.0f, 1));
-        REQUIRE(press(274.0f, 65.0f, 13 * 60));
-        REQUIRE(press(342.0f, 65.0f, 1));
+        REQUIRE(press(510.0f, 90.0f, 1));
+        REQUIRE(press(274.0f, 58.0f, 13 * 60));
+        REQUIRE(press(342.0f, 58.0f, 1));
         CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
-        REQUIRE(press(672.0f, 102.0f, 1));
+        REQUIRE(press(635.0f, 58.0f, 1));
+        CHECK(Frame{host, 0.0}.text(4).contains("1 OF 2.8 GW"));
         flown.presses = 1;
         Frame const lit{host, 0.0};
         CHECK(lit.displays[1].lit);
@@ -466,6 +481,20 @@ namespace encke::mods
         REQUIRE(flown.input(host));
         REQUIRE(half_second());
         CHECK(alpha() == 255);
+
+        // And by one on its panel page, which has the second tab of the ship's
+        // control panel.
+        CHECK(Frame{host, 5.0}.text(4).contains("AVIONICS"));
+        flown.pointed = 4;
+        flown.at      = f32vec2{400.0f, 490.0f};
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(Frame{host, 5.0}.text(4).contains("LOW"));
+        CHECK_FALSE(Frame{host, 5.0}.text(4).contains("AVIONICS"));
+        flown.at = f32vec2{100.0f, 200.0f};
+        REQUIRE(flown.input(host));
+        REQUIRE(half_second());
+        CHECK(alpha() == 0);
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
     }
@@ -507,7 +536,15 @@ namespace encke::mods
         REQUIRE(flown.step(host));
         CHECK(flown.ship.acceleration_y == 0.0);
 
-        // In it, 3 g ahead, at the next step, and held through those after.
+        // In it, not without the torch's power, though the lever shows.
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(flown.ship.acceleration_y == 0.0);
+        CHECK(flown.ship.throttle == 1.0);
+        REQUIRE(flown.input(host, false));
+        REQUIRE(flown.torch(host));
+
+        // Then 3 g ahead, at the next step, and held through those after.
         REQUIRE(flown.input(host));
         CHECK(flown.ship.acceleration_y == 0.0);
         for (int step = 0; step < 3; ++step)
@@ -546,6 +583,7 @@ namespace encke::mods
         REQUIRE(flown.input(host));
         REQUIRE(Flown::begin(host));
         REQUIRE(flown.avionics(host));
+        REQUIRE(flown.torch(host));
         CHECK(flown.ship.acceleration_y == 0.0);
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
@@ -613,6 +651,7 @@ namespace encke::mods
         // The player's, with the guide's stronger drive.
         Flown flown;
         REQUIRE(flown.avionics(host));
+        REQUIRE(flown.torch(host));
         flown.action("thrust").x = 1.0f;
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));

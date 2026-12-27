@@ -4,7 +4,12 @@ namespace Dimmer;
 
 public sealed class DimmerClientMod : IClientMod
 {
-    public void OnClientStart(ClientContext context) => context.Displays.Register("speed", new SpeedPage());
+    public void OnClientStart(ClientContext context)
+    {
+        context.Displays.Register("speed", new SpeedPage());
+        // A tab of the pilot's left control panel, where the patch puts it.
+        context.Displays.RegisterPanel("lamp", new LampPage());
+    }
 }
 
 // The lamp, which takes a moment to follow its knob. The patch in patches/ adds the
@@ -35,6 +40,26 @@ public sealed class DimmerSimMod : ISimMod
             };
             double most = PerSecond * step.Seconds;
             ship.SetGauge("dimmer_glow", glow.Value + Math.Clamp(wanted - glow.Value, -most, most));
+        }
+    }
+}
+
+// The lamp's switch, large: a button for each position.
+internal sealed class LampPage : IDisplayPage
+{
+    public void Draw(DisplayCanvas canvas, in ShipInstruments ship)
+    {
+        if (ship.Knob("dimmer_speed_light") is not { } light)
+        {
+            return;
+        }
+        float width = canvas.Width / light.Positions.Count;
+        for (int i = 0; i < light.Positions.Count; ++i)
+        {
+            bool pointed = canvas.Touch(i * width + 10, 100, width - 20, 200, light, light.Positions[i]);
+            bool on = light.Index == i;
+            canvas.Rectangle(i * width + 10, 100, width - 20, 200, on ? new Colour(255, 200, 80) : pointed ? new Colour(90, 80, 50) : new Colour(45, 40, 25));
+            canvas.Text((i + 0.5f) * width, 180, light.Positions[i], 40, on ? new Colour(0, 0, 0) : new Colour(255, 255, 255), TextAlign.Centre);
         }
     }
 }

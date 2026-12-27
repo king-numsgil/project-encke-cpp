@@ -117,6 +117,9 @@ public sealed class ShipbuildingTests : IDisposable
     [InlineData("""{ "d": { "model": "seat", "screen": "s", "width": 1, "height": 1 } }""", "the display \"d\" is in \"seat\"")]
     [InlineData("""{ "d": { "model": "m", "screen": "s", "width": 1, "height": 0 } }""", "the display d cannot measure")]
     [InlineData("""{ "d": { "model": "m", "screen": "", "width": 1, "height": 1 } }""", "the display d must be a screen")]
+    [InlineData("""{ "d": { "model": "m", "screen": "s", "width": 1, "height": 1, "knobs": [], "page": "a:a", "pages": ["a:b", "a:a"] } }""", null)]
+    [InlineData("""{ "d": { "model": "m", "screen": "s", "width": 1, "height": 1, "knobs": [], "page": "a:a", "pages": ["a:b"] } }""", "must start with one of its pages")]
+    [InlineData("""{ "d": { "model": "m", "screen": "s", "width": 1, "height": 1, "page": "a:a", "pages": ["a:a"] } }""", "has a tab for every page")]
     public void ADisplayIsAScreenOfOneOfTheModels(string displays, string? complaint)
     {
         Put("m.gltf", "");

@@ -207,6 +207,53 @@ public unsafe class DisplayTests
     }
 
     [Fact]
+    public void APanelHasTabsForItsOwnPagesAlone()
+    {
+        (DisplayBoard board, CommandQueue commands, _) = Ship(
+            [
+                new ShipDisplayPlan("panel", 0, "p", 1, 1, "base:power", [], null, ["base:power", "other:pumps"]),
+                new ShipDisplayPlan("bare", 0, "b", 1, 1, "base:power", []),
+            ],
+            []);
+        var displays = new Displays("base", board);
+        displays.Register("flight", new Page());
+        displays.RegisterPanel("switches", new Page());
+        displays.RegisterPanel("power", new Page(), label: "VOLTS");
+        new Displays("other", board).RegisterPanel("pumps", new Page());
+        board.CheckPages();
+        Assert.Equal((460f, 512f), (board.Displays[0].Canvas.Height, board.Displays[1].Canvas.Height));
+
+        // Two tabs of half the width.
+        Draw(board, 0);
+        DisplayFrame frame = default;
+        board.Displays[0].Canvas.Finish(&frame);
+        Assert.Equal("VOLTSPUMPS", System.Text.Encoding.UTF8.GetString(frame.Text, frame.TextLength));
+        board.Point(0, 400, 490, press: true);
+        commands.Deliver();
+        Assert.Equal("other:pumps", Showing(board, 0));
+
+        // No others, by name either, and keys do not step it.
+        Assert.False(board.Show(s_ship, "panel", "base:switches"));
+        Assert.True(board.Show(s_ship, "bare", "base:switches"));
+        Assert.True(board.Show(s_ship, "panel", "base:power"));
+        board.ShowNext(s_ship, "panel", 1);
+        commands.Deliver();
+        Assert.Equal("base:power", Showing(board, 0));
+    }
+
+    [Fact]
+    public void APanelsTabIsAPageThatSomeModHas()
+    {
+        DisplayBoard board = Ship([new ShipDisplayPlan("panel", 0, "p", 1, 1, "base:a", [], null, ["base:a", "base:gone", "base:b"])], []).Board;
+        var displays = new Displays("base", board);
+        displays.RegisterPanel("a", new Page());
+        displays.Register("b", new Page());
+        string message = Assert.Throws<InvalidDataException>(board.CheckPages).Message;
+        Assert.Contains("the display panel of ship 1 has a tab for \"base:gone\"", message);
+        Assert.Contains("has a tab for \"base:b\", which is a page for displays", message);
+    }
+
+    [Fact]
     public void TheMarkerIsAsLargeOnASmallPanelAsOnADisplay()
     {
         DisplayBoard board = Ship(

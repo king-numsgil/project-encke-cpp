@@ -184,7 +184,9 @@ with its own test. Limits are the ship's engine module's
   it, each axis on its own; centred, it stops the turn. Off, the stick is
   torque. Drift is never cancelled in either.
 - The torch pushes ahead only, 3 g with the lever full, 6 g while `boost` is
-  held, which costs nothing yet. Below the lever's
+  held, which costs nothing yet. On a ship with a power system it lights only
+  with enough of that behind it, and without avionics nothing answers at all
+  (`docs/ship-systems.md`). Below the lever's
   centre the RCS pushes astern, about an eightieth of that. The RCS is sized for
   a 15 s flip, a 130 kN station at each end; roll is given the same angular
   acceleration as pitch and yaw, a guess.

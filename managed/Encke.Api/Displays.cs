@@ -38,18 +38,20 @@ public sealed class Displays
 
     /// <summary>
     /// Adds a page for panels, which are the displays with
-    /// <see cref="ShipDisplayPlan.Knobs"/>. Only they can show it, and no tab leads
-    /// to it. Otherwise as <see cref="Register"/>.
+    /// <see cref="ShipDisplayPlan.Knobs"/>. Only they can show it, and it has a tab
+    /// only on those whose <see cref="ShipDisplayPlan.Pages"/> name it. Otherwise as
+    /// <see cref="Register"/>.
     /// </summary>
     /// <param name="name">As for <see cref="Register"/>.</param>
     /// <param name="page">What draws it, from the canvas's <see cref="DisplayCanvas.Knobs"/>. One object can be on several panels at once.</param>
+    /// <param name="label">What its tab says, or null for its name in capitals.</param>
     /// <exception cref="ArgumentException">The name is badly formed or too long, or this mod has used it already.</exception>
     /// <exception cref="InvalidOperationException">The game has begun.</exception>
-    public void RegisterPanel(string name, IDisplayPage page)
+    public void RegisterPanel(string name, IDisplayPage page, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(page);
-        _board.Register(_modId, name, page, panel: true);
+        _board.Register(_modId, name, page, panel: true, label);
     }
 
     /// <summary>

@@ -116,13 +116,18 @@ public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, doubl
 /// </param>
 /// <param name="Knobs">
 /// Makes it a panel, for these of the ship's knobs, by name. It shows a
-/// page registered with <see cref="Displays.RegisterPanel"/> and no other, and has
-/// no tabs. Null for a display.
+/// page registered with <see cref="Displays.RegisterPanel"/> and no other. Null for
+/// a display.
 /// </param>
 /// <param name="Power">The knobs and gauges, by name, that must all be on for it to be lit, or null for one that always is. A gauge is on while it is over 0.</param>
+/// <param name="Pages">
+/// For a panel, the full names of the pages it has tabs for, in order, the first
+/// <paramref name="Page"/> among them. It shows no others. Null for a panel of one
+/// page and no tabs. A display has a tab for every page, and none of these.
+/// </param>
 public sealed record ShipDisplayPlan(
     string Name, int Model, string Screen, double Width, double Height, string? Page = null,
-    IReadOnlyList<string>? Knobs = null, IReadOnlyList<string>? Power = null);
+    IReadOnlyList<string>? Knobs = null, IReadOnlyList<string>? Power = null, IReadOnlyList<string>? Pages = null);
 
 /// <summary>A view dome that can be switched off. A dome of a model that no plan names is always on.</summary>
 /// <param name="Model">The model it is in, by its place in <see cref="ShipPlan.Models"/>.</param>

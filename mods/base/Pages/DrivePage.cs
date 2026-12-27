@@ -1,3 +1,5 @@
+using Encke.Base.Power;
+
 namespace Encke.Base.Pages;
 
 /// <summary>
@@ -33,7 +35,9 @@ internal sealed class DrivePage : IDisplayPage
         canvas.Clear(Style.Back);
 
         canvas.Text(Style.Margin, Style.Margin / 2, "DRIVE", Style.TitleHeight, Style.Dim);
-        (string engine, Colour colour) = Engine(ship.Live);
+        // A ship without a power system has no such gauge, and its torch is never out.
+        bool isOut = ship.Gauge(PowerNames.TorchLit) is { Value: 0 };
+        (string engine, Colour colour) = Engine(ship.Live, isOut);
         canvas.Text(canvas.Width - Style.Margin, Style.Margin / 2, engine, Style.TitleHeight, colour, TextAlign.Right);
 
         // What moves reads the live values, and the figures in the dial the
@@ -47,8 +51,9 @@ internal sealed class DrivePage : IDisplayPage
     }
 
     /// <summary>Which engine the throttle is asking, and its colour: that of the dome's throttle bar.</summary>
-    private static (string Name, Colour Colour) Engine(in ShipReadings ship) => ship.Throttle switch
+    private static (string Name, Colour Colour) Engine(in ShipReadings ship, bool isOut) => ship.Throttle switch
     {
+        > 0 when isOut => ("NO POWER", Style.Warning),
         > 0 when ship.Boost => ("BOOST", Style.Warning),
         > 0 => ("MAIN", Style.Good),
         < 0 => ("RCS", Style.Warning),

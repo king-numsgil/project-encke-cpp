@@ -28,9 +28,10 @@ public sealed class BaseClientMod : IClientMod
         displays.Register("power", new PowerPage());
         displays.Register("standby", new StandbyPage());
 
-        // For panels, so no display steps to them.
+        // For panels, so no display steps to them. Which panel has a tab for which
+        // is in the ship's file too.
         displays.RegisterPanel("switches", new SwitchesPage());
-        displays.RegisterPanel("power_panel", new PowerPanelPage());
+        displays.RegisterPanel("power_panel", new PowerPanelPage(), label: "POWER");
     }
 
     /// <inheritdoc/>

@@ -50,8 +50,10 @@ public sealed record KnobFile(string Label, string[] Positions, string Start);
 /// <param name="Page">What it shows as the game begins, such as <c>base:flight</c>, or nothing.</param>
 /// <param name="Knobs">Makes it a panel, for these knobs.</param>
 /// <param name="Power">The knobs and gauges that must all be on for it to be lit, or none for one that always is.</param>
+/// <param name="Pages">The pages a panel has tabs for, <paramref name="Page"/> among them, or none for a panel without tabs.</param>
 public sealed record DisplayFile(
-    string Model, string Screen, double Width, double Height, string? Page = null, string[]? Knobs = null, string[]? Power = null);
+    string Model, string Screen, double Width, double Height, string? Page = null, string[]? Knobs = null, string[]? Power = null,
+    string[]? Pages = null);
 
 /// <summary>
 /// A place for a module: for a piece of equipment, or, on a hull that has one,

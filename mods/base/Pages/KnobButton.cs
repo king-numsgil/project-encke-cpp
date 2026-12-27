@@ -8,10 +8,12 @@ internal static class KnobButton
 
     private static readonly Colour s_button = new(16, 34, 40);
     private static readonly Colour s_pointed = new(34, 70, 80);
-    private static readonly Colour s_dark = new(4, 10, 12);
+
+    // How much of its colour fills a button that is lit.
+    private const float FillShare = 0.25f;
 
     /// <summary>Of a position that is off, while the knob stands in it: never green.</summary>
-    public static readonly Colour Off = new(150, 170, 176);
+    public static readonly Colour Off = new(215, 228, 232);
 
     /// <summary>How high text of so many characters may be, to fit in a width.</summary>
     /// <param name="characters">How many.</param>
@@ -28,14 +30,42 @@ internal static class KnobButton
     /// <param name="text">The height of what is written on it, the position's name.</param>
     /// <param name="knob">What it turns.</param>
     /// <param name="index">Which of the knob's positions it is for.</param>
-    /// <param name="lit">What it is filled with while the knob stands there.</param>
+    /// <param name="lit">Its colour while the knob stands there: of its text and edge, and darker of its fill.</param>
     public static void Draw(DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, Knob knob, int index, Colour lit)
     {
         string position = knob.Positions[index];
         bool pointed = canvas.Touch(x, y, width, height, knob, position);
-        bool stands = knob.Index == index;
-        canvas.Rectangle(x, y, width, height, stands ? lit : pointed ? s_pointed : s_button);
-        canvas.Outline(x, y, width, height, edge, pointed ? Style.Text : Style.Dim);
-        canvas.Text(x + width / 2, y + (height - text) / 2, position, text, stands ? s_dark : Style.Dim, TextAlign.Centre);
+        Face(canvas, x, y, width, height, edge, text, position, knob.Index == index, pointed, lit);
     }
+
+    /// <summary>
+    /// Draws one button for a knob of two positions, with the knob's own label on
+    /// it. It turns the knob to whichever it is not in, and is filled while that is on.
+    /// </summary>
+    /// <param name="canvas">What to draw on.</param>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="height">How high it is.</param>
+    /// <param name="edge">The width of its edge.</param>
+    /// <param name="text">The height of the label.</param>
+    /// <param name="knob">What it turns.</param>
+    /// <param name="lit">Its colour while the knob is on, as for <see cref="Draw"/>.</param>
+    public static void Toggle(DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, Knob knob, Colour lit)
+    {
+        bool pointed = canvas.Touch(x, y, width, height, knob, knob.Positions[knob.IsOn ? 0 : 1]);
+        Face(canvas, x, y, width, height, edge, text, knob.Label, knob.IsOn, pointed, lit);
+    }
+
+    private static void Face(
+        DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, string label, bool filled, bool pointed, Colour lit)
+    {
+        // Bright on dark either way: dark letters on a bright button wash out, as a
+        // panel seen from the seat averages their thin strokes with the glow.
+        canvas.Rectangle(x, y, width, height, filled ? Tint(lit) : pointed ? s_pointed : s_button);
+        canvas.Outline(x, y, width, height, filled ? 1.5f * edge : edge, pointed ? Style.Text : filled ? lit : Style.Dim);
+        canvas.Text(x + width / 2, y + (height - text) / 2, label, text, filled ? lit : Style.Dim, TextAlign.Centre);
+    }
+
+    private static Colour Tint(Colour lit) => new((byte)(lit.R * FillShare), (byte)(lit.G * FillShare), (byte)(lit.B * FillShare));
 }

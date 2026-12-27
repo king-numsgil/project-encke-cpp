@@ -96,6 +96,7 @@
         "bus_tie":            { "label": "BUS TIE",    "positions": ["OPEN", "SHUT"], "start": "OPEN" },
         "avionics_a":         { "label": "AVIONICS A", "positions": ["OFF", "ON"], "start": "OFF" },
         "avionics_b":         { "label": "AVIONICS B", "positions": ["OFF", "ON"], "start": "OFF" },
+        "torch_power":        { "label": "TORCH",      "positions": ["OFF", "ON"], "start": "OFF" },
         "power_reset":        { "label": "RESET",      "positions": ["OFF", "RESET"], "start": "OFF" },
 
         "pilot_mfd_power":    { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
@@ -118,8 +119,9 @@
         },
 
         // Each ring holds 5 GJ, full as the game begins, there being nowhere to
-        // charge them yet, and spends "cryocooler" of it always on staying cold.
-        "banks": { "capacity": 5.0e9, "charge": [5.0e9, 5.0e9, 5.0e9, 5.0e9], "cryocooler": 5000 },
+        // charge them yet, and spends "cryocooler" of it always on staying cold. Its
+        // leads carry no more than "most_output", a gigawatt.
+        "banks": { "capacity": 5.0e9, "charge": [5.0e9, 5.0e9, 5.0e9, 5.0e9], "cryocooler": 5000, "most_output": 1.0e9 },
 
         // A bank's current leads, warm while it is off so that less heat gets into
         // the ring. PRE cools them, in 12 seconds from warm: "cool_seconds" and
@@ -128,8 +130,11 @@
         "leads": { "warm": 291, "cold": 80, "ready": 90, "cool_seconds": 4, "warm_seconds": 120, "chiller": 1000 },
 
         // For each of the two buses. "house" is the rest of the ship, and waits for
-        // the banks. With both sides on she draws 200 kW.
-        "loads": { "essential": 3000, "house": 87000, "avionics": 10000 },
+        // the banks. With both sides on she draws 200 kW. "torch_start" is not a draw
+        // yet: the torch, on bus A, lights only if the banks behind it give that much
+        // at once, ten pulses a second of 276 MJ. That is three of them, and so the
+        // tie shut.
+        "loads": { "essential": 3000, "house": 87000, "avionics": 10000, "torch_start": 2.76e9 },
 
         // Five pulses of 276 MJ from the torch's lasers. Below it she cannot relight.
         "relight_reserve": 1.38e9
@@ -146,7 +151,8 @@
     // touched.
     //
     // With "knobs", one is a panel for those. The small ones on the front seats'
-    // armrests have cells of their own and are always lit.
+    // armrests have cells of their own and are always lit. A panel has tabs only for
+    // its "pages", if it has them.
     //
     // A name is the seat, what it is there, and which. The pilot's left control panel
     // starts the ship. The others beside the front seats, the screens
@@ -169,9 +175,11 @@
             "width": 0.28,
             "height": 0.2,
             "page": "base:power_panel",
+            "pages": ["base:power_panel"],
             "power": ["battery"],
             "knobs": [
-                "bank_1", "bank_2", "bank_3", "bank_4", "bus_a", "bus_b", "bus_tie", "avionics_a", "avionics_b", "power_reset"
+                "bank_1", "bank_2", "bank_3", "bank_4", "bus_a", "bus_b", "bus_tie", "avionics_a", "avionics_b", "torch_power",
+                "power_reset"
             ]
         },
 

@@ -40,15 +40,19 @@ internal class Powered(PowerNeeds power)
 /// <param name="changes">Where to write down that it changed, or null.</param>
 /// <param name="name">Its name.</param>
 /// <param name="page">What it starts with.</param>
+/// <param name="pages">Those a panel has tabs for, or none.</param>
 /// <param name="knobs">A panel's, or null for a display.</param>
 /// <param name="power">What must be on for it to be lit.</param>
 /// <param name="metres">How high it is.</param>
 internal sealed class ShipDisplay(
-    ShipId ship, int place, List<ShipUpdate>? changes, string name, string? page, Knob[]? knobs, PowerNeeds power, double metres) : Powered(power)
+    ShipId ship, int place, List<ShipUpdate>? changes, string name, string? page, IReadOnlyList<string> pages, Knob[]? knobs, PowerNeeds power,
+    double metres) : Powered(power)
 {
     public string Name { get; } = name;
     public double Metres { get; } = metres;
     public bool IsPanel => knobs is not null;
+    public IReadOnlyList<string> Pages { get; } = pages;
+    public bool HasTabs => !IsPanel || Pages.Count > 0;
     public IReadOnlyList<Knob> Knobs { get; } = knobs ?? [];
 
     // By its full name, not its place among the pages: what is saved must
@@ -110,7 +114,7 @@ internal sealed class ShipDisplays(List<ShipUpdate>? changes = null)
         PowerNeeds Needs(IReadOnlyList<string>? names) => new(
             [.. (names ?? []).Select(n => knobs.Find(ship, n)).OfType<Knob>()], [.. (names ?? []).Select(n => gauges.Find(ship, n)).OfType<Gauge>()]);
         _ships.Add(ship, [.. displays.Select((d, i) => new ShipDisplay(
-            ship, i, changes, d.Name, d.Page, d.Knobs is null ? null : [.. d.Knobs.Select(n => knobs.Find(ship, n)!)], Needs(d.Power), d.Height))]);
+            ship, i, changes, d.Name, d.Page, d.Pages ?? [], d.Knobs is null ? null : [.. d.Knobs.Select(n => knobs.Find(ship, n)!)], Needs(d.Power), d.Height))]);
         _domes.Add(ship, [.. domes.Select(d => new Powered(Needs(d.Power)))]);
     }
 

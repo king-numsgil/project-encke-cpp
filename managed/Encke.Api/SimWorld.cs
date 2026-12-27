@@ -389,6 +389,17 @@ public sealed unsafe class SimWorld
             {
                 throw new ArgumentException($"the display {display.Name} cannot measure {display.Width} by {display.Height} m");
             }
+            if (display.Pages is { } pages)
+            {
+                if (display.Knobs is null)
+                {
+                    throw new ArgumentException($"the display {display.Name} has a tab for every page; only a panel, with knobs, has pages of its own");
+                }
+                if (display.Page is null || !pages.Contains(display.Page) || pages.Distinct().Count() < pages.Count)
+                {
+                    throw new ArgumentException($"the panel {display.Name} must start with one of its pages, each once: {string.Join(", ", pages)}");
+                }
+            }
             CheckKnobNames($"the display {display.Name}", display.Knobs, knobs);
             CheckPower($"the display {display.Name}", display.Power, knobs, gauges);
         }

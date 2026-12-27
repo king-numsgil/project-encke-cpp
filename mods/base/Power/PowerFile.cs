@@ -25,7 +25,8 @@ public sealed record CellsFile(double Capacity, double Charge, double MostOutput
 /// <param name="Capacity">What each holds.</param>
 /// <param name="Charge">What is in each as the game begins, four numbers.</param>
 /// <param name="Cryocooler">What each spends on keeping itself cold, always, from its own charge.</param>
-public sealed record BanksFile(double Capacity, double[] Charge, double Cryocooler);
+/// <param name="MostOutput">The most that the leads of each carry.</param>
+public sealed record BanksFile(double Capacity, double[] Charge, double Cryocooler, double MostOutput);
 
 /// <summary>The current leads of a bank. They are left warm while it is off, and must be cold to carry its current.</summary>
 /// <param name="Warm">What they warm up to.</param>
@@ -40,4 +41,5 @@ public sealed record LeadsFile(double Warm, double Cold, double Ready, double Co
 /// <param name="Essential">Always, while it is live.</param>
 /// <param name="House">The rest of the ship, which only the banks can feed.</param>
 /// <param name="Avionics">While they are switched on.</param>
-public sealed record LoadsFile(double Essential, double House, double Avionics);
+/// <param name="TorchStart">What the torch's drivers must be able to draw from bus A for it to light.</param>
+public sealed record LoadsFile(double Essential, double House, double Avionics, double TorchStart);

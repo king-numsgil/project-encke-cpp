@@ -22,7 +22,8 @@ knowing names, and your system can be worked from any panel.
 ## A knob
 
 Knobs are in the ship's file, under `knobs`, and gauges under `gauges`. This patch adds one
-of each to the Vera Rubin, and puts the knob on a panel:
+of each to the Vera Rubin, puts the knob on a panel, and gives another panel a tab, of which
+more below:
 
 ```json
 {
@@ -34,7 +35,8 @@ of each to the Vera Rubin, and puts the knob on a panel:
             "value": { "label": "SPEED LIGHT", "positions": ["OFF", "LOW", "HIGH"], "start": "LOW" }
         },
         { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" },
-        { "op": "add", "path": "/gauges/-", "value": "dimmer_glow" }
+        { "op": "add", "path": "/gauges/-", "value": "dimmer_glow" },
+        { "op": "add", "path": "/displays/pilot_control_left/pages/-", "value": "dimmer:lamp" }
     ]
 }
 ```
@@ -116,8 +118,19 @@ everyone aboard. A page never changes one itself.
 ## A panel page of your own
 
 `context.Displays.RegisterPanel("name", page)` adds a page for panels. It draws
-from `canvas.Knobs`, the knobs of the panel it is on. A panel has no tabs, so it has all
-512 units of the height, where a display's page has 460.
+from `canvas.Knobs`, the knobs of the panel it is on, or any others it finds by name.
+
+A panel shows one page and has no tabs, unless the ship's file gives it `pages`: the full
+names of those it has tabs for, its first `page` among them. The pilot's left control panel
+does, so `dimmer` puts a page of its own there, a tab beside the power's, with the last line
+of its patch:
+
+```json
+{ "op": "add", "path": "/displays/pilot_control_left/pages/-", "value": "dimmer:lamp" }
+```
+
+The tab says `LAMP`; `RegisterPanel`'s `label` would change that. With tabs, a page has 460
+units of the height, as on a display, and without them all 512.
 
 ## Power
 

@@ -46,7 +46,8 @@ public sealed class Shipyard(ModContext mod)
             ? place
             : throw new InvalidDataException($"{shipName}: {what} is in \"{name}\", which is not one of its models: {string.Join(", ", places.Keys)}");
         ShipDisplayPlan[] displays = [.. (ship.Displays ?? []).Select(d => new ShipDisplayPlan(
-            d.Key, Model($"the display \"{d.Key}\"", d.Value.Model), d.Value.Screen, d.Value.Width, d.Value.Height, d.Value.Page, d.Value.Knobs, d.Value.Power))];
+            d.Key, Model($"the display \"{d.Key}\"", d.Value.Model), d.Value.Screen, d.Value.Width, d.Value.Height, d.Value.Page, d.Value.Knobs, d.Value.Power,
+            d.Value.Pages))];
         ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
         KnobPlan[] knobs = [.. (ship.Knobs ?? []).Select(k => new KnobPlan(k.Key, k.Value.Label, k.Value.Positions, k.Value.Start))];
         if (ship.Power is not null)
