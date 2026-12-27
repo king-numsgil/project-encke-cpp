@@ -125,8 +125,12 @@ whatever there is of ships, commands and displays.
 
 ## The client half
 
-- `start_client` names the ship's displays. Pages are registered during that call
-  and fixed after it, so stepping through them goes the same way on every run.
+- `start_client` names the ship the player is aboard and those of its displays that
+  the engine draws. Pages are registered during that call and fixed after it, so
+  stepping through them goes the same way on every run. Then every ship's displays
+  are checked: one that starts with a page no mod has stops the game.
+- What a display shows is the simulation's (`docs/instruments.md`). The command that
+  changes it is the API's own, under the id `encke`, which no mod can have.
 - Each frame with a flown ship, `ModHost::draw_client` crosses once. .NET draws
   every display's page into a list of commands, and the engine paints the lists
   (`docs/instruments.md`). One crossing for all displays, not one for each line.
@@ -149,6 +153,9 @@ It stops in order, with exit code 1, and tells all it can:
 - `write_crash_report` puts it all in `crash-<date>-<time>.txt`: in
   `%APPDATA%\encke\crashes`, or beside the captures under a scenario.
 - Outside a scenario a message box says so and where, once the window has gone.
+
+A mistake in a ship's displays that only the engine can see, such as a screen that
+its model does not have, stops the game the same way (`App::stop_for_mistake`).
 
 An exception in any call of the two halves does the same, commands' handlers
 included, with the ships in the step. One in `OnLoad` does too, but there
@@ -234,8 +241,9 @@ builds goes to `bin/` beside each project, which the game does not read.
   each new C# file, `vcpkg install` and all.
 - A public member of Encke.Api without a doc comment fails the build (CS1591).
 - The guides' examples and the tests' mods are built with everything else, into
-  `test-mods/`, which the game does not read. The example that patches the game,
-  `tug`, has a set to itself, `test-mods/game`, with a copy of the game.
+  `test-mods/`, which the game does not read. The examples that patch the game,
+  `tug` and `gauge`, have a set of their own, `test-mods/game`, with a copy of the
+  game.
 - Models under a mod's `models/` are hard links to the source tree where the drive
   allows, not copies. Do not edit them in the build folder.
 - On Windows `Ships/` and `ships/` are one folder, so a mod's C# folders must not
@@ -263,8 +271,8 @@ builds goes to `bin/` beside each project, which the game does not read.
   `dotnet.cpp`, and `_cexit` in `mod_host.cpp`.
 - Mods load from beside the executable only. A player's own folder comes later,
   and scenarios will ignore it.
-- Ships come at the start of a game only, and none can go. Two ships' displays and
-  view domes show the player's.
+- Ships come at the start of a game only, and none can go. Another
+  ship's displays stay dark, and its view domes show what the player's do.
 - Nothing is precompiled, so whatever first runs in a frame is also compiled in
   it. `docs/roadmap.md` has it among the things to do.
 - Only a mod's exception makes a crash report. A crash of the engine itself, in

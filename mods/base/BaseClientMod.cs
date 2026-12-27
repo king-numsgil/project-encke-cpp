@@ -11,24 +11,27 @@ namespace Encke.Base;
 public sealed class BaseClientMod : IClientMod
 {
     private PilotInput _pilot = null!;
+    private DisplayKeys _displayKeys = null!;
 
     /// <inheritdoc/>
     public void OnClientStart(ClientContext context)
     {
         _pilot = new PilotInput(context);
+        _displayKeys = new DisplayKeys(context);
 
         // The order they are registered in is the order the pilot steps
-        // through them; other mods' pages follow.
+        // through them; other mods' pages follow. Which display starts with
+        // which page is in the ship's file, in ships/.
         Displays displays = context.Displays;
         displays.Register("flight", new FlightPage());
         displays.Register("drive", new DrivePage());
         displays.Register("standby", new StandbyPage());
-
-        displays.ShowAtStart("seat_left", "base:drive");
-        displays.ShowAtStart("seat_centre", "base:flight");
-        displays.ShowAtStart("seat_right", "base:standby");
     }
 
     /// <inheritdoc/>
-    public void OnInput(in PlayerInput input) => _pilot.Update(in input);
+    public void OnInput(in PlayerInput input)
+    {
+        _pilot.Update(in input);
+        _displayKeys.Update(in input);
+    }
 }

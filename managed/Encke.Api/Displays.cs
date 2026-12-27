@@ -1,14 +1,13 @@
 namespace Encke;
 
 /// <summary>
-/// The pages that the ship's multifunction displays can show. Every page of
-/// every mod can be shown on any display: the pilot steps each through them, in
-/// the order they were registered.
+/// The pages that ships' displays can show. Every page of every mod can be shown
+/// on any display.
 /// </summary>
 /// <remarks>
-/// To be used during <see cref="IClientMod.OnClientStart"/> only. Afterwards the
-/// pages are fixed, and both methods throw
-/// <see cref="InvalidOperationException"/>.
+/// Which displays a ship has, and what each shows as the game begins, is in its
+/// <see cref="ShipPlan.Displays"/>; for the game's ships, in their JSON. What a
+/// display shows is part of the ship: everyone aboard sees the same.
 /// </remarks>
 public sealed class Displays
 {
@@ -21,20 +20,15 @@ public sealed class Displays
         _board = board;
     }
 
-    /// <summary>
-    /// The names of the displays there are, from the left: at the pilot's seat
-    /// <c>seat_left</c>, <c>seat_centre</c> and <c>seat_right</c>.
-    /// </summary>
-    public IReadOnlyList<string> Names => _board.DisplayNames;
-
-    /// <summary>Adds a page.</summary>
+    /// <summary>Adds a page. During <see cref="IClientMod.OnClientStart"/> only: afterwards the pages are fixed.</summary>
     /// <param name="name">
     /// Its name within this mod: lower case letters, digits and <c>_</c>,
     /// starting with a letter. To everyone else it is <c>mod:name</c>, such as
-    /// <c>base:flight</c>.
+    /// <c>base:flight</c>, which can have 64 characters.
     /// </param>
     /// <param name="page">What draws it. One object can be on several displays at once.</param>
-    /// <exception cref="ArgumentException">The name is badly formed, or this mod has used it already.</exception>
+    /// <exception cref="ArgumentException">The name is badly formed or too long, or this mod has used it already.</exception>
+    /// <exception cref="InvalidOperationException">The game has begun.</exception>
     public void Register(string name, IDisplayPage page)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -43,20 +37,17 @@ public sealed class Displays
     }
 
     /// <summary>
-    /// Chooses what a display shows when the game starts. If several mods
-    /// choose for one display, the last to load has its way. One that nobody
-    /// chooses for is blank until the pilot steps it.
+    /// Asks for a display's next page, in the order they were registered, and
+    /// after the last the first again. Like any command it arrives before the
+    /// next step.
     /// </summary>
-    /// <param name="display">One of <see cref="Names"/>.</param>
-    /// <param name="page">
-    /// A page's full name, such as <c>base:flight</c>. It must be registered
-    /// already, so it is this mod's or that of one it depends on.
-    /// </param>
-    /// <exception cref="ArgumentException">There is no such display, or no such page yet.</exception>
-    public void ShowAtStart(string display, string page)
+    /// <param name="ship">Which ship the display is in.</param>
+    /// <param name="display">Its name there, such as <c>pilot_left</c>.</param>
+    /// <param name="count">How many pages on. Nothing happens for 0 or less.</param>
+    /// <returns>Whether the ship has such a display.</returns>
+    public bool ShowNext(ShipId ship, string display, int count = 1)
     {
         ArgumentNullException.ThrowIfNull(display);
-        ArgumentNullException.ThrowIfNull(page);
-        _board.ShowAtStart(display, page);
+        return _board.ShowNext(ship, display, count);
     }
 }

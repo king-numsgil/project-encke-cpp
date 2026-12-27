@@ -165,11 +165,6 @@ namespace encke
             set_movement(movement_ == Movement::Jetpack ? home_movement() : Movement::Jetpack);
         }
 
-        for (size_t slot = 0; slot < next_pages_.size(); ++slot)
-        {
-            next_pages_[slot] += static_cast<i32>(input_.fired(actions_.next_page[slot]));
-        }
-
         if (input_.fired(actions_.cycle_wireframe))
         {
             auto const next =

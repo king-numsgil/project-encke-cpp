@@ -154,6 +154,18 @@ Decided:
   propellant, data. Voltages are not simulated.
 - Every knob has an id and there is one way to turn it, whoever does: a click,
   a binding, a crewmate, a mod or automation.
+- Controls are drawn on the hull's blank panels, as pages are on its displays, and
+  touched there: buttons modelled into the mesh would be a cage. What is touched is
+  pointed at with the middle of the view or a free cursor, whichever the player is
+  using.
+- A few panels run off the battery and are always lit, so that a dark ship can be
+  started: the small ones on the front seats' armrests, with switches such as MFD
+  power and dome power.
+- Systems tick ten times a second, counted in physics steps. What needs the
+  physics' rate, the throttle, the RCS and cutting an engine off, keeps it; systems
+  only set its limits.
+- What a display shows, and how its page is set up, is part of the ship, saved and
+  the same for everyone aboard. Each seat has its own.
 - Automation is gear: a module allowed to work certain knobs, set up on a
   display, better in higher grades. It is part of the loadout.
 
@@ -163,7 +175,6 @@ Proposed:
   hull closed around it. The torchship has none.
 - Furnishing, as opposed to equipment, goes by places in a deck rather than by
   slots. Not thought through.
-- Systems tick at a fixed rate slower than physics.
 
 ## Failure, repair and loss
 
@@ -235,7 +246,8 @@ The order is decided. Each ends on something that can be checked.
 ### The core
 
 5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
-   by hand. Power and cooling first.
+   by hand. Power and cooling first. *Begun: each seat's displays are its own.
+   Next, touching panels and the armrests' switches; then power, then cooling.*
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be
@@ -290,8 +302,6 @@ API.
 - Multiplayer is last, so a sim that quietly reads the client's state would
   not show until then. Proposed: after step 7, the two halves talk only
   through serialised messages, still in one process.
-- Step 5 needs art. A switch that can be clicked has to be a node of its own,
-  and the panels beside the seat are plain parts of its model.
 - No step has the menus. Saves need a basic one by step 6; it can be ImGui
   until the UI layer exists.
 - The API will change once real gameplay leans on it. That is cheap while the

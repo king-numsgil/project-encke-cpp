@@ -49,7 +49,10 @@ public sealed unsafe class DisplayCanvas
         Height = height;
     }
 
-    /// <summary>The display's width in its units. The torchship's are square: 512.</summary>
+    /// <summary>
+    /// The display's width in its units, by its proportions: 512 for a square
+    /// one, 768 for the Vera Rubin's centre ones and 486 for those beside them.
+    /// </summary>
     public float Width { get; }
 
     /// <summary>The display's height in its units: 512.</summary>

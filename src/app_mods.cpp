@@ -111,7 +111,17 @@ namespace encke
                     .pilot_eye = pose(ship.pilot_eye, false),
                     .sensor    = pose(ship.sensor, true),
                     .lights    = {},
+                    .displays  = {},
                 };
+                for (wire::ShipDisplay const& display : span{ship.displays, static_cast<size_t>(ship.display_count)})
+                {
+                    plan.displays.push_back(ShipPlan::Display{
+                        .name   = text(display.name, display.name_length),
+                        .model  = static_cast<size_t>(display.model),
+                        .screen = text(display.screen, display.screen_length),
+                        .size   = f32vec2{display.width, display.height},
+                    });
+                }
                 for (wire::ShipLight const& light : span{ship.lights, static_cast<size_t>(ship.light_count)})
                 {
                     plan.lights.push_back(ShipPlan::Lamp{
@@ -163,17 +173,18 @@ namespace encke
 
     bool App::start_game(optional<string> const& scene)
     {
-        array<mods::wire::DisplayInfo, instruments::kMfds.size()> const displays =
-            instruments::Instruments::displays();
-
         GameWorld world{scene_, assets_};
         scene_.begin_game();
         bool const built = mods_->start_sim(scene.has_value() ? string_view{*scene} : name(scene_kind_), &world);
         // Whatever there is of it, or there is no camera to report with.
         scene_.finish_game();
-        if (!built || !mods_->start_client(displays))
+        if (!built || !mods_->start_client(scene_.ship_id, instruments::Instruments::displays(scene_)))
         {
             stop_for_fault();
+            return false;
+        }
+        if (stop_for_mistake())
+        {
             return false;
         }
 

@@ -60,7 +60,6 @@ namespace encke::instruments
                     .command_count = 1,
                     .text_length   = static_cast<i32>(string_view{text}.size()),
                     .back          = 0,
-                    .next_page     = 0,
                 };
                 paint_page(list, region, display);
                 ImGui::PopFont();

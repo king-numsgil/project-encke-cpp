@@ -85,12 +85,112 @@ namespace encke
         ModelSpawn   spawn = spawn_of(assets.load_model(folder.file("host")));
         spawn.attachments.push_back({.node      = "Seat_B",
                                      .model     = assets.load_model(folder.file("stool")),
-                                     .collision = ModelSpawn::Collision::None});
+                                     .collision = ModelSpawn::Collision::None,
+                                     .displays  = {}});
         scene.spawn(f64vec3{0.0}, kUpright, spawn);
         assets.start();
         REQUIRE(load_all(assets));
         REQUIRE(spawn_all(scene, assets));
         CHECK(drawn_at(scene) == vector<f64>{0.0, 2.0, 5.5});
+    }
+
+    TEST_CASE("two of one model on a ship have displays of their own", "[scene]")
+    {
+        Folder const folder;
+        folder.add("deck", R"({ "name": "part", "mesh": 0 },
+                              { "name": "Seat_A", "translation": [2, 0, 0] },
+                              { "name": "Seat_B", "translation": [5, 0, 0] })", 3, "skin.png");
+        folder.add("seat", R"({ "name": "panel", "mesh": 0, "extras": { "screen": "seat_left" } })", 1, "skin.png");
+
+        auto const seat = [&](char const* node) {
+            return ShipPlan::Model{.file      = folder.file("seat"),
+                                   .position  = f64vec3{0.0},
+                                   .indoors   = true,
+                                   .collision = ModelSpawn::Collision::None,
+                                   .on        = 0,
+                                   .node      = node};
+        };
+        ShipPlan plan;
+        plan.id      = 1;
+        plan.players = true;
+        plan.mass    = 1.0;
+        plan.models  = {{.file      = folder.file("deck"),
+                         .position  = f64vec3{0.0},
+                         .indoors   = true,
+                         .collision = ModelSpawn::Collision::None,
+                         .on        = nullopt,
+                         .node      = {}},
+                        seat("Seat_A"), seat("Seat_B")};
+        plan.displays = {{.name = "a_left", .model = 1, .screen = "seat_left", .size = f32vec2{0.2f, 0.2f}},
+                         {.name = "b_left", .model = 2, .screen = "seat_left", .size = f32vec2{0.3f, 0.2f}}};
+
+        AssetManager assets;
+        Scene        scene;
+        scene.add_ship(assets, plan);
+
+        // Nobody here is aboard this one, whose displays stay dark.
+        ShipPlan other = plan;
+        other.id       = 2;
+        other.players  = false;
+        other.position = f64vec3{100.0, 0.0, 0.0};
+        scene.add_ship(assets, other);
+
+        assets.start();
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+
+        CHECK(scene.mistake.empty());
+        CHECK(scene.ship_id == 1);
+        REQUIRE(scene.displays.size() == 2);
+        CHECK(scene.displays[1].name == "b_left");
+        CHECK(scene.displays[0].region != scene.displays[1].region);
+
+        vector<std::pair<f64, f32vec4>> shown;
+        for (auto const [entity, world, screen] :
+             scene.registry.view<WorldTransform const, InstrumentScreen const>().each())
+        {
+            shown.emplace_back(world.position.x, screen.region);
+        }
+        std::ranges::sort(shown, {}, &std::pair<f64, f32vec4>::first);
+        REQUIRE(shown.size() == 2);
+        CHECK(shown[0].first == 2.0);
+        CHECK(shown[0].second == instruments::uv_region(scene.displays[0].region));
+        CHECK(shown[1].first == 5.0);
+        CHECK(shown[1].second == instruments::uv_region(scene.displays[1].region));
+    }
+
+    TEST_CASE("a display its model has no screen for, or too many of them, is a mistake", "[scene]")
+    {
+        Folder const folder;
+        folder.add("seat", R"({ "name": "panel", "mesh": 0, "extras": { "screen": "seat_left" } })", 1, "skin.png");
+
+        ShipPlan plan;
+        plan.id      = 1;
+        plan.players = true;
+        plan.mass    = 1.0;
+        plan.models  = {{.file      = folder.file("seat"),
+                         .position  = f64vec3{0.0},
+                         .indoors   = true,
+                         .collision = ModelSpawn::Collision::None,
+                         .on        = nullopt,
+                         .node      = {}}};
+        plan.displays = {{.name = "left", .model = 0, .screen = "seat_lfet", .size = f32vec2{0.2f}}};
+
+        AssetManager assets;
+        Scene        scene;
+        scene.add_ship(assets, plan);
+        CHECK(scene.mistake.empty());
+        assets.start();
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+        CHECK(scene.mistake.contains("seat_lfet"));
+
+        // Known at once, and gone with the game.
+        scene.begin_game();
+        CHECK(scene.mistake.empty());
+        plan.displays.assign(40, {.name = "left", .model = 0, .screen = "seat_left", .size = f32vec2{0.2f}});
+        scene.add_ship(assets, plan);
+        CHECK(scene.mistake.contains("no room"));
     }
 
     TEST_CASE("markers that lead back to their own model end", "[scene]")

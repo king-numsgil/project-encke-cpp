@@ -79,6 +79,21 @@
         "hotbay_4": { "at": [3.8, 6.6, -3.8],   "colour": [1.0, 0.93, 0.82], "intensity": 100000, "radius": 11, "indoors": false }
     },
 
+    // Each front seat has three, each rear seat one. Keys 7, 8 and 9 step the
+    // pilot's three on through the pages.
+    "displays": {
+        "pilot_left":     { "model": "pilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:drive" },
+        "pilot_centre":   { "model": "pilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:flight" },
+        "pilot_right":    { "model": "pilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:standby" },
+
+        "copilot_left":   { "model": "copilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:flight" },
+        "copilot_centre": { "model": "copilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:drive" },
+        "copilot_right":  { "model": "copilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:standby" },
+
+        "rear_left":      { "model": "rear_seat_left",  "screen": "seat_centre", "width": 0.24, "height": 0.16, "page": "base:flight" },
+        "rear_right":     { "model": "rear_seat_right", "screen": "seat_centre", "width": 0.24, "height": 0.16, "page": "base:flight" }
+    },
+
     // The middle of the pilot's view dome: the node Seat_Pilot, and the dome's
     // "eye" from there.
     "pilot_eye": { "at": [-1.25, 28.451, 1.309], "ahead": [0, 0, 1], "up": [0, 1, 0] },

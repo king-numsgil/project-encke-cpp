@@ -63,6 +63,37 @@ public sealed class ShipbuildingTests : IDisposable
         ShipModelPlan[] seats = [.. ship.Plan.Models.Where(m => m.On is not null)];
         Assert.Equal(["Seat_Pilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"], seats.Select(m => m.Node));
         Assert.All(seats, m => Assert.Equal("vera_rubin_cockpit.gltf", Path.GetFileName(ship.Plan.Models[m.On!.Value].File)));
+
+        // Three displays to a front seat and one to a rear one.
+        Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"],
+            ship.Plan.Displays!.Select(d => ship.Plan.Models[d.Model].Node));
+        Assert.Equal(new ShipDisplayPlan("pilot_centre", ship.Plan.Displays![1].Model, "seat_centre", 0.3, 0.2, "base:flight"), ship.Plan.Displays[1]);
+    }
+
+    [Theory]
+    [InlineData("""{ "d": { "model": "m", "screen": "s", "width": 1, "height": 1 } }""", null)]
+    [InlineData("""{ "d": { "model": "seat", "screen": "s", "width": 1, "height": 1 } }""", "the display \"d\" is in \"seat\"")]
+    [InlineData("""{ "d": { "model": "m", "screen": "s", "width": 1, "height": 0 } }""", "the display d cannot measure")]
+    [InlineData("""{ "d": { "model": "m", "screen": "", "width": 1, "height": 1 } }""", "the display d must be a screen")]
+    public void ADisplayIsAScreenOfOneOfTheModels(string displays, string? complaint)
+    {
+        Put("m.gltf", "");
+        Put("ships/tug.json", $$"""
+            { "name": "Tug", "mass": 100, "luminance": 1, "slots": {},
+              "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" } }, "displays": {{displays}} }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": {} }""");
+        void Add() => new SimWorld("space").AddShip(
+            new Shipyard(Game(BaseFolder())).Build("tug:tug").Plan, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))));
+
+        if (complaint is null)
+        {
+            Add();
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.ThrowsAny<Exception>(Add).Message);
+        }
     }
 
     [Theory]

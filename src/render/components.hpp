@@ -109,13 +109,13 @@ namespace encke
         bool operator==(ViewScreen const&) const = default;
     };
 
-    // Beside a Renderable that is one of the ship's displays: it shows the page
-    // drawn for `slot` (render/instrument_atlas kMfds) while there are
-    // instruments, and its own material otherwise. Its UVs run 0 to 1 over
+    // Beside a Renderable that is one of the ship's displays: it shows `region`
+    // of the instruments' image (render/instrument_atlas uv_region) while there
+    // are instruments, and its own material otherwise. Its UVs run 0 to 1 over
     // the display, v down.
     struct InstrumentScreen
     {
-        u32 slot = 0;
+        f32vec4 region{0.0f};
     };
 
     // Beside a Renderable inside something without windows, such as a ship's

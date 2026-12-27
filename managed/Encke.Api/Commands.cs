@@ -135,6 +135,9 @@ internal sealed class CommandQueue
     /// <summary>What is being delivered, for a report if its handler throws.</summary>
     public CommandChannel? Delivering { get; private set; }
 
+    /// <summary>How often what waited has been delivered.</summary>
+    public ulong Deliveries { get; private set; }
+
     public void Add(CommandChannel channel)
     {
         if (_sealed)
@@ -170,6 +173,7 @@ internal sealed class CommandQueue
             Delivering.Deliver(_order[i].Index);
         }
         Delivering = null;
+        ++Deliveries;
         _order.Clear();
         foreach (CommandChannel channel in _channels)
         {

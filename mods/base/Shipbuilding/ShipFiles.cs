@@ -17,10 +17,19 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="PilotEye">Where the pilot's eyes are, in the ship's frame.</param>
 /// <param name="Sensor">What its view domes show.</param>
 /// <param name="Lights">Its lamps, by a name of their own, or none.</param>
+/// <param name="Displays">Its displays, by a name of their own, or none.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
     OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
-    OrderedDictionary<string, ShipLightPlan>? Lights = null);
+    OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null);
+
+/// <summary>A screen of one of the ship's models that shows pages.</summary>
+/// <param name="Model">Which model, by its name in the ship's file.</param>
+/// <param name="Screen">The screen's name in the model's file.</param>
+/// <param name="Width">In metres.</param>
+/// <param name="Height">In metres.</param>
+/// <param name="Page">What it shows as the game begins, such as <c>base:flight</c>, or nothing.</param>
+public sealed record DisplayFile(string Model, string Screen, double Width, double Height, string? Page = null);
 
 /// <summary>
 /// A place for a module: for a piece of equipment, or, on a hull that has one,

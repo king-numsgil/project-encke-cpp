@@ -5,6 +5,8 @@
 <Project>
     <PropertyGroup>
         <EnckeModSet>test-mods/good</EnckeModSet>
+        <!-- It changes the game, so it goes where the game is: managed/build.proj. -->
+        <EnckeModSet Condition="'$(MSBuildProjectName)' == 'Gauge'">test-mods/game</EnckeModSet>
     </PropertyGroup>
     <Import Project="../../../managed/Encke.Mod.props" />
 </Project>

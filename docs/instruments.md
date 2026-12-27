@@ -10,14 +10,15 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | --- | --- |
 | the dome's colours and sizes, where a tape lies, the arrows' margin | `ui/instruments/style.hpp` |
 | the pages' colours and sizes | `mods/base/Pages/Style.cs` |
-| which page a display starts with | `mods/base/BaseClientMod.cs` |
+| which displays a ship has, their size and first page | `displays` in the ship's file, `mods/base/ships/` |
+| which keys step which displays | `mods/base/Pages/DisplayKeys.cs` |
 | what a page says | its own file, such as `mods/base/Pages/FlightPage.cs` |
 | add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
 | add a value for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `instruments.cpp`, `ShipReadings` in Encke.Api |
 | add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter` |
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
-| add a display, or its resolution | `kMfds` in `render/instrument_atlas.hpp` |
+| the displays' resolution, and the room there is for them | `render/instrument_atlas.hpp` |
 | brightness, the zoom | `instruments` and `seat` in `assets/config/render.json` |
 
 ## How it works
@@ -27,12 +28,28 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   gathers `FlightData`, has the mods draw their pages (`docs/mods.md`), draws the
   dome's overlay on its background list and paints each page in a window the
   size of its display.
-- The pages are C#, the game mod's: `flight`, `drive` and `standby`. The left
-  display starts with `drive`, the centre one with `flight` and the right one with
-  `standby`; the actions `next_page_left`, `next_page_centre` and
-  `next_page_right` step them on. The dome's overlay is still C++.
+- The pages are C#, the game mod's: `flight`, `drive` and `standby`. The actions
+  `next_page_left`, `next_page_centre` and `next_page_right` step the pilot's
+  three displays on, while the pilot is in the seat. The dome's overlay is still
+  C++.
+- Every display is its own, whichever seat it is at. Two seats are one model, and
+  so have screens of the same names: a display in the ship's file has a name of its
+  own and says which of the ship's models it is in, and which screen there.
+- **What a display shows is part of the ship**, by decision: everyone aboard sees
+  the same page on it, and a save will have it. `ShipDisplays` in Encke.Api holds
+  it for every ship, in the simulation half, by the page's full name. The client
+  half changes it by a command, `encke:show_page`, which arrives before the next
+  step; `DisplayBoard` remembers what it asked for until then, so that two presses
+  in one frame count as two. Whatever a page comes to have settings for goes the
+  same way: a page is one object for all its displays, and holds none.
+- A mistake in a display stops the game with a crash report, as a mod's exception
+  does: a first page that no mod has, on any ship, as the game begins; and on the
+  player's ship too many displays to draw, or a screen its model does not have,
+  which shows once that has loaded (`Scene::mistake`). A size that is not the
+  mesh's only stretches the pages, and is a warning in the log.
 - A page's units are 1/512 of its display's height, so a page does not change
-  with a display's resolution. `page_painter` turns its commands into ImGui's
+  with a display's resolution, and its width goes by the display's proportions.
+  `page_painter` turns its commands into ImGui's
   shapes and leaves out any with a number that is not finite.
 - Pages and the overlay draw from `Readings`: `live` for what moves, tapes, bars
   and arrows, and `held` for numbers, which follow every `kNumberSeconds`. A
@@ -50,12 +67,15 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   few pixels of text by a rounding, which auto-exposure metered and spread
   as one step of brightness over the picture: runs of `flight.json` came out
   one of two ways. Pinning `ev100` is what showed the few pixels at fault.
-- All of it goes into one image, laid out by `render/instrument_atlas`. The
-  renderer knows it only as an `Overlay` (`set_instruments`), recorded before
+- All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
+  overlay, and under it a region for each display of the ship the player is aboard,
+  in rows, in the order of the ship's file. The Vera Rubin's eight fill it. The
+  control panels will need a larger one, or regions for those near the viewer only.
+  The renderer knows it only as an `Overlay` (`set_instruments`), recorded before
   everything else, since it binds its own buffers. It is cleared to nothing,
   so colour comes out multiplied by coverage.
-- A display is a node whose glTF extras name a `screen` in `kMfds`. It gets an
-  `InstrumentScreen`, its object flag 32 and its region of the image, and only
+- A display is a node whose glTF extras name the `screen` that one of the ship's
+  displays does, in the model it says. It gets an `InstrumentScreen`, its object flag 32 and its region of the image, and only
   glows, as the domes do (`docs/renderer.md`).
 - The image has no mips. `lib/instruments` averages the texels under a pixel,
   so that a page read from the seat does not crawl.
@@ -80,13 +100,17 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   within `kArrowAstern` of dead astern, where retrograde lies through any
   straight burn: every turn is as short there, and noise sent the arrow
   round the rim.
-- Every dome shows the same overlay, laid out for the first one's extent.
+- Every dome shows the same overlay, laid out for the first one's extent. That
+  stays right when seats recline each their own way: a dome is a display, not a
+  window, and what is ahead stays in one place on it.
 
 ## Known gaps
 
 - The two side displays say STANDBY. The navball is to be a small 3D render
   shown as an image on a page.
-- Pages are drawn square and stretched over the screen, and the Vera Rubin's are
-  wider than high, the centre one most: its text comes out wide.
-- No touching the displays, and no choosing pages in flight.
-- The large panels beside the seat are plain parts of its model, not screens.
+- No touching the displays. Keys step the pilot's only, since no other seat can be
+  sat in; a scenario's `page` step reaches them all.
+- Any player may change any display: the simulation does not ask which seat they
+  are in, or whether they are aboard.
+- Only the displays of the player's own ship are drawn. Another's stay dark.
+- The control panels, the `Controls_` nodes of the Vera Rubin's models, are blank.

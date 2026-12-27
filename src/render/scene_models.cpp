@@ -8,6 +8,7 @@
 #include "render/instrument_atlas.hpp"
 
 #include <algorithm>
+#include <limits>
 
 // A loaded model's nodes as entities.
 namespace encke
@@ -26,6 +27,30 @@ namespace encke
 
         // Models on a node count from here, clear of the parts.
         constexpr u64 kFirstModelChild = u64{1} << 32u;
+
+        // Whether a flat rectangle measures `expected` metres, within 2%,
+        // however its vertices are turned: by its shortest side and its
+        // diagonal. True for a mesh that is not four corners.
+        bool measures(CollisionMesh const& mesh, f32vec3 const& scale, f32vec2 expected)
+        {
+            if (mesh.positions.size() != 4)
+            {
+                return true;
+            }
+            f32 shortest = std::numeric_limits<f32>::max();
+            f32 longest  = 0.0f;
+            for (size_t a = 0; a < 4; ++a)
+            {
+                for (size_t b = a + 1; b < 4; ++b)
+                {
+                    f32 const apart = glm::distance(mesh.positions[a] * scale, mesh.positions[b] * scale);
+                    shortest        = std::min(shortest, apart);
+                    longest         = std::max(longest, apart);
+                }
+            }
+            auto const near = [](f32 value, f32 wanted) { return std::abs(value - wanted) <= 0.02f * wanted; };
+            return near(shortest, std::min(expected.x, expected.y)) && near(longest, glm::length(expected));
+        }
     }
 
     void Scene::instantiate(entt::entity root, Model const& model, ModelSpawn const& spawn)
@@ -112,6 +137,8 @@ namespace encke
                 continue;
             }
 
+            auto const display = std::ranges::find(spawn.displays, node.screen, &ModelSpawn::Display::screen);
+
             // One entity per part, as an entity draws one mesh. Scale is not
             // inherited, so each repeats the node's.
             for (ModelPart const& part : model.meshes[*node.mesh].parts)
@@ -138,9 +165,16 @@ namespace encke
                                                             .elevation_high = node.dome->elevation_high,
                                                         });
                 }
-                if (optional<u32> const slot = instruments::mfd_named(node.screen))
+                if (display != spawn.displays.end())
                 {
-                    registry.emplace<InstrumentScreen>(drawn, InstrumentScreen{.slot = *slot});
+                    registry.emplace<InstrumentScreen>(
+                        drawn, InstrumentScreen{.region = instruments::uv_region(display->region)});
+                    if (part.collision != nullptr && !measures(*part.collision, size, display->size))
+                    {
+                        log::warn("scene: the display %s is not %g by %g m in its model; its pages are stretched",
+                                  display->name.c_str(), static_cast<f64>(display->size.x),
+                                  static_cast<f64>(display->size.y));
+                    }
                 }
                 if (solid[index] != 0 && part.collision != nullptr)
                 {
@@ -154,6 +188,15 @@ namespace encke
                                    .order = order_under(spawn.order, colliders++),
                                });
                 }
+            }
+        }
+
+        for (ModelSpawn::Display const& display : spawn.displays)
+        {
+            if (!std::ranges::contains(model.nodes, display.screen, &ModelNode::screen))
+            {
+                note_mistake("the ship's display " + display.name + " is the screen \"" + display.screen +
+                             "\", which its model does not have");
             }
         }
 
@@ -183,6 +226,7 @@ namespace encke
                                                     .shapes_ship      = spawn.shapes_ship,
                                                     .indoors          = spawn.indoors,
                                                     .order = order_under(spawn.order, kFirstModelChild + at),
+                                                    .displays         = attachment.displays,
                                                     .attachments      = {},
                                                     .inside           = {},
                                                 });
@@ -218,6 +262,7 @@ namespace encke
                                                     .shapes_ship      = spawn.shapes_ship,
                                                     .indoors          = spawn.indoors,
                                                     .order = order_under(spawn.order, kFirstModelChild + index),
+                                                    .displays         = {},
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });

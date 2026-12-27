@@ -10,28 +10,39 @@ internal sealed unsafe class ClientSession
     private readonly DisplayBoard _board;
     private readonly InputActions _actions;
     private readonly CommandQueue _commands;
+    private readonly ShipId _ship;
     private readonly List<(ModContext Mod, IClientMod Instance)> _halves = [];
 
-    private ClientSession(LoadedMods mods, DisplayBoard board, InputActions actions, CommandQueue commands)
+    private ClientSession(LoadedMods mods, ShipId ship, DisplayBoard board, InputActions actions, CommandQueue commands)
     {
         _mods = mods;
+        _ship = ship;
         _board = board;
         _actions = actions;
         _commands = commands;
     }
 
     /// <summary>Creates every mod's <see cref="IClientMod"/>, in load order.</summary>
+    /// <param name="mods">The mods.</param>
+    /// <param name="sim">The game's simulation halves.</param>
+    /// <param name="ship">The ship whose displays are drawn.</param>
+    /// <param name="displays">Those of them that the engine draws, in its order.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="actions">The player's actions.</param>
     /// <returns>The session, or null if one threw, which the engine has been told.</returns>
-    public static ClientSession? Start(LoadedMods mods, DisplayInfo* displays, int count, InputActions actions, CommandQueue commands)
+    public static ClientSession? Start(LoadedMods mods, SimSession sim, ShipId ship, DisplayInfo* displays, int count, InputActions actions)
     {
+        CommandQueue commands = sim.Commands;
         var states = new List<DisplayState>();
         for (int i = 0; i < count; ++i)
         {
-            states.Add(new DisplayState(Encoding.UTF8.GetString(displays[i].Name, displays[i].NameLength), displays[i].Width, displays[i].Height));
+            string name = Encoding.UTF8.GetString(displays[i].Name, displays[i].NameLength);
+            int place = sim.Displays.Find(ship, name);
+            states.Add(new DisplayState(name, displays[i].Width, displays[i].Height, place < 0 ? null : sim.Displays.Of(ship)[place]));
         }
 
-        var board = new DisplayBoard(states);
-        var session = new ClientSession(mods, board, actions, commands);
+        var board = new DisplayBoard(states, sim.Displays, commands);
+        var session = new ClientSession(mods, ship, board, actions, commands);
         foreach (ModHalf half in mods.ClientHalves)
         {
             try
@@ -49,8 +60,24 @@ internal sealed unsafe class ClientSession
         }
         board.Seal();
         Engine.Log(LogLevel.Info, "mods: ", board.Pages.Count == 0 ? "no display pages" : $"display pages {string.Join(", ", board.Pages.Select(p => p.FullName))}");
+        try
+        {
+            board.CheckPages();
+        }
+        catch (InvalidDataException e)
+        {
+            // Files can be patched, so whose mistake it is cannot be told.
+            Engine.Fault(new FaultReport("looking for the pages that ships' displays start with",
+                "the one that has the ship, or one that patches its file; the log has every patch", e)
+                .Displays(board, null).Mods(mods.Found).ToString());
+            return null;
+        }
         return session;
     }
+
+    /// <summary>Asks for a page on one of the displays.</summary>
+    /// <returns>Whether there are such a display and page.</returns>
+    public bool Show(string display, string page) => _board.Show(_ship, display, page);
 
     /// <summary>Hands every mod this frame's input.</summary>
     /// <returns>Whether none threw, as for <see cref="Frame"/>.</returns>
@@ -84,7 +111,6 @@ internal sealed unsafe class ClientSession
         for (int i = 0; i < count; ++i)
         {
             DisplayState display = _board.Displays[i];
-            _board.Step(display, frame->Displays[i].NextPage);
             display.Canvas.Begin();
             if (_board.Showing(display) is { } page)
             {

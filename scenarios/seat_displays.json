@@ -1,0 +1,24 @@
+// Every seat's displays are its own: the copilot's three from their eyes, one
+// of them changed, the pilot's three left as they were, and a rear seat's one.
+// Which page each starts with is in mods/base/ships/vera_rubin.json. Positions
+// are in the ship's frame, +Y the bow.
+{
+    "settings": { "scene": "space", "movement": "jetpack", "stats": false, "frame_limit": false },
+    "steps": [
+        { "op": "camera", "position": [1.25, 28.451, 1.309], "target": [1.25, 28.05, 1.75] },
+        { "op": "settle" },
+        { "op": "capture", "file": "copilot.png" },
+
+        { "op": "page", "display": "copilot_left", "page": "base:drive" },
+        { "op": "page", "display": "copilot_right", "page": "base:flight" },
+        { "op": "capture", "file": "copilot_changed.png" },
+
+        { "op": "camera", "position": [-1.25, 28.451, 1.309], "target": [-1.25, 28.05, 1.75] },
+        { "op": "settle" },
+        { "op": "capture", "file": "pilot.png" },
+
+        { "op": "camera", "position": [1.95, 28.451, -1.141], "target": [1.95, 28.05, -0.7] },
+        { "op": "settle" },
+        { "op": "capture", "file": "rear.png" }
+    ]
+}

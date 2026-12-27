@@ -105,6 +105,10 @@ The prototype's seat describes 108 controls a pilot could work: 108 keys, switch
 rotaries and guards over six panels. All of them are shapes in the seat's meshes, so
 none can move or be clicked. Their positions are in the file, as JSON inside a string.
 
+**Decided otherwise since:** controls are drawn on blank panels and touched there, so
+none is a node (`docs/roadmap.md`, Ships). What follows about ids, spacing, legibility
+and order still holds.
+
 - **A node per control**, its origin on the real pivot, sharing a few meshes: one
   toggle, one guard, one key, one rotary, one keyswitch.
 - An id that says what it does, such as `reactor.coolant_pump_a`. The JSON of ship

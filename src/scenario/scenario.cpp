@@ -63,6 +63,15 @@ namespace encke::scenario
                         ok = false;
                     }
                 }
+                else if (ShowPage const* const shown = std::get_if<ShowPage>(&step))
+                {
+                    if (shown->display.empty() || shown->page.empty())
+                    {
+                        log::error("%.*s: step %zu: page wants a display's name and a page's",
+                                   static_cast<int>(source.size()), source.data(), index);
+                        ok = false;
+                    }
+                }
                 else if (Settings const* const settings = std::get_if<Settings>(&step))
                 {
                     for (auto const& [name, set] : {std::pair{"scene", settings->scene.has_value()},

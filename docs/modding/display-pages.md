@@ -15,9 +15,9 @@ public sealed class GaugeClientMod : IClientMod
 {
     public void OnClientStart(ClientContext context)
     {
-        // To everyone else the page is "gauge:speed".
+        // To everyone else the page is "gauge:speed". The patch in patches/
+        // puts it on the pilot's left display.
         context.Displays.Register("speed", new SpeedPage());
-        context.Displays.ShowAtStart("seat_left", "gauge:speed");
     }
 }
 ```
@@ -27,12 +27,36 @@ the `ISimMod` with its [rules](simulation.md). When Encke has multiplayer, a ser
 will never create `IClientMod`, since nobody looks at it. A mod that only draws,
 like this one, needs neither of the others.
 
-- `Register` adds a page. The pilot can bring it up on any display: **7**, **8**
-  and **9** step the left, the centre and the right one through every page of
-  every mod.
-- `ShowAtStart` puts it on a display from the start. The pilot's seat has
-  `seat_left`, `seat_centre` and `seat_right`. If two mods want the same one, the
-  last to load wins; leave this out if your page need not be there from the start.
+`Register` adds a page. The pilot can bring it up on any of their displays: **7**,
+**8** and **9** step the left, the centre and the right one through every page of
+every mod. Your own code can do the same with `ShowNext`.
+
+## Showing it from the start
+
+Which displays a ship has, and the page each starts with, is in the ship's file,
+such as [`ships/vera_rubin.json`](../../mods/base/ships/vera_rubin.json):
+
+```json
+"pilot_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive" }
+```
+
+So to be there from the start, a page needs a [patch](patches.md). This is
+`patches/pilot_left.json`, for which `mod.json` has `base` in its `dependencies`:
+
+```json
+{
+    "target": "base:ships/vera_rubin.json",
+    "changes": [
+        { "op": "replace", "path": "/displays/pilot_left/page", "value": "gauge:speed" }
+    ]
+}
+```
+
+A page that no mod has stops the game as it begins, with a report that says which
+display wanted it. Leave the patch out if your page need not be there at once.
+
+What a display shows is part of the ship. Everyone aboard sees the same page on it,
+and the copilot's displays, `copilot_left` and so on, are apart from the pilot's.
 
 ## The page
 
@@ -70,8 +94,10 @@ internal sealed class SpeedPage : IDisplayPage
 
 ## Drawing
 
-Every display is 512 units high, whatever its resolution, and the torchship's are
-512 wide too. Positions start at the top left, x to the right and **y down**.
+Every display is 512 units high, whatever its resolution, and as wide as its
+proportions make it: the Vera Rubin's centre ones 768, those beside them 486, and the
+torchship's 512. Your page can end up on any of them, so lay it out by
+`canvas.Width`. Positions start at the top left, x to the right and **y down**.
 Angles are degrees clockwise from straight up, as on a clock.
 
 | Call | Draws |
@@ -96,7 +122,10 @@ rates and the rest; your editor shows each one's unit.
 
 The game's own pages, in `mods/base/Pages`, are drawn with nothing but this.
 
-## Two rules
+## Three rules
+
+**Keep nothing about one display.** Your page is one object, drawn on every display
+that shows it, so a field that says how it is set up would set up all of them.
 
 **Make no garbage.** `Draw` runs every frame, and memory allocated there has to be
 collected, which shows as a stutter. Drawing allocates nothing, and nor does

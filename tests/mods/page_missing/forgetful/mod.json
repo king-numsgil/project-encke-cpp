@@ -1,0 +1,7 @@
+{
+    "id": "forgetful",
+    "name": "Has a display that starts with a page nobody has",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Forgetful.dll"
+}

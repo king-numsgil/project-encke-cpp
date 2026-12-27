@@ -95,6 +95,27 @@ public sealed record ShipModelPlan(string File, bool Indoors, ModelCollider Coll
 /// <param name="Indoors">Whether it lights the models that are <see cref="ShipModelPlan.Indoors"/>, or the ones that are not. Never both.</param>
 public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, double Radius, bool Indoors);
 
+/// <summary>
+/// A display of a ship: a flat screen in one of its models that shows pages
+/// (<see cref="IDisplayPage"/>). Two seats made from one model have screens of
+/// the same names, so a display goes by the model it is in as well.
+/// </summary>
+/// <param name="Name">
+/// Its own among the ship's, such as <c>pilot_left</c>: lower case letters,
+/// digits and <c>_</c>, starting with a letter.
+/// </param>
+/// <param name="Model">The model it is in, by its place in <see cref="ShipPlan.Models"/>.</param>
+/// <param name="Screen">The name of the screen in that model's file, such as <c>seat_left</c>.</param>
+/// <param name="Width">In metres. With <paramref name="Height"/>, it gives pages their proportions.</param>
+/// <param name="Height">In metres.</param>
+/// <param name="Page">
+/// The full name of the page it shows as the game begins, such as
+/// <c>base:flight</c>, or null for a blank one. A page that no mod has stops the
+/// game as it begins, with a crash report. So does a <paramref name="Screen"/>
+/// that the model does not have, once it has loaded, on the player's own ship.
+/// </param>
+public sealed record ShipDisplayPlan(string Name, int Model, string Screen, double Width, double Height, string? Page = null);
+
 /// <summary>What a ship is, wherever it may be.</summary>
 /// <param name="Mass">In kilograms, everything aboard included.</param>
 /// <param name="Luminance">How bright its models' glowing parts are at a strength of 1, in candela a square metre.</param>
@@ -102,9 +123,10 @@ public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, doubl
 /// <param name="PilotEye">Where the pilot's eyes are, or null for a ship that cannot be flown from a seat.</param>
 /// <param name="Sensor">What its view domes show, or null for none.</param>
 /// <param name="Lights">Its lamps, or null for none.</param>
+/// <param name="Displays">Its displays, or null for none.</param>
 public sealed record ShipPlan(
     double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
-    IReadOnlyList<ShipLightPlan>? Lights = null);
+    IReadOnlyList<ShipLightPlan>? Lights = null, IReadOnlyList<ShipDisplayPlan>? Displays = null);
 
 /// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
 /// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>

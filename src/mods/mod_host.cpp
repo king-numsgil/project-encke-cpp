@@ -177,9 +177,15 @@ namespace encke::mods
         return managed_.sim_step(&step) == 0;
     }
 
-    bool ModHost::start_client(span<wire::DisplayInfo const> displays) const
+    bool ModHost::start_client(u32 ship, span<wire::DisplayInfo const> displays) const
     {
-        return managed_.client_start(displays.data(), static_cast<i32>(displays.size())) == 0;
+        return managed_.client_start(ship, displays.data(), static_cast<i32>(displays.size())) == 0;
+    }
+
+    bool ModHost::show_page(string_view display, string_view page) const
+    {
+        return managed_.client_show_page(display.data(), static_cast<i32>(display.size()), page.data(),
+                                         static_cast<i32>(page.size()));
     }
 
     bool ModHost::draw_client(wire::ClientFrame const& frame) const

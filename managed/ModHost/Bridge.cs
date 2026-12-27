@@ -43,6 +43,7 @@ internal static unsafe class Bridge
 
             Engine.Connect(arguments->Engine);
             arguments->Managed->ClientStart = &ClientStart;
+            arguments->Managed->ClientShowPage = &ClientShowPage;
             arguments->Managed->ClientFrame = &ClientFrame;
             arguments->Managed->ClientActions = &ClientActions;
             arguments->Managed->ClientInput = &ClientInput;
@@ -63,17 +64,32 @@ internal static unsafe class Bridge
     }
 
     [UnmanagedCallersOnly]
-    private static int ClientStart(DisplayInfo* displays, int count)
+    private static int ClientStart(uint ship, DisplayInfo* displays, int count)
     {
         try
         {
-            s_client = s_mods is null || s_sim is null ? null : ClientSession.Start(s_mods, displays, count, s_actions, s_sim.Commands);
+            s_client = s_mods is null || s_sim is null ? null : ClientSession.Start(s_mods, s_sim, new ShipId(ship), displays, count, s_actions);
             return s_client is null ? -1 : 0;
         }
         catch (Exception e)
         {
             Report("ClientStart", e);
             return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static bool ClientShowPage(byte* display, int displayLength, byte* page, int pageLength)
+    {
+        try
+        {
+            return s_client is not null
+                && s_client.Show(Encoding.UTF8.GetString(display, displayLength), Encoding.UTF8.GetString(page, pageLength));
+        }
+        catch (Exception e)
+        {
+            Report("ClientShowPage", e);
+            return false;
         }
     }
 

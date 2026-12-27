@@ -41,8 +41,9 @@ namespace encke::instruments
                   u32 frames_in_flight);
         void shutdown();
 
-        // The displays, for the mods whose pages they show.
-        static array<mods::wire::DisplayInfo, kMfds.size()> displays();
+        // The scene's displays, for the mods whose pages they show. Their names
+        // are the scene's.
+        static vector<mods::wire::DisplayInfo> displays(Scene const& scene);
 
         enum class Result
         {
@@ -52,11 +53,9 @@ namespace encke::instruments
         };
 
         // Draws this frame's from the scene as last updated, `seconds` after
-        // the last, the displays' pages by the mods. `next_pages` is how many
-        // pages on each display goes first; `loading`, whether more of the
-        // scene's models may be on their way.
-        Result update(Scene const& scene, f64 seconds, mods::ModHost const& mods,
-                      array<i32, kMfds.size()> const& next_pages, bool loading);
+        // the last, the displays' pages by the mods. `loading` is whether more
+        // of the scene's models may be on their way.
+        Result update(Scene const& scene, f64 seconds, mods::ModHost const& mods, bool loading);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;
@@ -77,5 +76,8 @@ namespace encke::instruments
         ImPlotContext* plot_    = nullptr;
         ImGuiVulkan    renderer_;
         Readings       readings_;
+
+        // What the mods drew this frame, for each of the scene's displays.
+        vector<mods::wire::DisplayFrame> pages_;
     };
 }

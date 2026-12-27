@@ -57,6 +57,18 @@ namespace encke
         ship      = entt::null;
         sensor    = entt::null;
         pilot_eye = {};
+        ship_id   = 0;
+        displays.clear();
+        mistake.clear();
+    }
+
+    void Scene::note_mistake(string const& what)
+    {
+        log::error("scene: %s", what.c_str());
+        if (mistake.empty())
+        {
+            mistake = what;
+        }
     }
 
     void Scene::add_star(f64vec3 const& position, Star const& star)
@@ -132,6 +144,35 @@ namespace encke
         }
         made_.push_back(root);
 
+        // The player at this computer is aboard the first ship that is theirs,
+        // and only its displays are drawn. By the model each is in.
+        bool const                          aboard = plan.players && ship == entt::null;
+        vector<vector<ModelSpawn::Display>> screens(plan.models.size());
+        if (aboard)
+        {
+            vector<f32vec2> sizes;
+            for (ShipPlan::Display const& display : plan.displays)
+            {
+                sizes.push_back(display.size);
+            }
+            vector<optional<instruments::Region>> const regions = instruments::lay_out(sizes);
+            for (size_t index = 0; index < plan.displays.size(); ++index)
+            {
+                ShipPlan::Display const& display = plan.displays[index];
+                if (!regions[index].has_value())
+                {
+                    note_mistake("there is no room to draw the ship's display " + display.name +
+                                 ": it has too many, or this one is too wide");
+                    continue;
+                }
+                displays.push_back(Display{.name = display.name, .region = *regions[index]});
+                screens[display.model].push_back(ModelSpawn::Display{.name   = display.name,
+                                                                     .screen = display.screen,
+                                                                     .region = *regions[index],
+                                                                     .size   = display.size});
+            }
+        }
+
         for (size_t index = 0; index < plan.models.size(); ++index)
         {
             ShipPlan::Model const& model = plan.models[index];
@@ -154,6 +195,7 @@ namespace encke
                 .shapes_ship      = root,
                 .indoors          = model.indoors,
                 .order            = (u64{plan.id} << 32u) + index,
+                .displays         = screens[index],
                 .attachments      = {},
                 .inside           = {},
             };
@@ -163,7 +205,8 @@ namespace encke
                 {
                     spawning.attachments.push_back({.node      = plan.models[other].node,
                                                     .model     = handles[other],
-                                                    .collision = plan.models[other].collision});
+                                                    .collision = plan.models[other].collision,
+                                                    .displays  = screens[other]});
                 }
             }
 
@@ -186,12 +229,12 @@ namespace encke
             light.reach     = lamp.indoors ? Light::Reach::Indoors : Light::Reach::Outdoors;
         }
 
-        // The player at this computer is aboard the first ship that is theirs.
-        if (!plan.players || ship != entt::null)
+        if (!aboard)
         {
             return;
         }
-        ship = root;
+        ship    = root;
+        ship_id = plan.id;
         if (plan.pilot_eye.has_value())
         {
             pilot_eye        = *plan.pilot_eye;
@@ -256,6 +299,7 @@ namespace encke
                                   .shapes_ship      = entt::null,
                                   .indoors          = indoors,
                                   .order            = 0,
+                                  .displays         = {},
                                   .attachments      = {},
                                   .inside           = {},
                               }));

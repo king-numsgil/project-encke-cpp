@@ -59,11 +59,16 @@ namespace encke::mods
 
         // Begins a game: new simulation halves of the mods, which put what is
         // in `scene` (--scene's names) into `world`, then, on all but a
-        // server, new client halves, which draw `displays`' pages. Both may be
-        // called again, for another game. False if a mod threw; fault() has
-        // it. `world` may be null, for tests whose engine never asks for it.
+        // server, new client halves, which draw the pages of `displays`, those
+        // of `ship`, by its id, 0 for none. Both may be called again, for
+        // another game. False if a mod threw; fault() has it. `world` may be
+        // null, for tests whose engine never asks for it.
         bool start_sim(string_view scene, World* world) const;
-        bool start_client(span<wire::DisplayInfo const> displays) const;
+        bool start_client(u32 ship, span<wire::DisplayInfo const> displays) const;
+
+        // Has one of those displays show a page, both by name, from the next
+        // step on. False if there is no such display or page.
+        bool show_page(string_view display, string_view page) const;
 
         // The player's input, each frame before its steps, and a step of the
         // simulation, into the ships of which goes what it decided. False as

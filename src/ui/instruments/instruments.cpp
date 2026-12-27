@@ -3,6 +3,7 @@
 #include "ui/instruments/instruments.hpp"
 
 #include "mods/mod_host.hpp"
+#include "render/scene.hpp"
 #include "ui/instruments/dome_hud.hpp"
 #include "ui/instruments/page_painter.hpp"
 
@@ -102,24 +103,22 @@ namespace encke::instruments
         }
     }
 
-    array<mods::wire::DisplayInfo, kMfds.size()> Instruments::displays()
+    vector<mods::wire::DisplayInfo> Instruments::displays(Scene const& scene)
     {
-        array<mods::wire::DisplayInfo, kMfds.size()> infos{};
-        for (size_t slot = 0; slot < kMfds.size(); ++slot)
+        vector<mods::wire::DisplayInfo> infos;
+        for (Scene::Display const& display : scene.displays)
         {
-            Mfd const& mfd = kMfds[slot];
-            infos[slot]    = mods::wire::DisplayInfo{
-                   .name        = mfd.screen.data(),
-                   .name_length = static_cast<i32>(mfd.screen.size()),
-                   .width       = static_cast<f32>(mfd.region.width) / display_scale(mfd.region),
-                   .height      = kDisplayUnits,
-            };
+            infos.push_back(mods::wire::DisplayInfo{
+                .name        = display.name.data(),
+                .name_length = static_cast<i32>(display.name.size()),
+                .width       = static_cast<f32>(display.region.width) / display_scale(display.region),
+                .height      = kDisplayUnits,
+            });
         }
         return infos;
     }
 
-    Instruments::Result Instruments::update(Scene const& scene, f64 seconds, mods::ModHost const& mods,
-                                            array<i32, kMfds.size()> const& next_pages, bool loading)
+    Instruments::Result Instruments::update(Scene const& scene, f64 seconds, mods::ModHost const& mods, bool loading)
     {
         optional<FlightData> const data = gather(scene);
         if (context_ == nullptr || !data.has_value())
@@ -136,18 +135,14 @@ namespace encke::instruments
             return Result::Nothing;
         }
 
-        array<mods::wire::DisplayFrame, kMfds.size()> pages{};
-        for (size_t slot = 0; slot < pages.size(); ++slot)
-        {
-            pages[slot].next_page = next_pages[slot];
-        }
+        pages_.assign(scene.displays.size(), mods::wire::DisplayFrame{});
         mods::wire::ShipData const live = ship_data(readings_.live);
         mods::wire::ShipData const held = ship_data(readings_.held);
         if (!mods.draw_client(mods::wire::ClientFrame{
                 .live          = &live,
                 .held          = &held,
-                .displays      = pages.data(),
-                .display_count = static_cast<i32>(pages.size()),
+                .displays      = pages_.data(),
+                .display_count = static_cast<i32>(pages_.size()),
             }))
         {
             return Result::Faulted;
@@ -165,13 +160,13 @@ namespace encke::instruments
         {
             bake(dome_text_height(kDome, *data->dome));
         }
-        for (size_t slot = 0; slot < pages.size(); ++slot)
+        for (size_t index = 0; index < pages_.size(); ++index)
         {
-            for (mods::wire::DrawCommand const& command : commands_of(pages[slot]))
+            for (mods::wire::DrawCommand const& command : commands_of(pages_[index]))
             {
                 if (command.kind == mods::wire::DrawKind::Text)
                 {
-                    bake(command.size * display_scale(kMfds[slot].region));
+                    bake(command.size * display_scale(scene.displays[index].region));
                 }
             }
         }
@@ -182,15 +177,15 @@ namespace encke::instruments
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0.0f, 0.0f});
-        for (size_t slot = 0; slot < kMfds.size(); ++slot)
+        for (size_t index = 0; index < pages_.size(); ++index)
         {
-            Region const& region = kMfds[slot].region;
+            Region const& region = scene.displays[index].region;
             ImGui::SetNextWindowPos(ImVec2{static_cast<f32>(region.x), static_cast<f32>(region.y)});
             ImGui::SetNextWindowSize(ImVec2{static_cast<f32>(region.width), static_cast<f32>(region.height)});
-            ImGui::PushStyleColor(ImGuiCol_WindowBg, pages[slot].back);
-            if (ImGui::Begin(string{kMfds[slot].screen}.c_str(), nullptr, kFlags))
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, pages_[index].back);
+            if (ImGui::Begin(scene.displays[index].name.c_str(), nullptr, kFlags))
             {
-                paint_page(*ImGui::GetWindowDrawList(), region, pages[slot]);
+                paint_page(*ImGui::GetWindowDrawList(), region, pages_[index]);
             }
             ImGui::End();
             ImGui::PopStyleColor();

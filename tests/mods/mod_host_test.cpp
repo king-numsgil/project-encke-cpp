@@ -105,11 +105,11 @@ namespace encke::mods
             .on_ground = flat_ground,
         };
 
-        // The displays at the pilot's seat.
+        // Displays at the pilot's seat and one at the copilot's.
         constexpr array<wire::DisplayInfo, 3> kDisplays{{
-            {.name = "seat_left", .name_length = 9, .width = 512.0f, .height = 512.0f},
-            {.name = "seat_centre", .name_length = 11, .width = 512.0f, .height = 512.0f},
-            {.name = "seat_right", .name_length = 10, .width = 512.0f, .height = 512.0f},
+            {.name = "pilot_left", .name_length = 10, .width = 486.0f, .height = 512.0f},
+            {.name = "pilot_centre", .name_length = 12, .width = 768.0f, .height = 512.0f},
+            {.name = "copilot_left", .name_length = 12, .width = 486.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -119,17 +119,15 @@ namespace encke::mods
                                   .boost = false, .assist = true};
         }
 
-        // One frame of a ship at `speed`, the left display going `next` pages
-        // on, and what the pages drew.
+        // One frame of a ship at `speed`, and what the pages drew.
         struct Frame
         {
             array<wire::DisplayFrame, kDisplays.size()> displays{};
             bool                                        drawn = false;
 
-            Frame(ModHost const& host, f64 speed, i32 next)
+            Frame(ModHost const& host, f64 speed)
             {
                 wire::ShipData const ship = ship_at(speed);
-                displays[0].next_page     = next;
                 drawn                     = host.draw_client(wire::ClientFrame{
                                         .live          = &ship,
                                         .held          = &ship,
@@ -162,8 +160,9 @@ namespace encke::mods
         // are made from.
         struct Flown
         {
-            static constexpr array<string_view, 6> kActions{
-                {"attitude", "boost", "strafe", "thrust", "toggle_flight_assist", "zoom"}};
+            static constexpr array<string_view, 9> kActions{
+                {"attitude", "boost", "next_page_centre", "next_page_left", "next_page_right", "strafe", "thrust",
+                 "toggle_flight_assist", "zoom"}};
 
             array<wire::ActionValue, kActions.size()> values{};
             wire::ShipStep                            ship{};
@@ -181,7 +180,7 @@ namespace encke::mods
                                     .name_length = static_cast<i32>(kActions[index].size())};
                 }
                 host.set_actions(names);
-                return host.start_sim(scene, nullptr) && host.start_client(kDisplays);
+                return host.start_sim(scene, nullptr) && host.start_client(1, kDisplays);
             }
 
             wire::ActionValue& action(string_view name)
@@ -261,24 +260,62 @@ namespace encke::mods
     TEST_CASE("a mod's pages draw what the engine reads back, and step round", "[mods]")
     {
         ModHost host;
-        REQUIRE(start(host, "good"));
+        REQUIRE(start(host, "game"));
         REQUIRE(Flown::begin(host));
 
-        // The guide's gauge asks for the left display; nobody for the other.
-        Frame const first{host, 12.5, 0};
+        // The guide's gauge puts itself on the pilot's left display; the
+        // copilot's has a page of its own.
+        Frame const first{host, 12.5};
         REQUIRE(first.drawn);
-        CHECK(first.text(0).contains("12.5"));
+        CHECK(first.text(0).contains("12.5m/s"));
         CHECK(first.displays[0].command_count > 1);
         CHECK(first.displays[0].commands[0].colour >> 24 == 255);
-        CHECK(first.displays[1].command_count == 0);
-        CHECK(first.displays[1].back == 0xff00'0000);
+        CHECK(first.text(2).contains("FLIGHT"));
 
-        // It is the only page there is, so the next is itself.
-        CHECK(Frame{host, 99.0, 1}.text(0).contains("99.0"));
-        // Another game.
+        // Two presses in one frame, from the gauge: round to the first, which
+        // is the game's flight page, and on to its drive page. Not before the
+        // step that hears of them, and on that display alone.
+        Flown flown;
+        flown.action("next_page_left").fired = 1;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.input(host));
+        CHECK(Frame{host, 12.5}.text(0).contains("12.5m/s"));
+        REQUIRE(flown.step(host));
+        Frame const stepped{host, 12.5};
+        CHECK(stepped.text(0).contains("DRIVE"));
+        CHECK(stepped.text(2).contains("FLIGHT"));
+
+        // Out of the seat the keys do nothing.
+        REQUIRE(flown.input(host, false));
+        REQUIRE(flown.step(host));
+        CHECK(Frame{host, 12.5}.text(0).contains("DRIVE"));
+
+        // By name, whichever seat it is at.
+        CHECK(host.show_page("copilot_left", "gauge:speed"));
+        CHECK_FALSE(host.show_page("copilot_left", "gauge:nothing"));
+        CHECK_FALSE(host.show_page("nowhere", "gauge:speed"));
+        flown.values = {};
+        REQUIRE(flown.step(host));
+        CHECK(Frame{host, 99.0}.text(2).contains("99.0"));
+
+        // Another game starts over.
         REQUIRE(Flown::begin(host));
-        CHECK(Frame{host, 7.0, 0}.text(0).contains("7.0"));
+        Frame const again{host, 7.0};
+        CHECK(again.text(0).contains("7.0m/s"));
+        CHECK(again.text(2).contains("FLIGHT"));
         CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a display that starts with a page no mod has stops the game", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "page_missing"));
+        CHECK_FALSE(Flown::begin(host));
+        CAPTURE(g_fault);
+        CHECK(g_fault.starts_with("System.IO.InvalidDataException: the display pilot_left of ship 1 starts with "
+                                  "\"forgetful:gone\""));
+        CHECK(complained("no mod has such a page"));
         CHECK(host.shutdown());
     }
 
@@ -480,13 +517,13 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "page_throws"));
         REQUIRE(Flown::begin(host));
-        CHECK(Frame{host, 50.0, 0}.drawn);
+        CHECK(Frame{host, 50.0}.drawn);
         CHECK(g_fault.empty());
 
-        CHECK_FALSE(Frame{host, 150.0, 0}.drawn);
+        CHECK_FALSE(Frame{host, 150.0}.drawn);
         CAPTURE(g_fault);
         CHECK(g_fault.starts_with("System.InvalidOperationException: too fast"));
-        CHECK(g_fault.contains("while drawing the page brittle:speed on seat_centre"));
+        CHECK(g_fault.contains("while drawing the page brittle:speed on pilot_centre"));
         CHECK(g_fault.contains("mod: brittle 1.2.3"));
         CHECK(g_fault.contains("BrittleMod.cs:line"));                  // where
         CHECK(g_fault.contains("System.ArgumentException: the cause"));   // the inner one

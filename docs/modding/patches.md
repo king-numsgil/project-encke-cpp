@@ -75,7 +75,7 @@ So a ship takes three kinds of file:
 
 | Folder | What it has |
 | --- | --- |
-| `ships/` | A kind of ship: the hull and its decks, its mass, where its pilot sits, and the **slots** it has for modules. |
+| `ships/` | A kind of ship: the hull and its decks, its mass, where its pilot sits, its displays, and the **slots** it has for modules. |
 | `modules/` | A **module**, which goes in a slot: its mass, its models if it is to be seen, its engines if it has any. |
 | `loadouts/` | A ship as it is equipped: its kind, and a module for each slot. |
 
@@ -165,5 +165,5 @@ its scenes.
 ## What cannot be done yet
 
 - Ships are there from the start of a game. None can come or go during it.
-- A second ship's displays show what yours shows.
+- A second ship's displays stay dark.
 - Modules cannot be changed during a game.

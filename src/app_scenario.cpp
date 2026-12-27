@@ -4,6 +4,7 @@
 
 #include "config/render.hpp"
 #include "core/log.hpp"
+#include "mods/mod_host.hpp"
 #include "physics/components.hpp"
 #include "physics/ship_flight.hpp"
 #include "render/pixels.hpp"
@@ -338,6 +339,16 @@ namespace encke
                 {
                     scene_.add_spot(to_vec(s.position), to_vec(s.target),
                                     f32vec3{s.colour[0], s.colour[1], s.colour[2]}, s.intensity, s.angle, s.radius);
+                    return StepResult::Done;
+                }
+                else if constexpr (std::is_same_v<S, scenario::ShowPage>)
+                {
+                    if (!mods_->show_page(s.display, s.page))
+                    {
+                        log::error("scenario: no display \"%s\" on the ship, or no page \"%s\"", s.display.c_str(),
+                                   s.page.c_str());
+                        return StepResult::Failed;
+                    }
                     return StepResult::Done;
                 }
                 else if constexpr (std::is_same_v<S, scenario::Walk>)

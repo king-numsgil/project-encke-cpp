@@ -39,7 +39,8 @@ public sealed class Shipyard(ModContext mod)
         double mass = ship.Mass;
         EnginesFile? engines = null;
         var models = new List<ShipModelPlan>();
-        AddModels(shipName, ship.Models, default, models);
+        Dictionary<string, int> places = AddModels(shipName, ship.Models, default, models);
+        ShipDisplayPlan[] displays = Displays(shipName, ship.Displays, places);
         foreach ((string slotName, SlotFile slot) in ship.Slots)
         {
             if (!fit.Modules.TryGetValue(slotName, out string? moduleId))
@@ -76,7 +77,7 @@ public sealed class Shipyard(ModContext mod)
             }
         }
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
-        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights), engines?.For(mass));
+        return new BuiltShip(new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays), engines?.For(mass));
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>
@@ -93,11 +94,26 @@ public sealed class Shipyard(ModContext mod)
             : throw new InvalidDataException($"\"{id}\" in {folder} is not an id such as base:torchship");
     }
 
-    // The models of the file `from`, whose mod's own files they name, `at` a
-    // place in the ship.
-    private void AddModels(string from, OrderedDictionary<string, ModelFile> parts, Vec3 at, List<ShipModelPlan> models)
+    // The displays of the file `from`, whose models came at `places` in the
+    // ship's list.
+    private static ShipDisplayPlan[] Displays(string from, OrderedDictionary<string, DisplayFile>? displays, Dictionary<string, int> places)
     {
-        // Where each came in the ship's list.
+        var plans = new List<ShipDisplayPlan>();
+        foreach ((string name, DisplayFile display) in displays ?? [])
+        {
+            if (!places.TryGetValue(display.Model, out int model))
+            {
+                throw new InvalidDataException($"{from}: the display \"{name}\" is in \"{display.Model}\", which is not one of its models: {string.Join(", ", places.Keys)}");
+            }
+            plans.Add(new ShipDisplayPlan(name, model, display.Screen, display.Width, display.Height, display.Page));
+        }
+        return [.. plans];
+    }
+
+    // The models of the file `from`, whose mod's own files they name, `at` a
+    // place in the ship. Returns where each came in the ship's list.
+    private Dictionary<string, int> AddModels(string from, OrderedDictionary<string, ModelFile> parts, Vec3 at, List<ShipModelPlan> models)
+    {
         var places = new Dictionary<string, int>();
         string owner = from[..from.IndexOf(':')];
         foreach ((string name, ModelFile model) in parts)
@@ -114,5 +130,6 @@ public sealed class Shipyard(ModContext mod)
             string file = model.File.Contains(':') ? model.File : $"{owner}:{model.File}";
             models.Add(new ShipModelPlan(mod.FindFile(file), model.Indoors, model.Collider, at, on, model.Node));
         }
+        return places;
     }
 }

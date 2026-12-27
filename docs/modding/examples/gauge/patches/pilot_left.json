@@ -1,0 +1,6 @@
+{
+    "target": "base:ships/vera_rubin.json",
+    "changes": [
+        { "op": "replace", "path": "/displays/pilot_left/page", "value": "gauge:speed" }
+    ]
+}

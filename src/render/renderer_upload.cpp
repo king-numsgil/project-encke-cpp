@@ -582,7 +582,7 @@ namespace encke
             {
                 morph_masks.z |= 32u;
                 texture_scale = f32vec4{1.0f};
-                view_screen   = instruments::uv_region(instruments::kMfds[object.display->slot].region);
+                view_screen   = object.display->region;
             }
             if (object.indoors)
             {

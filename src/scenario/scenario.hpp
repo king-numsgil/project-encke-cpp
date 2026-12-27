@@ -191,6 +191,15 @@ namespace encke::scenario
         f32           radius    = 20.0f;
     };
 
+    // Has a display of the ship the player is aboard show a page, whichever seat
+    // it is at: "copilot_left", say, and "base:drive". It stays until something
+    // else changes it. A display or a page there is none of fails the step.
+    struct ShowPage
+    {
+        string display;
+        string page;
+    };
+
     // Frozen, the octree selects and swaps nothing: what is on screen stays
     // while the camera moves, for looking at seams from where it did not
     // choose its chunks.
@@ -202,7 +211,8 @@ namespace encke::scenario
     struct Interactive {};
 
     using Step = std::variant<Settle, Capture, Camera, Fly, Wait, FreezeTerrain, ThawTerrain,
-                              Interactive, Settings, Spawn, Walk, Action, PlaceModel, PlaceLight>;
+                              Interactive, Settings, Spawn, Walk, Action, PlaceModel, PlaceLight,
+                              ShowPage>;
 
     struct Scenario
     {

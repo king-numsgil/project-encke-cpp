@@ -122,13 +122,13 @@ internal unsafe struct BootstrapArguments
 }
 
 /// <summary>
-/// One of the ship's displays.
+/// A display that the engine has a place to draw.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct DisplayInfo
 {
     /// <summary>
-    /// The screen its model names, such as seat_centre. Not terminated; read during the call.
+    /// Its ShipDisplay's, such as pilot_centre. Not terminated; read during the call.
     /// </summary>
     public byte* Name;
     /// <summary>
@@ -396,6 +396,42 @@ internal unsafe struct ShipLight
 }
 
 /// <summary>
+/// A display of a ship: a flat screen of one of its models, which shows pages.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipDisplay
+{
+    /// <summary>
+    /// Its own among the ship's, such as pilot_centre. Not terminated; read during the call.
+    /// </summary>
+    public byte* Name;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int NameLength;
+    /// <summary>
+    /// Which of the ship's models it is in, by its place in the list.
+    /// </summary>
+    public int Model;
+    /// <summary>
+    /// The screen that a node of that model names, such as seat_centre. As name.
+    /// </summary>
+    public byte* Screen;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int ScreenLength;
+    /// <summary>
+    /// Metres.
+    /// </summary>
+    public float Width;
+    /// <summary>
+    /// Metres.
+    /// </summary>
+    public float Height;
+}
+
+/// <summary>
 /// Where something looks from, in the ship's frame.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -543,6 +579,14 @@ internal unsafe struct ShipSpawn
     /// How many.
     /// </summary>
     public int LightCount;
+    /// <summary>
+    /// How many displays.
+    /// </summary>
+    public int DisplayCount;
+    /// <summary>
+    /// Its displays, or null for none.
+    /// </summary>
+    public ShipDisplay* Displays;
 }
 
 /// <summary>
@@ -845,7 +889,7 @@ internal unsafe struct DrawCommand
 }
 
 /// <summary>
-/// A display for one frame: what the pilot asked of it, and, filled in by .NET, what to draw.
+/// What to draw on a display for one frame, filled in by .NET.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct DisplayFrame
@@ -870,10 +914,6 @@ internal unsafe struct DisplayFrame
     /// The colour behind it all, as DrawCommand's.
     /// </summary>
     public uint Back;
-    /// <summary>
-    /// From the engine: how many pages on to go before drawing.
-    /// </summary>
-    public int NextPage;
 }
 
 /// <summary>
@@ -962,10 +1002,17 @@ internal unsafe struct ManagedApi
     /// </summary>
     public delegate* unmanaged<ClientInput*, int> ClientInput;
     /// <summary>
-    /// (displays, count) Starts new client halves of the mods, once the engine can draw and after
-    /// sim_start. Never on a server. Returns 0, or -1 if a mod threw, having called fault.
+    /// (ship, displays, count) Starts new client halves of the mods, once the engine can draw and
+    /// after sim_start. The displays are those of the ship the player is aboard, 0 for none. Never
+    /// on a server. Returns 0, or -1 if a mod threw, having called fault.
     /// </summary>
-    public delegate* unmanaged<DisplayInfo*, int, int> ClientStart;
+    public delegate* unmanaged<uint, DisplayInfo*, int, int> ClientStart;
+    /// <summary>
+    /// (display, display_length, page, page_length) Asks for a page on one of the displays
+    /// client_start named, both by name, from the next step on. For scenarios. False if there is no
+    /// such display or page.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, byte*, int, bool> ClientShowPage;
     /// <summary>
     /// (frame) Draws every display's page. Returns 0, or -1 if one threw, having called fault: the
     /// game stops then.
@@ -990,7 +1037,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x060731b082705f1e;
+    public const ulong Version = 0xd2006ed86ab80188;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1096,6 +1143,18 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipLight.Indoors", (byte*)&value.Indoors - start, 44);
         }
         {
+            ShipDisplay value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipDisplay)", Unsafe.SizeOf<ShipDisplay>(), 40);
+            Expect(errors, "ShipDisplay.Name", (byte*)&value.Name - start, 0);
+            Expect(errors, "ShipDisplay.NameLength", (byte*)&value.NameLength - start, 8);
+            Expect(errors, "ShipDisplay.Model", (byte*)&value.Model - start, 12);
+            Expect(errors, "ShipDisplay.Screen", (byte*)&value.Screen - start, 16);
+            Expect(errors, "ShipDisplay.ScreenLength", (byte*)&value.ScreenLength - start, 24);
+            Expect(errors, "ShipDisplay.Width", (byte*)&value.Width - start, 28);
+            Expect(errors, "ShipDisplay.Height", (byte*)&value.Height - start, 32);
+        }
+        {
             Viewpoint value = default;
             byte* start = (byte*)&value;
             Expect(errors, "sizeof(Viewpoint)", Unsafe.SizeOf<Viewpoint>(), 72);
@@ -1112,7 +1171,7 @@ internal static unsafe class WireLayout
         {
             ShipSpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 176);
+            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 184);
             Expect(errors, "ShipSpawn.Id", (byte*)&value.Id - start, 0);
             Expect(errors, "ShipSpawn.Owner", (byte*)&value.Owner - start, 4);
             Expect(errors, "ShipSpawn.Flown", (byte*)&value.Flown - start, 8);
@@ -1137,6 +1196,8 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipSpawn.Sensor", (byte*)&value.Sensor - start, 152);
             Expect(errors, "ShipSpawn.Lights", (byte*)&value.Lights - start, 160);
             Expect(errors, "ShipSpawn.LightCount", (byte*)&value.LightCount - start, 168);
+            Expect(errors, "ShipSpawn.DisplayCount", (byte*)&value.DisplayCount - start, 172);
+            Expect(errors, "ShipSpawn.Displays", (byte*)&value.Displays - start, 176);
         }
         {
             GroundPose value = default;
@@ -1245,7 +1306,6 @@ internal static unsafe class WireLayout
             Expect(errors, "DisplayFrame.CommandCount", (byte*)&value.CommandCount - start, 16);
             Expect(errors, "DisplayFrame.TextLength", (byte*)&value.TextLength - start, 20);
             Expect(errors, "DisplayFrame.Back", (byte*)&value.Back - start, 24);
-            Expect(errors, "DisplayFrame.NextPage", (byte*)&value.NextPage - start, 28);
         }
         {
             ClientFrame value = default;
@@ -1270,15 +1330,16 @@ internal static unsafe class WireLayout
         {
             ManagedApi value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ManagedApi)", Unsafe.SizeOf<ManagedApi>(), 64);
+            Expect(errors, "sizeof(ManagedApi)", Unsafe.SizeOf<ManagedApi>(), 72);
             Expect(errors, "ManagedApi.SimStart", (byte*)&value.SimStart - start, 0);
             Expect(errors, "ManagedApi.SimStep", (byte*)&value.SimStep - start, 8);
             Expect(errors, "ManagedApi.ClientActions", (byte*)&value.ClientActions - start, 16);
             Expect(errors, "ManagedApi.ClientInput", (byte*)&value.ClientInput - start, 24);
             Expect(errors, "ManagedApi.ClientStart", (byte*)&value.ClientStart - start, 32);
-            Expect(errors, "ManagedApi.ClientFrame", (byte*)&value.ClientFrame - start, 40);
-            Expect(errors, "ManagedApi.Shutdown", (byte*)&value.Shutdown - start, 48);
-            Expect(errors, "ManagedApi.Exit", (byte*)&value.Exit - start, 56);
+            Expect(errors, "ManagedApi.ClientShowPage", (byte*)&value.ClientShowPage - start, 40);
+            Expect(errors, "ManagedApi.ClientFrame", (byte*)&value.ClientFrame - start, 48);
+            Expect(errors, "ManagedApi.Shutdown", (byte*)&value.Shutdown - start, 56);
+            Expect(errors, "ManagedApi.Exit", (byte*)&value.Exit - start, 64);
         }
         return errors;
     }

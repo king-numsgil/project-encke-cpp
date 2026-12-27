@@ -69,9 +69,9 @@
         },
         {
             "name": "DisplayInfo",
-            "doc": "One of the ship's displays.",
+            "doc": "A display that the engine has a place to draw.",
             "fields": [
-                { "name": "name", "type": "utf8 const*", "doc": "The screen its model names, such as seat_centre. Not terminated; read during the call." },
+                { "name": "name", "type": "utf8 const*", "doc": "Its ShipDisplay's, such as pilot_centre. Not terminated; read during the call." },
                 { "name": "name_length", "type": "i32", "doc": "In bytes." },
                 { "name": "width", "type": "f32", "doc": "In a display's units, of which it is 512 high whatever its resolution." },
                 { "name": "height", "type": "f32", "doc": "In the same units: 512." }
@@ -160,6 +160,19 @@
             ]
         },
         {
+            "name": "ShipDisplay",
+            "doc": "A display of a ship: a flat screen of one of its models, which shows pages.",
+            "fields": [
+                { "name": "name", "type": "utf8 const*", "doc": "Its own among the ship's, such as pilot_centre. Not terminated; read during the call." },
+                { "name": "name_length", "type": "i32", "doc": "In bytes." },
+                { "name": "model", "type": "i32", "doc": "Which of the ship's models it is in, by its place in the list." },
+                { "name": "screen", "type": "utf8 const*", "doc": "The screen that a node of that model names, such as seat_centre. As name." },
+                { "name": "screen_length", "type": "i32", "doc": "In bytes." },
+                { "name": "width", "type": "f32", "doc": "Metres." },
+                { "name": "height", "type": "f32", "doc": "Metres." }
+            ]
+        },
+        {
             "name": "Viewpoint",
             "doc": "Where something looks from, in the ship's frame.",
             "fields": [
@@ -201,7 +214,9 @@
                 { "name": "pilot_eye", "type": "Viewpoint const*", "doc": "The pilot's, or null for a ship with no seat to fly from." },
                 { "name": "sensor", "type": "Viewpoint const*", "doc": "What the view domes show, or null." },
                 { "name": "lights", "type": "ShipLight const*", "doc": "Its lamps, or null for none." },
-                { "name": "light_count", "type": "i32", "doc": "How many." }
+                { "name": "light_count", "type": "i32", "doc": "How many." },
+                { "name": "display_count", "type": "i32", "doc": "How many displays." },
+                { "name": "displays", "type": "ShipDisplay const*", "doc": "Its displays, or null for none." }
             ]
         },
         {
@@ -312,14 +327,13 @@
         },
         {
             "name": "DisplayFrame",
-            "doc": "A display for one frame: what the pilot asked of it, and, filled in by .NET, what to draw.",
+            "doc": "What to draw on a display for one frame, filled in by .NET.",
             "fields": [
                 { "name": "commands", "type": "DrawCommand const*", "doc": "In the order to draw them. .NET's, and valid until its next frame." },
                 { "name": "text", "type": "utf8 const*", "doc": "Every text of the display, one after another. As commands." },
                 { "name": "command_count", "type": "i32", "doc": "How many commands." },
                 { "name": "text_length", "type": "i32", "doc": "In bytes." },
-                { "name": "back", "type": "u32", "doc": "The colour behind it all, as DrawCommand's." },
-                { "name": "next_page", "type": "i32", "doc": "From the engine: how many pages on to go before drawing." }
+                { "name": "back", "type": "u32", "doc": "The colour behind it all, as DrawCommand's." }
             ]
         },
         {
@@ -431,11 +445,23 @@
                 },
                 {
                     "name": "client_start",
-                    "doc": "Starts new client halves of the mods, once the engine can draw and after sim_start. Never on a server. Returns 0, or -1 if a mod threw, having called fault.",
+                    "doc": "Starts new client halves of the mods, once the engine can draw and after sim_start. The displays are those of the ship the player is aboard, 0 for none. Never on a server. Returns 0, or -1 if a mod threw, having called fault.",
                     "returns": "i32",
                     "parameters": [
+                        { "name": "ship", "type": "u32" },
                         { "name": "displays", "type": "DisplayInfo const*" },
                         { "name": "count", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "client_show_page",
+                    "doc": "Asks for a page on one of the displays client_start named, both by name, from the next step on. For scenarios. False if there is no such display or page.",
+                    "returns": "bool",
+                    "parameters": [
+                        { "name": "display", "type": "utf8 const*" },
+                        { "name": "display_length", "type": "i32" },
+                        { "name": "page", "type": "utf8 const*" },
+                        { "name": "page_length", "type": "i32" }
                     ]
                 },
                 {

@@ -3,6 +3,7 @@
 #include "assets/model.hpp"
 #include "render/camera.hpp"
 #include "render/components.hpp"
+#include "render/instrument_atlas.hpp"
 #include "world/bodies.hpp"
 #include "world/transform.hpp"
 
@@ -95,14 +96,28 @@ namespace encke
         // marker's comes from this and the node it is at.
         u64 order = 0;
 
+        // Its screens (ModelNode::screen) that are displays, and the region of
+        // the instruments' image each shows. `size` is what the ship's file
+        // says it measures, metres, checked against the mesh. A model an
+        // attachment or a marker brings has its own.
+        struct Display
+        {
+            string              name;
+            string              screen;
+            instruments::Region region;
+            f32vec2             size{0.0f};
+        };
+        vector<Display> displays;
+
         // Further models spawned at named nodes of this one, at its scale
         // and luminance: a placement node carrying no geometry of its own,
         // such as a ship's seat.
         struct Attachment
         {
-            string      node;
-            ModelHandle model;
-            Collision   collision = Collision::None;
+            string          node;
+            ModelHandle     model;
+            Collision       collision = Collision::None;
+            vector<Display> displays;
         };
         vector<Attachment> attachments;
 
@@ -154,6 +169,15 @@ namespace encke
             bool    indoors   = false; // lights only what is, and otherwise only what is not
         };
 
+        // A screen of one of its models that shows pages.
+        struct Display
+        {
+            string  name;
+            size_t  model = 0;     // into `models`
+            string  screen;        // ModelNode::screen there
+            f32vec2 size{0.0f};    // metres, across and up
+        };
+
         u32     id      = 0;       // from 1
         bool    players = false;   // it belongs to the player at this computer
         bool    flown   = false;   // by physics::ShipFlight
@@ -170,7 +194,8 @@ namespace encke
         optional<Transform> pilot_eye;
         optional<Transform> sensor;
 
-        vector<Lamp> lights;
+        vector<Lamp>    lights;
+        vector<Display> displays;
     };
 
     class Scene
@@ -272,6 +297,22 @@ namespace encke
         entt::entity ship = entt::null;
         Transform    pilot_eye;
 
+        // Its ShipPlan::id, 0 with no ship, and those of its displays there was
+        // room for in the instruments' image, in the plan's order. No other
+        // ship's are drawn.
+        struct Display
+        {
+            string              name;
+            instruments::Region region;
+        };
+        u32             ship_id = 0;
+        vector<Display> displays;
+
+        // What is wrong with a display the game gave that ship, the first such
+        // thing, or empty. A mod's mistake, for which the game is to stop. Some
+        // only show in update(), once a model has loaded.
+        string mistake;
+
         // The camera's pose as the scene, or the game in it, began.
         Transform start_camera;
 
@@ -305,6 +346,9 @@ namespace encke
         // Every factor 1, so the maps are the material. Metalness comes from
         // the map too: a set without one is a dielectric.
         entt::entity add(MeshHandle mesh, f64vec3 position, f64vec3 scale, MaterialHandle material);
+
+        // Keeps the first, and logs each.
+        void note_mistake(string const& what);
 
         // The nodes of `model` under `root`, as `spawn` asks.
         void instantiate(entt::entity root, Model const& model, ModelSpawn const& spawn);

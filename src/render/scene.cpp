@@ -34,6 +34,9 @@ namespace encke
         sensor    = entt::null;
         ship      = entt::null;
         pilot_eye = {};
+        ship_id   = 0;
+        displays.clear();
+        mistake.clear();
 
         MeshData data;
         build_cube(data.vertices, data.indices);

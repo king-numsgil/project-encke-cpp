@@ -417,6 +417,11 @@ namespace encke
             }
             renderer_.set_terrain_palette(terrain_.palette());
             scene_.update(seconds, assets_);
+            if (stop_for_mistake())
+            {
+                running = false;
+                continue;
+            }
 
             // Colliders for model parts spawned by the update, at the world
             // transforms it composed, before the next frame's step. All at
@@ -430,9 +435,7 @@ namespace encke
             draw_ui();
             using Instruments = instruments::Instruments;
             Instruments::Result const instruments =
-                instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta, *mods_, next_pages_,
-                                    !assets_.idle());
-            next_pages_.fill(0);
+                instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta, *mods_, !assets_.idle());
             if (instruments == Instruments::Result::Faulted)
             {
                 stop_for_fault();

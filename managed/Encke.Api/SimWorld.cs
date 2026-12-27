@@ -24,6 +24,9 @@ public sealed unsafe class SimWorld
     /// <summary>Which scene the game starts in: <c>space</c>, or <c>field</c>, which has terrain, a Sun and a Moon already.</summary>
     public string Scene { get; }
 
+    /// <summary>The displays of the ships added.</summary>
+    internal ShipDisplays Displays { get; } = new();
+
     /// <summary>Adds a star.</summary>
     /// <param name="star">What and where.</param>
     /// <exception cref="ArgumentException">A number makes no sense.</exception>
@@ -122,6 +125,8 @@ public sealed unsafe class SimWorld
         Check(Positive(ship.Mass) && double.IsFinite(ship.Luminance), "a ship", ship);
         Check(state.Pose.Position.IsFinite && state.Pose.Rotation.IsUnit && state.Velocity.IsFinite && state.Spin.IsFinite, "a ship", state);
         CheckModels(ship.Models);
+        IReadOnlyList<ShipDisplayPlan> screens = ship.Displays ?? [];
+        CheckDisplays(screens, ship.Models.Count);
 
         var lights = new ShipLight[ship.Lights?.Count ?? 0];
         for (int i = 0; i < lights.Length; ++i)
@@ -144,41 +149,53 @@ public sealed unsafe class SimWorld
 
         // Every name, one after another.
         var text = new List<byte>();
-        var lengths = new (int File, int Node)[ship.Models.Count];
-        for (int i = 0; i < lengths.Length; ++i)
+        (int At, int Length) Put(string name)
         {
-            byte[] file = Encoding.UTF8.GetBytes(ship.Models[i].File);
-            byte[] node = Encoding.UTF8.GetBytes(ship.Models[i].Node ?? "");
-            text.AddRange(file);
-            text.AddRange(node);
-            lengths[i] = (file.Length, node.Length);
+            byte[] bytes = Encoding.UTF8.GetBytes(name);
+            text.AddRange(bytes);
+            return (text.Count - bytes.Length, bytes.Length);
         }
+        var modelNames = ship.Models.Select(m => (File: Put(m.File), Node: Put(m.Node ?? ""))).ToArray();
+        var displayNames = screens.Select(d => (Name: Put(d.Name), Screen: Put(d.Screen))).ToArray();
 
         Viewpoint eye = View(ship.PilotEye);
         Viewpoint sensor = View(ship.Sensor);
-        var models = new ShipModel[lengths.Length];
+        var models = new ShipModel[modelNames.Length];
+        var displays = new Wire.ShipDisplay[displayNames.Length];
         fixed (byte* names = text.ToArray())
         fixed (ShipModel* first = models)
         fixed (ShipLight* firstLight = lights) // null for an empty array
+        fixed (Wire.ShipDisplay* firstDisplay = displays)
         {
-            byte* at = names;
             for (int i = 0; i < models.Length; ++i)
             {
                 ShipModelPlan model = ship.Models[i];
                 models[i] = new ShipModel
                 {
-                    File = at,
-                    FileLength = lengths[i].File,
+                    File = names + modelNames[i].File.At,
+                    FileLength = modelNames[i].File.Length,
                     On = model.On ?? -1,
-                    Node = at + lengths[i].File,
-                    NodeLength = lengths[i].Node,
+                    Node = names + modelNames[i].Node.At,
+                    NodeLength = modelNames[i].Node.Length,
                     Collider = (ColliderKind)model.Collider,
                     Indoors = model.Indoors,
                     X = model.At.X,
                     Y = model.At.Y,
                     Z = model.At.Z,
                 };
-                at += lengths[i].File + lengths[i].Node;
+            }
+            for (int i = 0; i < displays.Length; ++i)
+            {
+                displays[i] = new Wire.ShipDisplay
+                {
+                    Name = names + displayNames[i].Name.At,
+                    NameLength = displayNames[i].Name.Length,
+                    Model = screens[i].Model,
+                    Screen = names + displayNames[i].Screen.At,
+                    ScreenLength = displayNames[i].Screen.Length,
+                    Width = (float)screens[i].Width,
+                    Height = (float)screens[i].Height,
+                };
             }
 
             var spawn = new ShipSpawn
@@ -207,10 +224,14 @@ public sealed unsafe class SimWorld
                 Sensor = ship.Sensor is null ? null : &sensor,
                 Lights = firstLight,
                 LightCount = lights.Length,
+                DisplayCount = displays.Length,
+                Displays = firstDisplay,
             };
             Engine.AddShip(&spawn);
         }
-        return new ShipId(++_ships);
+        var id = new ShipId(++_ships);
+        Displays.Add(id, screens);
+        return id;
     }
 
     /// <summary>
@@ -270,6 +291,26 @@ public sealed unsafe class SimWorld
                 {
                     throw new ArgumentException($"{model.File} is attached to a model, so it needs the name of a node there");
                 }
+            }
+        }
+    }
+
+    private static void CheckDisplays(IReadOnlyList<ShipDisplayPlan> displays, int models)
+    {
+        var names = new HashSet<string>();
+        foreach (ShipDisplayPlan display in displays)
+        {
+            if (string.IsNullOrEmpty(display.Name) || !names.Add(display.Name))
+            {
+                throw new ArgumentException($"each of a ship's displays needs a name of its own, not \"{display.Name}\"");
+            }
+            if (display.Model < 0 || display.Model >= models || string.IsNullOrEmpty(display.Screen))
+            {
+                throw new ArgumentException($"the display {display.Name} must be a screen of one of the ship's models");
+            }
+            if (!Positive(display.Width) || !Positive(display.Height))
+            {
+                throw new ArgumentException($"the display {display.Name} cannot measure {display.Width} by {display.Height} m");
             }
         }
     }

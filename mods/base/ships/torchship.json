@@ -45,6 +45,21 @@
         "engines": { "fits": "torchship_engines", "at": [0, 0, 0] }
     },
 
+    // Its displays. "model" is one of the models above and "screen" what a node
+    // of that model's file calls itself: both seats have the same three. "width"
+    // and "height" are the screen's own, in metres, and give pages their
+    // proportions. "page" is what it shows as the game begins: a mod's id, a
+    // colon, and the page's name. Without one it is blank.
+    "displays": {
+        "pilot_left":      { "model": "pilot_seat", "screen": "seat_left",   "width": 0.125, "height": 0.125, "page": "base:drive" },
+        "pilot_centre":    { "model": "pilot_seat", "screen": "seat_centre", "width": 0.125, "height": 0.125, "page": "base:flight" },
+        "pilot_right":     { "model": "pilot_seat", "screen": "seat_right",  "width": 0.125, "height": 0.125, "page": "base:standby" },
+
+        "tactical_left":   { "model": "tactical_seat", "screen": "seat_left",   "width": 0.125, "height": 0.125, "page": "base:flight" },
+        "tactical_centre": { "model": "tactical_seat", "screen": "seat_centre", "width": 0.125, "height": 0.125, "page": "base:drive" },
+        "tactical_right":  { "model": "tactical_seat", "screen": "seat_right",  "width": 0.125, "height": 0.125, "page": "base:standby" }
+    },
+
     // The middle of the pilot's view dome, facing the way the seat does.
     "pilot_eye": { "at": [0, 26.712, 1.459], "ahead": [0, 0, 1], "up": [0, 1, 0] },
 

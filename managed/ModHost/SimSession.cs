@@ -14,6 +14,9 @@ internal sealed unsafe class SimSession
     /// <summary>What the client halves send.</summary>
     public CommandQueue Commands { get; } = new();
 
+    /// <summary>What the ships' displays show.</summary>
+    public ShipDisplays Displays { get; private set; } = new();
+
     /// <summary>Creates every mod's <see cref="ISimMod"/>, in load order, which build the world between them.</summary>
     /// <param name="mods">The mods.</param>
     /// <param name="scene">Which scene to start in.</param>
@@ -22,6 +25,8 @@ internal sealed unsafe class SimSession
     {
         var session = new SimSession(mods);
         var world = new SimWorld(scene);
+        session.Displays = world.Displays;
+        session.Displays.Listen(session.Commands);
         foreach (ModHalf half in mods.SimHalves)
         {
             try

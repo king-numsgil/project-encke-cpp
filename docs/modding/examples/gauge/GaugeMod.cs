@@ -8,9 +8,9 @@ public sealed class GaugeClientMod : IClientMod
 {
     public void OnClientStart(ClientContext context)
     {
-        // To everyone else the page is "gauge:speed".
+        // To everyone else the page is "gauge:speed". The patch in patches/
+        // puts it on the pilot's left display.
         context.Displays.Register("speed", new SpeedPage());
-        context.Displays.ShowAtStart("seat_left", "gauge:speed");
     }
 }
 

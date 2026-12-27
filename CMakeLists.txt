@@ -655,6 +655,7 @@ add_executable(encke_tests
     tests/platform/input_log_test.cpp
     tests/render/camera_test.cpp
     tests/render/gltf_test.cpp
+    tests/render/instrument_atlas_test.cpp
     tests/render/scene_models_test.cpp
     tests/render/seat_camera_test.cpp
     tests/render/shadows_test.cpp

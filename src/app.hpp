@@ -163,6 +163,10 @@ namespace encke
         // user's folder otherwise. Only the first counts.
         void stop_for_fault();
 
+        // The same if the scene found a mistake in what the mods gave it
+        // (Scene::mistake). Whether it did.
+        bool stop_for_mistake();
+
         // What the engine was doing, a line for each thing.
         string describe_state() const;
 
@@ -262,12 +266,8 @@ namespace encke
         vector<mods::wire::ActionValue> action_values_;
         vector<mods::wire::ShipStep>    ship_steps_;
 
-        // The ship's displays and the dome's overlay, and how many pages on
-        // each display was asked to go this frame.
-        instruments::Instruments                  instruments_;
-        array<i32, instruments::kMfds.size()> next_pages_{};
-        static_assert(std::tuple_size_v<decltype(input::EngineActions::next_page)> == instruments::kMfds.size(),
-                      "one next_page action per display, in input::EngineActions and the bindings");
+        // The ship's displays and the dome's overlay.
+        instruments::Instruments instruments_;
 
         StatsWindow stats_;
         bool        show_ui_    = true;
