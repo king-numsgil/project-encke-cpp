@@ -26,12 +26,20 @@ internal sealed class ShipSignals(List<ShipUpdate>? changes = null)
     public ShipGauges Gauges { get; } = new(changes);
     public ShipDisplays Displays { get; } = new(changes);
 
+    // Looked up, and never gone through.
+    private readonly Dictionary<ShipId, Gauge[][]> _glows = [];
+
+    /// <summary>For each of a ship's materials that glow, in the order of its plan, the gauge of all of it or the four of its quarters.</summary>
+    public ReadOnlySpan<Gauge[]> GlowsOf(ShipId ship) => _glows.TryGetValue(ship, out Gauge[][]? glows) ? glows : [];
+
     public void Add(
-        ShipId ship, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes)
+        ShipId ship, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes,
+        IReadOnlyList<ShipGlowPlan>? glows = null)
     {
         Knobs.Add(ship, knobs);
         Gauges.Add(ship, gauges);
         Displays.Add(ship, displays, domes, Knobs, Gauges);
+        _glows.Add(ship, [.. (glows ?? []).Select(g => g.Gauges.Select(n => Gauges.Find(ship, n)!).ToArray())]);
     }
 }
 
@@ -55,10 +63,11 @@ internal sealed class ShipBus
 
     /// <summary>Puts a ship on it, at both ends.</summary>
     public void Add(
-        ShipId ship, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes)
+        ShipId ship, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes,
+        IReadOnlyList<ShipGlowPlan>? glows = null)
     {
-        Sim.Add(ship, knobs, gauges, displays, domes);
-        Client.Add(ship, knobs, gauges, displays, domes);
+        Sim.Add(ship, knobs, gauges, displays, domes, glows);
+        Client.Add(ship, knobs, gauges, displays, domes, glows);
     }
 
     /// <summary>Takes the panels' changes from now on. Before the queue is sealed.</summary>

@@ -122,7 +122,7 @@ from `canvas.Knobs`, the knobs of the panel it is on, or any others it finds by 
 
 A panel shows one page and has no tabs, unless the ship's file gives it `pages`: the full
 names of those it has tabs for, its first `page` among them. The pilot's left control panel
-does, so `dimmer` puts a page of its own there, a tab beside the power's, with the last line
+does, so `dimmer` puts a page of its own there, a tab beside the power's and the cooling's, with the last line
 of its patch:
 
 ```json
@@ -138,6 +138,25 @@ A display, or a dome in the ship's `domes`, may have a list called `power`: the 
 gauges that must all be on for it to be lit. A gauge is on while it is over 0. One without
 the list is always lit. The Vera Rubin's displays want their seat's switch and
 `avionics_live`, a gauge of her power system.
+
+## Something that glows
+
+A material can glow by how hot a gauge says it is, in kelvin. This is the Vera Rubin's
+radiator skin, in her file:
+
+```json
+"glows": {
+    "skin": { "model": "hull", "material": "VR_Skin_Hot", "gauges": ["hull_1", "hull_2", "hull_1", "hull_2"], "luminance": 10000 }
+}
+```
+
+`material` is its name in the model's glTF, where it needs an emission map: a mask over the
+glow, white where all of it shows. `gauges` is one for the whole material, or four for the
+quarters around the ship, at +X -Z, -X -Z, -X +Z and +X +Z. `luminance` is how bright it is
+at 1834 K, in candela a square metre. The model must be one that is not `on` another.
+
+A mod's system sets such a gauge as any other. The two above are the cooling's, in
+`mods/base/Cooling`, and `CoolingNames` has the rest of what it says.
 
 A knob or gauge that is not declared, or a start that is not one of the positions, stops the
 game as it begins, with a report that names it.

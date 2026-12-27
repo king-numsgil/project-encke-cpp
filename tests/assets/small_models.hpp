@@ -47,7 +47,7 @@ namespace encke::small_models
                 << R"({ "asset": { "version": "2.0" }, "scene": 0, "scenes": [{ "nodes": [)" << roots
                 << R"(] }], "nodes": [)" << nodes << R"(],
                     "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
-                    "materials": [{ "pbrMetallicRoughness": {
+                    "materials": [{ "name": "Skin", "pbrMetallicRoughness": {
                         "baseColorTexture": { "index": 0 }, "metallicRoughnessTexture": { "index": 0 } } }],
                     "textures": [{ "source": 0 }],
                     "images": [{ "uri": ")"

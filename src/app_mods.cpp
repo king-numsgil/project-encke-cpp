@@ -115,7 +115,16 @@ namespace encke
                     .displays  = {},
                     .domes     = {},
                     .pilot_model = ship.pilot_model >= 0 ? optional{static_cast<size_t>(ship.pilot_model)} : nullopt,
+                    .glows       = {},
                 };
+                for (wire::ShipGlow const& glow : span{ship.glows, static_cast<size_t>(ship.glow_count)})
+                {
+                    plan.glows.push_back(ShipPlan::HotMaterial{
+                        .model     = static_cast<size_t>(glow.model),
+                        .material  = text(glow.material, glow.material_length),
+                        .luminance = glow.luminance,
+                    });
+                }
                 for (wire::ShipDome const& dome : span{ship.domes, static_cast<size_t>(ship.dome_count)})
                 {
                     plan.domes.push_back(static_cast<size_t>(dome.model));

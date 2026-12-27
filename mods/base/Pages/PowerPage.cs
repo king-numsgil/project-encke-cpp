@@ -38,7 +38,7 @@ internal sealed class PowerPage : IDisplayPage
         Row(canvas, 0, "USABLE");
         canvas.Text(right, RowsTop, $"{PowerFormat.Read(in ship, PowerNames.Usable) / 1e9:F1} GJ", Style.TextHeight, Style.Text, TextAlign.Right);
         Row(canvas, 1, "DRAW");
-        canvas.Text(right, RowsTop + Style.Row, $"{PowerFormat.Read(in ship, PowerNames.Draw) / 1000:F0} kW", Style.TextHeight, Style.Text, TextAlign.Right);
+        canvas.Text(right, RowsTop + Style.Row, PowerFormat.Watts(PowerFormat.Read(in ship, PowerNames.Draw)), Style.TextHeight, Style.Text, TextAlign.Right);
         Row(canvas, 2, "LASTS");
         PowerFormat.Time(canvas, right, RowsTop + 2 * Style.Row, PowerFormat.Read(in ship, PowerNames.Lasts), Style.TextHeight, TextAlign.Right);
         Row(canvas, 3, "CELLS");

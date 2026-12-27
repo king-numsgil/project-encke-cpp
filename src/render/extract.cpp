@@ -136,6 +136,7 @@ namespace encke
                                                    ? registry.try_get<ViewScreen>(entity)
                                                    : nullptr;
 
+            Glow const* const       glow    = registry.try_get<Glow>(entity);
             InstrumentScreen const* display = registry.try_get<InstrumentScreen>(entity);
             if (display != nullptr && !display->lit)
             {
@@ -164,6 +165,7 @@ namespace encke
                 .screen        = screen != nullptr ? optional<ViewScreen>{*screen} : nullopt,
                 .indoors       = indoors,
                 .display       = display != nullptr ? optional<InstrumentScreen>{*display} : nullopt,
+                .glow          = glow != nullptr ? optional<Glow>{*glow} : nullopt,
                 .ship          = ship_of(entity),
             });
         }

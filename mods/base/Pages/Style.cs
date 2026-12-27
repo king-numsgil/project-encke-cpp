@@ -10,6 +10,7 @@ internal static class Style
     public static readonly Colour Text = new(195, 249, 255);
     public static readonly Colour Dim = new(110, 150, 158);
     public static readonly Colour Warning = new(255, 158, 63);
+    public static readonly Colour Danger = new(255, 84, 72);
     public static readonly Colour Good = new(108, 255, 124);
     public static readonly Colour Back = new(4, 10, 12);
 

@@ -1,0 +1,77 @@
+// The Vera Rubin's cooling, from her panel and from outside: a pump started on frozen
+// lithium, both loops heated and flowing, the hull hot after two minutes of boost, and
+// then with a loop lost, when half of it goes dark. The power comes first, by knob.
+// Physics steps once a frame, so the captures repeat.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // All four banks, tied, and the displays.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bus_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "ON" },
+        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
+        { "op": "knob", "knob": "bus_b", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "PRE" },
+        { "op": "knob", "knob": "bank_3", "to": "PRE" },
+        { "op": "knob", "knob": "bank_4", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "ON" },
+        { "op": "knob", "knob": "bank_3", "to": "ON" },
+        { "op": "knob", "knob": "bank_4", "to": "ON" },
+        { "op": "knob", "knob": "avionics_a", "to": "ON" },
+        { "op": "knob", "knob": "torch_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+
+        // The panel's other tab, by touch, and pump 1 too soon.
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 46.9, "up": -34.5 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "wait", "frames": 600 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "look", "left": 44, "up": -27 },
+        { "op": "capture", "file": "frozen.png" },
+
+        // Molten, and all four pumps.
+        { "op": "knob", "knob": "cooling_reset", "to": "RESET" },
+        { "op": "knob", "knob": "loop_2", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "knob", "knob": "pump_2", "to": "ON" },
+        { "op": "knob", "knob": "pump_3", "to": "ON" },
+        { "op": "knob", "knob": "pump_4", "to": "ON" },
+        { "op": "capture", "file": "flowing.png" },
+
+        // Two minutes boosted, for a hot hull.
+        { "op": "action", "action": "boost", "hold": true },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 7200, "hold": true },
+        { "op": "capture", "file": "boosted.png" },
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [25, 24, -36], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "hot.png" },
+        // The door and the panels on the side of +Z, and where the quarters meet.
+        { "op": "camera", "position": [-9, 20, 27], "target": [0, 14, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "hot_door.png" },
+
+        // Loop 1 lost. At 5 pulses a second the other half stays as hot, and its own
+        // two quarters cool.
+        { "op": "knob", "knob": "pump_1", "to": "OFF" },
+        { "op": "knob", "knob": "pump_2", "to": "OFF" },
+        { "op": "action", "action": "boost", "value": [0] },
+        { "op": "set", "movement": "seat" },
+        { "op": "action", "action": "thrust", "value": [0.5], "frames": 5400, "hold": true },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 44, "up": -27 },
+        { "op": "capture", "file": "half.png" },
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [25, 24, -36], "target": [0, 17, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "half_dark.png" },
+        { "op": "camera", "position": [-9, 20, 27], "target": [0, 14, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "half_dark_door.png" }
+    ]
+}

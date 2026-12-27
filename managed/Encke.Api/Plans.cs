@@ -134,6 +134,27 @@ public sealed record ShipDisplayPlan(
 /// <param name="Power">The knobs and gauges, by name, that must all be on for it to be lit. A gauge is on while it is over 0.</param>
 public sealed record ShipDomePlan(int Model, IReadOnlyList<string> Power);
 
+/// <summary>
+/// A material of a ship that glows by how hot it is, such as a radiator's. The model's
+/// file gives it an emission map, which is a mask over the glow; without one it stays
+/// dark. It lights nothing around it.
+/// </summary>
+/// <param name="Model">The model it is in, by its place in <see cref="ShipPlan.Models"/>, one that is not attached to another.</param>
+/// <param name="Material">
+/// The material's name in that model's file. One that nothing drawn there has stops the
+/// game once the model has loaded, on the player's own ship.
+/// </param>
+/// <param name="Gauges">
+/// The gauges, by name, that say how hot it is, in kelvin: one for all of it, or four,
+/// for the quarters around the model's +Y between its axes, at +X -Z, -X -Z, -X +Z and
+/// +X +Z.
+/// </param>
+/// <param name="Luminance">
+/// How bright it is at 1834 K, in candela a square metre: twice that at 2000 K, and a
+/// 128th of it at 1000 K. White paint in the Sun has some 30000.
+/// </param>
+public sealed record ShipGlowPlan(int Model, string Material, IReadOnlyList<string> Gauges, double Luminance);
+
 /// <summary>A knob of a ship: a switch, a selector.</summary>
 /// <param name="Name">Its own among the ship's, such as <c>pilot_mfd_power</c>.</param>
 /// <param name="Label">What a panel writes beside it.</param>
@@ -153,11 +174,12 @@ public sealed record KnobPlan(string Name, string Label, IReadOnlyList<string> P
 /// <param name="Knobs">Its knobs, or null for none.</param>
 /// <param name="PilotModel">The model that is the pilot's seat, by its place in <paramref name="Models"/>: sitting there, a player can touch its displays. Null for none.</param>
 /// <param name="Gauges">The names of its gauges, which its systems set and its pages read, or null for none. No knob has the name of one.</param>
+/// <param name="Glows">Its materials that glow by how hot they are, or null for none.</param>
 public sealed record ShipPlan(
     double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     IReadOnlyList<ShipLightPlan>? Lights = null, IReadOnlyList<ShipDisplayPlan>? Displays = null,
     IReadOnlyList<ShipDomePlan>? Domes = null, IReadOnlyList<KnobPlan>? Knobs = null, int? PilotModel = null,
-    IReadOnlyList<string>? Gauges = null);
+    IReadOnlyList<string>? Gauges = null, IReadOnlyList<ShipGlowPlan>? Glows = null);
 
 /// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
 /// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>

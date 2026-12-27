@@ -111,8 +111,8 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   dark the sensor is not drawn.
 - A **panel** is a display with a list of `knobs`: the two on each front seat's
   armrests, always lit, and the pilot's left control panel. It has tabs only if the
-  ship's file gives it `pages`, as it does the control panel, and for those alone. It
-  shows only pages registered for panels.
+  ship's file gives it `pages`, as it does the control panel, POWER and COOLING, and for
+  those alone. It shows only pages registered for panels.
 - Each display has a **tab** for each page along its bottom edge, so a page has 460 of
   the 512 units. Those there is no room for are reached by one tab back and one on.
 - **Pointing** (`render/pointing`, `App::pointed_at`) is a ray from the eye: through the

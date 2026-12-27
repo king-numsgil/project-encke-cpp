@@ -361,6 +361,7 @@ namespace encke
                     .roughness = material.roughness,
                     .metallic  = material.metallic,
                     .emissive  = material.emissive,
+                    .material_name = material.name,
                     .collision = std::move(collision),
                     .quad      = quad,
                 });

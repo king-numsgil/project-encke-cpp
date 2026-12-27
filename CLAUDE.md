@@ -83,7 +83,7 @@ design changes: a new decision, a gap closed or found.
 | `docs/scene-and-assets.md` | the registry and the extract, transforms, assets and streaming, textures and UVs, glTF, the test scene |
 | `docs/input.md` | joysticks and the HOTAS, the probe, the device monitor and its JSONL log, the action layer: controls, bindings, modifiers, triggers, contexts, layered binding files; the bindings editor |
 | `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, knobs, panels and touch, the shared image, the star angles, the marker arrows |
-| `docs/ship-systems.md` | the bus that a ship's panels and systems talk through, gauges; power: banks, buses, the start, what trips |
+| `docs/ship-systems.md` | the bus that a ship's panels and systems talk through, gauges; power: banks, buses, the start, what trips; cooling: loops, pumps, the hull's heat |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
 | `docs/mods.md` | .NET in the engine: starting and ending it, the boundary and its generator, loading mods, building the C# |

@@ -5,7 +5,7 @@ using Encke.Base.World;
 namespace Encke.Base;
 
 /// <summary>
-/// The game's rules: so far, what is in the world as it begins, a ship's power, who
+/// The game's rules: so far, what is in the world as it begins, a ship's power and cooling, who
 /// flies it and what its engines do about it. With several players only the host runs
 /// this, for all of them.
 /// </summary>
@@ -47,6 +47,7 @@ public sealed class BaseSimMod : ISimMod
                 continue;
             }
             flying.Power?.Step(ship, step.Seconds);
+            flying.Cooling?.Step(ship, step.Seconds);
             if (ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 })
             {
                 // The seat's controls go through the avionics, and flight assist

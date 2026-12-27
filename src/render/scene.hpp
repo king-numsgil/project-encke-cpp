@@ -115,6 +115,16 @@ namespace encke
         // off (DomePower); none for one that cannot. Likewise its own.
         optional<u32> dome;
 
+        // Its materials that glow by how hot they are (Glow), by their names in
+        // its file. An attachment or a marker brings none.
+        struct HotMaterial
+        {
+            string material;
+            u32    index     = 0;      // among the ship's
+            f32    luminance = 1.0f;   // Glow's
+        };
+        vector<HotMaterial> glows;
+
         // Further models spawned at named nodes of this one, at its scale
         // and luminance: a placement node carrying no geometry of its own,
         // such as a ship's seat.
@@ -208,6 +218,16 @@ namespace encke
         // that is the pilot's seat, whose displays they can touch.
         vector<size_t>   domes;
         optional<size_t> pilot_model;
+
+        // Materials that glow by how hot they are, each in a model that is not
+        // on another.
+        struct HotMaterial
+        {
+            size_t model = 0;          // into `models`
+            string material;           // its name in that model's file
+            f32    luminance = 1.0f;   // Glow's
+        };
+        vector<HotMaterial> glows;
     };
 
     class Scene
@@ -327,7 +347,12 @@ namespace encke
         // Each does until this says otherwise.
         void set_lit(span<u8 const> displays_lit, span<u8 const> domes_lit);
 
-        // What is wrong with a display the game gave that ship, the first such
+        // How many of its materials glow, and how hot each is: Glow::kelvin, in
+        // their order. Cold until this says otherwise.
+        u32  glows = 0;
+        void set_glows(span<f32vec4 const> kelvin);
+
+        // What is wrong with a display or a glow the game gave that ship, the first such
         // thing, or empty. A mod's mistake, for which the game is to stop. Some
         // only show in update(), once a model has loaded.
         string mistake;

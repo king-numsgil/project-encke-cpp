@@ -23,10 +23,6 @@ namespace Encke.Base.Power;
 /// </remarks>
 public sealed class PowerSystem
 {
-    // Ten times a second. A knob that is turned counts at once, and the ticks go on
-    // from there: so what follows a press comes out the same whenever it came.
-    private const int StepsPerTick = 6;
-
     private sealed class Bank
     {
         public Knob Knob = null!;
@@ -58,10 +54,7 @@ public sealed class PowerSystem
     private Knob _reset = null!;
     private Knob _torch = null!;
 
-    // Every knob, and how it stood after the last tick.
-    private Knob[] _knobs = [];
-    private int[] _stood = [];
-    private int _steps;
+    private SystemTicks? _ticks;
 
     /// <summary>A power system as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
@@ -109,25 +102,16 @@ public sealed class PowerSystem
     /// <param name="seconds">How long the step is.</param>
     public void Step(SimShip ship, double seconds)
     {
-        bool first = _knobs.Length == 0;
-        if (first)
+        _ticks ??= new SystemTicks(Find(ship));
+        if (_ticks.Step() is not 0 and var steps)
         {
-            Find(ship);
-        }
-        ++_steps;
-        if (!first && _steps < StepsPerTick && !Turned())
-        {
-            return;
-        }
-        Tick(ship, _steps * seconds);
-        _steps = 0;
-        for (int i = 0; i < _knobs.Length; ++i)
-        {
-            _stood[i] = _knobs[i].Index;
+            Tick(ship, steps * seconds);
+            _ticks.Done();
         }
     }
 
-    private void Find(SimShip ship)
+    // Returns every knob.
+    private Knob[] Find(SimShip ship)
     {
         // There, or Check would have stopped the game.
         Knob Named(string name) => ship.Knob(name)!;
@@ -144,27 +128,14 @@ public sealed class PowerSystem
             _buses[i].Feed = Named(PowerNames.Bus[i]);
             _buses[i].Avionics = Named(PowerNames.Avionics[i]);
         }
-        _knobs = [_battery, _tie, _reset, _torch, .. _banks.Select(b => b.Knob), .. _buses.Select(b => b.Feed), .. _buses.Select(b => b.Avionics)];
-        _stood = new int[_knobs.Length];
-    }
-
-    private bool Turned()
-    {
-        for (int i = 0; i < _knobs.Length; ++i)
-        {
-            if (_knobs[i].Index != _stood[i])
-            {
-                return true;
-            }
-        }
-        return false;
+        return [_battery, _tie, _reset, _torch, .. _banks.Select(b => b.Knob), .. _buses.Select(b => b.Feed), .. _buses.Select(b => b.Avionics)];
     }
 
     private void Tick(SimShip ship, double seconds)
     {
         WorkBreakers(ship);
         FindSupplies();
-        double fromCells = AddLoads();
+        double fromCells = AddLoads(ship);
         if (fromCells > _file.Cells.MostOutput)
         {
             // Too much for the cells: every bus they feed goes dark. What the
@@ -178,7 +149,7 @@ public sealed class PowerSystem
                 }
             }
             FindSupplies();
-            fromCells = AddLoads();
+            fromCells = AddLoads(ship);
         }
 
         double intoCells = ChargeCells(fromCells);
@@ -262,7 +233,7 @@ public sealed class PowerSystem
     }
 
     // Each bus's load. Returns what the cells give of it.
-    private double AddLoads()
+    private double AddLoads(SimShip ship)
     {
         LoadsFile loads = _file.Loads;
         double fromCells = 0;
@@ -274,7 +245,8 @@ public sealed class PowerSystem
             {
                 continue;
             }
-            bus.Load = loads.Essential + (bus.Avionics.IsOn ? loads.Avionics : 0) + (bus.Supply == Supply.Banks ? loads.House : 0);
+            bus.Load = loads.Essential + (bus.Avionics.IsOn ? loads.Avionics : 0) + (bus.Supply == Supply.Banks ? loads.House : 0)
+                + ship.Gauge(PowerNames.BusCooling[i])!.Value;
             foreach (Bank bank in _banks)
             {
                 bus.Load += bank.Bus == i && bank.Knob.Position == "PRE" ? _file.Leads.Chiller : 0;

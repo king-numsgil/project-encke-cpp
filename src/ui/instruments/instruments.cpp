@@ -137,6 +137,7 @@ namespace encke::instruments
 
         pages_.assign(scene.displays.size(), mods::wire::DisplayFrame{});
         domes_lit_.assign(scene.domes, 1);
+        glows_.assign(scene.glows, f32vec4{0.0f});
         mods::wire::ShipData const live = ship_data(readings_.live);
         mods::wire::ShipData const held = ship_data(readings_.held);
         if (!mods.draw_client(mods::wire::ClientFrame{
@@ -146,6 +147,8 @@ namespace encke::instruments
                 .display_count = static_cast<i32>(pages_.size()),
                 .dome_count    = static_cast<i32>(domes_lit_.size()),
                 .domes_lit     = domes_lit_.data(),
+                .glows         = glows_.empty() ? nullptr : &glows_.front().x,
+                .glow_count    = static_cast<i32>(glows_.size()),
             }))
         {
             return Result::Faulted;
@@ -156,6 +159,7 @@ namespace encke::instruments
             displays_lit_.push_back(page.lit ? 1 : 0);
         }
         scene.set_lit(displays_lit_, domes_lit_);
+        scene.set_glows(glows_);
 
         Current const current{*this};
         // Nothing here moves by itself, so any step will do; this one keeps

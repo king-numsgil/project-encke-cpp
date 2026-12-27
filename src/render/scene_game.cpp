@@ -59,6 +59,7 @@ namespace encke
         pilot_eye = {};
         ship_id   = 0;
         domes     = 0;
+        glows     = 0;
         displays.clear();
         mistake.clear();
     }
@@ -72,6 +73,14 @@ namespace encke
         for (auto const [entity, dome] : registry.view<DomePower>().each())
         {
             dome.lit = dome.index >= domes_lit.size() || domes_lit[dome.index] != 0;
+        }
+    }
+
+    void Scene::set_glows(span<f32vec4 const> kelvin)
+    {
+        for (auto const [entity, glow] : registry.view<Glow>().each())
+        {
+            glow.kelvin = glow.index < kelvin.size() ? kelvin[glow.index] : f32vec4{0.0f};
         }
     }
 
@@ -187,6 +196,7 @@ namespace encke
                 displays.push_back(Display{.name = display.name, .region = *regions[index]});
             }
             domes = static_cast<u32>(plan.domes.size());
+            glows = static_cast<u32>(plan.glows.size());
         }
         auto const dome_of = [&](size_t model) -> optional<u32> {
             auto const found = std::ranges::find(plan.domes, model);
@@ -218,9 +228,20 @@ namespace encke
                 .order            = (u64{plan.id} << 32u) + index,
                 .displays         = screens[index],
                 .dome             = dome_of(index),
+                .glows            = {},
                 .attachments      = {},
                 .inside           = {},
             };
+            // How hot another player's ship is does not come here yet.
+            for (size_t glow = 0; aboard && glow < plan.glows.size(); ++glow)
+            {
+                if (plan.glows[glow].model == index)
+                {
+                    spawning.glows.push_back({.material  = plan.glows[glow].material,
+                                              .index     = static_cast<u32>(glow),
+                                              .luminance = plan.glows[glow].luminance});
+                }
+            }
             for (size_t other = index + 1; other < plan.models.size(); ++other)
             {
                 if (plan.models[other].on == index)
@@ -324,6 +345,7 @@ namespace encke
                                   .order            = 0,
                                   .displays         = {},
                                   .dome             = nullopt,
+                                  .glows            = {},
                                   .attachments      = {},
                                   .inside           = {},
                               }));

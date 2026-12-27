@@ -212,7 +212,7 @@ internal sealed class PowerPanelPage : IDisplayPage
         canvas.Text(Left, Foot + 6, "USABLE", Label, Style.Dim);
         canvas.Text(Left, Foot + 32, $"{PowerFormat.Read(in ship, PowerNames.Usable) / 1e9:F1} GJ", 34, Style.Text);
         canvas.Text(200, Foot + 6, "DRAW", Label, Style.Dim);
-        canvas.Text(200, Foot + 32, $"{PowerFormat.Read(in ship, PowerNames.Draw) / 1000:F0} kW", 34, Style.Text);
+        canvas.Text(200, Foot + 32, PowerFormat.Watts(PowerFormat.Read(in ship, PowerNames.Draw)), 34, Style.Text);
         canvas.Text(380, Foot + 6, "LASTS", Label, Style.Dim);
         PowerFormat.Time(canvas, 380, Foot + 32, PowerFormat.Read(in ship, PowerNames.Lasts), 34, TextAlign.Left);
 

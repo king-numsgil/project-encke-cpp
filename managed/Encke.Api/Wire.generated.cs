@@ -444,6 +444,31 @@ internal unsafe struct ShipDome
 }
 
 /// <summary>
+/// A material of one of a ship's models that glows by how hot it is, in quarters about the ship's
+/// +Y.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipGlow
+{
+    /// <summary>
+    /// The material's name in that model's file. Not terminated; read during the call.
+    /// </summary>
+    public byte* Material;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int MaterialLength;
+    /// <summary>
+    /// Which of the ship's models it is in, by its place in the list.
+    /// </summary>
+    public int Model;
+    /// <summary>
+    /// cd/m^2 at a strength of 1, which is at 1834 K.
+    /// </summary>
+    public float Luminance;
+}
+
+/// <summary>
 /// Where something looks from, in the ship's frame.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -611,6 +636,14 @@ internal unsafe struct ShipSpawn
     /// The model that is the pilot's seat, whose displays they can touch, or -1.
     /// </summary>
     public int PilotModel;
+    /// <summary>
+    /// Its materials that glow, or null for none.
+    /// </summary>
+    public ShipGlow* Glows;
+    /// <summary>
+    /// How many.
+    /// </summary>
+    public int GlowCount;
 }
 
 /// <summary>
@@ -991,6 +1024,15 @@ internal unsafe struct ClientFrame
     /// by .NET.
     /// </summary>
     public byte* DomesLit;
+    /// <summary>
+    /// Four for each ShipGlow of the ship, in their order: kelvin, of the quarters about its +Y at
+    /// +X -Z, -X -Z, -X +Z and +X +Z, filled in by .NET.
+    /// </summary>
+    public float* Glows;
+    /// <summary>
+    /// How many ShipGlows.
+    /// </summary>
+    public int GlowCount;
 }
 
 /// <summary>
@@ -1096,7 +1138,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x2746c8d1f86dc7ad;
+    public const ulong Version = 0x3b047fb6e1f395a5;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1220,6 +1262,15 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipDome.Model", (byte*)&value.Model - start, 0);
         }
         {
+            ShipGlow value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipGlow)", Unsafe.SizeOf<ShipGlow>(), 24);
+            Expect(errors, "ShipGlow.Material", (byte*)&value.Material - start, 0);
+            Expect(errors, "ShipGlow.MaterialLength", (byte*)&value.MaterialLength - start, 8);
+            Expect(errors, "ShipGlow.Model", (byte*)&value.Model - start, 12);
+            Expect(errors, "ShipGlow.Luminance", (byte*)&value.Luminance - start, 16);
+        }
+        {
             Viewpoint value = default;
             byte* start = (byte*)&value;
             Expect(errors, "sizeof(Viewpoint)", Unsafe.SizeOf<Viewpoint>(), 72);
@@ -1236,7 +1287,7 @@ internal static unsafe class WireLayout
         {
             ShipSpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 200);
+            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 216);
             Expect(errors, "ShipSpawn.Id", (byte*)&value.Id - start, 0);
             Expect(errors, "ShipSpawn.Owner", (byte*)&value.Owner - start, 4);
             Expect(errors, "ShipSpawn.Flown", (byte*)&value.Flown - start, 8);
@@ -1266,6 +1317,8 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipSpawn.Domes", (byte*)&value.Domes - start, 184);
             Expect(errors, "ShipSpawn.DomeCount", (byte*)&value.DomeCount - start, 192);
             Expect(errors, "ShipSpawn.PilotModel", (byte*)&value.PilotModel - start, 196);
+            Expect(errors, "ShipSpawn.Glows", (byte*)&value.Glows - start, 200);
+            Expect(errors, "ShipSpawn.GlowCount", (byte*)&value.GlowCount - start, 208);
         }
         {
             GroundPose value = default;
@@ -1383,13 +1436,15 @@ internal static unsafe class WireLayout
         {
             ClientFrame value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ClientFrame)", Unsafe.SizeOf<ClientFrame>(), 40);
+            Expect(errors, "sizeof(ClientFrame)", Unsafe.SizeOf<ClientFrame>(), 56);
             Expect(errors, "ClientFrame.Live", (byte*)&value.Live - start, 0);
             Expect(errors, "ClientFrame.Held", (byte*)&value.Held - start, 8);
             Expect(errors, "ClientFrame.Displays", (byte*)&value.Displays - start, 16);
             Expect(errors, "ClientFrame.DisplayCount", (byte*)&value.DisplayCount - start, 24);
             Expect(errors, "ClientFrame.DomeCount", (byte*)&value.DomeCount - start, 28);
             Expect(errors, "ClientFrame.DomesLit", (byte*)&value.DomesLit - start, 32);
+            Expect(errors, "ClientFrame.Glows", (byte*)&value.Glows - start, 40);
+            Expect(errors, "ClientFrame.GlowCount", (byte*)&value.GlowCount - start, 48);
         }
         {
             EngineApi value = default;

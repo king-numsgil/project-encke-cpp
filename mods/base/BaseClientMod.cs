@@ -32,6 +32,7 @@ public sealed class BaseClientMod : IClientMod
         // is in the ship's file too.
         displays.RegisterPanel("switches", new SwitchesPage());
         displays.RegisterPanel("power_panel", new PowerPanelPage(), label: "POWER");
+        displays.RegisterPanel("cooling_panel", new CoolingPanelPage(), label: "COOLING");
     }
 
     /// <inheritdoc/>

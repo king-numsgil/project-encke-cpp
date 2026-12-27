@@ -1,3 +1,4 @@
+using Encke.Base.Cooling;
 using Encke.Base.Flight;
 using Encke.Base.Power;
 
@@ -7,7 +8,8 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Plan">For the engine.</param>
 /// <param name="Limits">What its engines can do, or null for one without.</param>
 /// <param name="Power">What its power system is like, or null for one without.</param>
-public sealed record BuiltShip(ShipPlan Plan, FlightLimits? Limits, PowerFile? Power);
+/// <param name="Cooling">What its cooling is like, or null for one without.</param>
+public sealed record BuiltShip(ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null);
 
 /// <summary>
 /// Puts ships together: a kind of ship, and the modules a loadout puts in its
@@ -50,16 +52,25 @@ public sealed class Shipyard(ModContext mod)
             d.Value.Pages))];
         ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
         KnobPlan[] knobs = [.. (ship.Knobs ?? []).Select(k => new KnobPlan(k.Key, k.Value.Label, k.Value.Positions, k.Value.Start))];
-        if (ship.Power is not null)
+        ShipGlowPlan[] glows = [.. (ship.Glows ?? []).Select(g => new ShipGlowPlan(Model($"the glow \"{g.Key}\"", g.Value.Model), g.Value.Material, g.Value.Gauges, g.Value.Luminance))];
+        try
         {
-            try
+            if (ship.Power is not null)
             {
                 PowerSystem.Check(ship.Power, knobs);
             }
-            catch (InvalidDataException e)
+            if (ship.Cooling is not null)
             {
-                throw new InvalidDataException($"{shipName}: {e.Message}", e);
+                if (ship.Power is null)
+                {
+                    throw new InvalidDataException("its cooling needs power, and it has none");
+                }
+                CoolingSystem.Check(ship.Cooling, knobs);
             }
+        }
+        catch (InvalidDataException e)
+        {
+            throw new InvalidDataException($"{shipName}: {e.Message}", e);
         }
         int? pilot = ship.PilotModel is null ? null : Model("the pilot", ship.PilotModel);
         foreach ((string slotName, SlotFile slot) in ship.Slots)
@@ -98,10 +109,10 @@ public sealed class Shipyard(ModContext mod)
             }
         }
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
-        string[] gauges = [.. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Gauges ?? []];
+        string[] gauges = [.. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. ship.Gauges ?? []];
         return new BuiltShip(
-            new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges),
-            engines?.For(mass), ship.Power);
+            new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
+            engines?.For(mass), ship.Power, ship.Cooling);
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>

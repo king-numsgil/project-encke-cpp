@@ -287,6 +287,7 @@ namespace encke
             material.emissive    = f32vec3{source.emissiveFactor[0], source.emissiveFactor[1],
                                            source.emissiveFactor[2]} *
                                    source.emissiveStrength;
+            material.name        = string{source.name};
 
             if (source.alphaMode == fastgltf::AlphaMode::Mask)
             {

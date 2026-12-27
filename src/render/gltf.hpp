@@ -33,6 +33,7 @@ namespace encke
         f32     roughness = 1.0f;
         f32     metallic  = 1.0f;
         f32vec3 emissive{0.0f};      // linear, emissiveFactor times KHR_materials_emissive_strength
+        string  name;
 
         optional<u32> albedo;        // image indices
         optional<u32> normal;

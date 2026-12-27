@@ -36,6 +36,7 @@ namespace encke
         bool indoors = false;
 
         optional<InstrumentScreen> display;
+        optional<Glow>             glow;
 
         // The ship it is part of, a physics::ShipSpace, or null.
         entt::entity ship = entt::null;

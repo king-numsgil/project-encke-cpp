@@ -190,6 +190,9 @@ public class PowerTests
         FlightControls ahead = FlightControls.Centred(assist: true) with { Thrust = 0.5, Boost = true, Right = 1 };
         double Thrust() => Torch.Limit(_ship, in ahead).Thrust;
 
+        // As if a coolant loop flowed, which CoolingTests sees to.
+        _ship.SetGauge("torch_cooled_rate", 10);
+
         // Two banks on its own bus are not enough, though the breaker is shut.
         Press("battery", "ON");
         Press("bus_a", "ON");

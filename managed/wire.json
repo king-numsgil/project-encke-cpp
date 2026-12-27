@@ -180,6 +180,16 @@
             ]
         },
         {
+            "name": "ShipGlow",
+            "doc": "A material of one of a ship's models that glows by how hot it is, in quarters about the ship's +Y.",
+            "fields": [
+                { "name": "material", "type": "utf8 const*", "doc": "The material's name in that model's file. Not terminated; read during the call." },
+                { "name": "material_length", "type": "i32", "doc": "In bytes." },
+                { "name": "model", "type": "i32", "doc": "Which of the ship's models it is in, by its place in the list." },
+                { "name": "luminance", "type": "f32", "doc": "cd/m^2 at a strength of 1, which is at 1834 K." }
+            ]
+        },
+        {
             "name": "Viewpoint",
             "doc": "Where something looks from, in the ship's frame.",
             "fields": [
@@ -226,7 +236,9 @@
                 { "name": "displays", "type": "ShipDisplay const*", "doc": "Its displays, or null for none." },
                 { "name": "domes", "type": "ShipDome const*", "doc": "Its domes that can be switched off, or null for none." },
                 { "name": "dome_count", "type": "i32", "doc": "How many." },
-                { "name": "pilot_model", "type": "i32", "doc": "The model that is the pilot's seat, whose displays they can touch, or -1." }
+                { "name": "pilot_model", "type": "i32", "doc": "The model that is the pilot's seat, whose displays they can touch, or -1." },
+                { "name": "glows", "type": "ShipGlow const*", "doc": "Its materials that glow, or null for none." },
+                { "name": "glow_count", "type": "i32", "doc": "How many." }
             ]
         },
         {
@@ -360,7 +372,9 @@
                 { "name": "displays", "type": "DisplayFrame*", "doc": "One for each DisplayInfo, in their order." },
                 { "name": "display_count", "type": "i32", "doc": "How many displays." },
                 { "name": "dome_count", "type": "i32", "doc": "How many domes." },
-                { "name": "domes_lit", "type": "u8*", "doc": "One for each ShipDome of the ship, in their order: 1 if it has power and 0 if not, filled in by .NET." }
+                { "name": "domes_lit", "type": "u8*", "doc": "One for each ShipDome of the ship, in their order: 1 if it has power and 0 if not, filled in by .NET." },
+                { "name": "glows", "type": "f32*", "doc": "Four for each ShipGlow of the ship, in their order: kelvin, of the quarters about its +Y at +X -Z, -X -Z, -X +Z and +X +Z, filled in by .NET." },
+                { "name": "glow_count", "type": "i32", "doc": "How many ShipGlows." }
             ]
         }
     ],

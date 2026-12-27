@@ -66,6 +66,8 @@ namespace encke
         f32     metallic  = 1.0f;
         f32vec3 emissive{0.0f};   // relative; the scene scales it to luminance
 
+        string material_name;     // in the file, for what the game does to one by name
+
         std::shared_ptr<CollisionMesh const> collision;
 
         // For a mesh that is one, as every display's is.

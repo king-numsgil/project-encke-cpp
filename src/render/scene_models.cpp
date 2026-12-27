@@ -55,6 +55,11 @@ namespace encke
         vector<entt::entity> nodes(model.nodes.size(), entt::entity{entt::null});
         vector<u8>           solid(model.nodes.size(), 0);
         u64                  colliders = 0;
+
+        // Where each node is in the root's frame, and which glows were found.
+        vector<f64vec3> placed(model.nodes.size(), f64vec3{0.0});
+        vector<f64quat> turned(model.nodes.size(), f64quat{1.0, 0.0, 0.0, 0.0});
+        vector<u8>      glowing(spawn.glows.size(), 0);
         for (size_t index = 0; index < model.nodes.size(); ++index)
         {
             ModelNode const& node = model.nodes[index];
@@ -71,6 +76,9 @@ namespace encke
             f32vec3 const size{node.scale * scale};
 
             bool const top = !node.parent.has_value();
+            placed[index]  = top ? node.position * scale + lift
+                                 : placed[*node.parent] + turned[*node.parent] * (node.position * scale);
+            turned[index]  = top ? node.rotation : turned[*node.parent] * node.rotation;
 
             entt::entity const entity = registry.create();
             registry.emplace<Transform>(entity, Transform{
@@ -152,6 +160,21 @@ namespace encke
                         registry.emplace<DomePower>(drawn, DomePower{.index = *spawn.dome, .lit = true});
                     }
                 }
+                auto const hot = std::ranges::find(spawn.glows, part.material_name, &ModelSpawn::HotMaterial::material);
+                if (hot != spawn.glows.end())
+                {
+                    f64mat3 const turn{turned[index]};
+                    auto const    row = [&](glm::length_t axis) {
+                        return f32vec4{static_cast<f32>(turn[0][axis]) * size.x, static_cast<f32>(turn[1][axis]) * size.y,
+                                       static_cast<f32>(turn[2][axis]) * size.z, static_cast<f32>(placed[index][axis])};
+                    };
+                    registry.emplace<Glow>(drawn, Glow{.index     = hot->index,
+                                                       .luminance = hot->luminance,
+                                                       .across_x  = row(0),
+                                                       .across_z  = row(2),
+                                                       .kelvin    = f32vec4{0.0f}});
+                    glowing[static_cast<size_t>(hot - spawn.glows.begin())] = 1;
+                }
                 if (display != spawn.displays.end())
                 {
                     registry.emplace<InstrumentScreen>(
@@ -195,6 +218,15 @@ namespace encke
             }
         }
 
+        for (size_t index = 0; index < glowing.size(); ++index)
+        {
+            if (glowing[index] == 0)
+            {
+                note_mistake("the ship is to glow in the material \"" + spawn.glows[index].material +
+                             "\", which nothing drawn in its model has");
+            }
+        }
+
         // Spawned by the next update, under the node, which may be before
         // their model is Ready.
         for (ModelSpawn::Attachment const& attachment : spawn.attachments)
@@ -223,6 +255,7 @@ namespace encke
                                                     .order = order_under(spawn.order, kFirstModelChild + at),
                                                     .displays         = attachment.displays,
                                                     .dome             = attachment.dome,
+                                                    .glows            = {},
                                                     .attachments      = {},
                                                     .inside           = {},
                                                 });
@@ -260,6 +293,7 @@ namespace encke
                                                     .order = order_under(spawn.order, kFirstModelChild + index),
                                                     .displays         = {},
                                                     .dome             = nullopt,
+                                                    .glows            = {},
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });

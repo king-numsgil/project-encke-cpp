@@ -132,6 +132,12 @@ internal sealed unsafe class ClientSession
         {
             frame->DomesLit[i] = i >= domes.Length || domes[i].Lit ? (byte)1 : (byte)0;
         }
+        ReadOnlySpan<Gauge[]> glows = _signals.GlowsOf(_ship);
+        for (int i = 0; i < 4 * frame->GlowCount; ++i)
+        {
+            Gauge[] heat = i / 4 < glows.Length ? glows[i / 4] : [];
+            frame->Glows[i] = heat.Length == 0 ? 0 : (float)Math.Max(0, heat[heat.Length == 1 ? 0 : i % 4].Value);
+        }
         int count = Math.Min(frame->DisplayCount, _board.Displays.Length);
         for (int i = 0; i < count; ++i)
         {

@@ -1,7 +1,7 @@
 # Ship systems
 
-What a ship runs on. So far that is power; cooling is next (`docs/roadmap.md`, step
-5). The knobs and panels it is worked by are in `docs/instruments.md`, and how a mod
+What a ship runs on. So far that is power and cooling; the torch's own start is next
+(`docs/roadmap.md`, step 5). The knobs and panels it is worked by are in `docs/instruments.md`, and how a mod
 reads and sets any of it in `docs/modding/switches.md`.
 
 ## The bus
@@ -49,7 +49,8 @@ The start, in the order of the panel, left to right:
 4. Bus B and bank 2 the same way. The other two banks when there is time.
 5. Avionics A. Now the displays and domes can be lit, and the ship answers her stick, on
    the thrusters. Avionics B is the spare, for when bus A is lost.
-6. The tie, and a third bank. Now TORCH can light the main drive.
+6. The tie, and a third bank. With the coolant flowing (below), TORCH can then light the
+   main drive.
 
 Decided:
 
@@ -78,19 +79,45 @@ LASTS on the panel is the **dark clock**: how long the banks stay over the relig
 at what they give now. Under it the torch cannot be lit, once lighting it is something
 that takes energy.
 
+## Cooling
+
+`mods/base/Cooling/CoolingSystem.cs`, for a ship whose file has `cooling`, stepped after her
+power. It ticks as that does (`SystemTicks`). What it draws goes on the bus as
+`bus_a_cooling` and `bus_b_cooling`, which the power system adds to each bus's load, and what
+the torch burns at comes from there too.
+
+The torch's heat goes into two loops of lithium, and by those into the hull, which radiates
+it. Pumps 1 and 2 are on loop 1 and 3 and 4 on loop 2, the odd ones on bus A and the even
+ones on bus B. Loop 1's heater is on bus A, loop 2's on bus B. Each loop heats two opposite
+quarters of the hot skin, which glow with it (`docs/renderer.md`).
+
+The start, on the panel's other tab, with the banks on: both loops to HEAT, about 30
+seconds until the lithium melts, then the pumps. It fits into the wait for the other banks.
+
+Decided:
+
+- **Two loops with two pumps each**, so that everything lost costs something else. One pump
+  a loop carries the cruise, to about 11 pulses a second, and both the boost. A lost pump
+  costs the boost. A lost bus takes a pump of each loop, and she still cruises. A lost loop takes
+  half the skin: the other half holds about 5 pulses a second for good.
+- **The pumps keep up by themselves.** Each draws half a megawatt at least and 2 MW at most,
+  with the square of the heat it moves: 2 MW for all four at cruise. The banks carry them
+  until the torch feeds the ship.
+- The loops are pressurized, to 20 or 30 atmospheres, so the lithium never boils.
+- **A pump on frozen lithium trips** until RESET, and nothing worse. The heater holds what it
+  melted for little. Left alone a loop freezes again after a quarter of an hour.
+- **The torch does not light without a loop that flows.** One that loses its coolant burns
+  on, and what the loops do not carry stays in it until it trips: within 3 seconds with no
+  pump at all, 14 at full thrust on one loop. RESET clears that, and lets it light again.
+- **The hull takes its time.** It is green to 2000 K, orange to 2200 and red over that. Cruise
+  settles a little under 2000. Boosted from there, it is orange after some 8 seconds, and
+  settles under the red. Only one loop alone, pushed hard, gets to the red, and so far that
+  costs nothing.
+- Rough numbers that make sense are enough: this is not a thermal simulation.
+
 ## Decided, not built
 
 In the order they come, each to be tried before the next.
-
-**Cooling**, a second tab of the left control panel. Two lithium loops, each with two
-pumps: 1 and 2 on loop 1, 3 and 4 on loop 2, the odd ones on bus A and the even on bus B.
-One pump a loop carries the torch's cruise, up to about 11 pulses a second, and both its
-boost, up to 15. So a lost pump costs the boost, a lost bus a pump of each loop, and a
-lost loop half the hot skin, two opposite quarters, which leaves about 5 a second. A loop goes
-from OFF through HEAT, until its lithium melts at 454 K, and a pump started before trips.
-A pump draws about 1 MW. The hull's heat capacity is 67 MJ/K, for 2 cm of carbon-carbon
-over 900 m²: some 8 seconds from cruise at full boost to the end of the green. Rough numbers that
-make sense are enough.
 
 **The torch**, on the right control panel, a tab beside the candles'. From left to right:
 nozzle field, pellet feed, drivers, ignition, tap. The throttle is the pulse rate, 10 a
@@ -106,8 +133,13 @@ refused, unless a guarded override is used, and then it wrecks the bell.
 
 - Lighting the torch asks for the banks' power and takes nothing from them, and burning, it
   gives the ship none. Both come with its start, on the right control panel.
-- The coils' own temperature, quenches, dumping a ring and venting wait for cooling. The
+- The coils' own temperature, quenches, dumping a ring and venting are not simulated. The
   panel shows only the leads'.
+- With all four pumps on, the banks last a few hours, not a day, and nothing charges them
+  until the torch does.
+- The heat is the torch's alone: the ship's own, the Sun's and what comes up off a planet
+  are left out, and the bell does not glow. A hull over its limit suffers nothing.
+- The pumps and the pipes modelled in Engineering and the hot bay show none of this.
 - `house` and `avionics` are loads and nothing more: a dark bus B costs the ship nothing
   but its redundancy.
 - The hookup to a station or another ship waits for docking.

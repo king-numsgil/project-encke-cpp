@@ -21,7 +21,10 @@
         { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
         { "op": "knob", "knob": "bank_2", "to": "PRE" },
         { "op": "knob", "knob": "bank_3", "to": "PRE" },
-        { "op": "wait", "frames": 780 },
+        // And on coolant: a loop, whose lithium melts in half a minute, and a pump.
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
         { "op": "knob", "knob": "bank_2", "to": "ON" },
         { "op": "knob", "knob": "bank_3", "to": "ON" },
         { "op": "knob", "knob": "torch_power", "to": "ON" },

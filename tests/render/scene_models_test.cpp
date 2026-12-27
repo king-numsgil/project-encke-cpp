@@ -209,6 +209,66 @@ namespace encke
         CHECK(scene.mistake.contains("no room"));
     }
 
+    TEST_CASE("what glows on a ship is found by its material, and knows its place in the model", "[scene]")
+    {
+        // A part turned a quarter about +Y, on a node that is itself off the axis.
+        Folder const folder;
+        folder.add("hull", R"({ "name": "skin", "mesh": 0 },
+                              { "name": "arm", "translation": [0, 0, 4], "children": [2] },
+                              { "name": "door", "mesh": 0, "translation": [3, 1, 0], "scale": [2, 2, 2],
+                                "rotation": [0, 0.70710678, 0, 0.70710678] })", 2, "skin.png");
+        ShipPlan plan;
+        plan.id        = 1;
+        plan.players   = true;
+        plan.mass      = 1.0;
+        plan.luminance = 500.0f;
+        plan.models    = {{.file      = folder.file("hull"),
+                           .position  = f64vec3{0.0},
+                           .indoors   = false,
+                           .collision = ModelSpawn::Collision::None,
+                           .on        = nullopt,
+                           .node      = {}}};
+        plan.glows     = {{.model = 0, .material = "Skin", .luminance = 700.0f}};
+
+        AssetManager assets;
+        Scene        scene;
+        scene.add_ship(assets, plan);
+        assets.start();
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+        CHECK(scene.mistake.empty());
+        CHECK(scene.glows == 1);
+
+        // Where the corner at +X of each is, in x and z.
+        vector<f32vec2> corners;
+        for (auto const [entity, glow] : scene.registry.view<Glow const>().each())
+        {
+            f32vec4 const corner{1.0f, 0.0f, 0.0f, 1.0f};
+            corners.push_back(f32vec2{glm::dot(glow.across_x, corner), glm::dot(glow.across_z, corner)});
+            CHECK(glow.luminance == 700.0f);
+            CHECK(glow.kelvin == f32vec4{0.0f});
+        }
+        std::ranges::sort(corners, {}, &f32vec2::x);
+        REQUIRE(corners.size() == 2);
+        CHECK(glm::distance(corners[0], f32vec2{1.0f, 0.0f}) < 1e-5f);
+        CHECK(glm::distance(corners[1], f32vec2{3.0f, 2.0f}) < 1e-5f);
+
+        scene.set_glows(array<f32vec4, 1>{{f32vec4{1.0f, 2.0f, 3.0f, 4.0f}}});
+        for (auto const [entity, glow] : scene.registry.view<Glow const>().each())
+        {
+            CHECK(glow.kelvin == f32vec4{1.0f, 2.0f, 3.0f, 4.0f});
+        }
+
+        // A material that nothing has is a mistake.
+        scene.begin_game();
+        CHECK(scene.glows == 0);
+        plan.glows[0].material = "Skni";
+        scene.add_ship(assets, plan);
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+        CHECK(scene.mistake.contains("Skni"));
+    }
+
     TEST_CASE("markers that lead back to their own model end", "[scene]")
     {
         Folder const folder;

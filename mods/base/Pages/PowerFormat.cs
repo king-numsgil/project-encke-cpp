@@ -33,6 +33,10 @@ internal static class PowerFormat
     /// <summary>What a gauge reads, or 0 on a ship without it.</summary>
     public static double Read(in ShipInstruments ship, string gauge) => ship.Gauge(gauge)?.Value ?? 0;
 
+    /// <summary>A power in kilowatts, or in megawatts from one up.</summary>
+    /// <param name="watts">The power.</param>
+    public static string Watts(double watts) => watts < 999500 ? $"{watts / 1000:F0} kW" : $"{watts / 1e6:F1} MW";
+
     /// <summary>Writes a time in hours, or in minutes under one.</summary>
     /// <param name="canvas">What to draw on.</param>
     /// <param name="x">Where <paramref name="align"/> puts it.</param>

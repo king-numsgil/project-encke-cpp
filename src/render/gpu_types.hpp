@@ -224,7 +224,9 @@ namespace encke::gpu
         // with the second UV set the mesh has in that buffer
         // (second_uv_vertex). 128, not terrain, has holes where the albedo
         // map's alpha is under period_offset.x, and 256, beside it, is seen
-        // from both sides.
+        // from both sides. 512, not terrain, glows by how hot it is (Glow):
+        // morph is then its across_x, surface_map its across_z, screen its
+        // kelvin and emissive_metallic's rgb its luminance.
         u32vec4 morph_masks;
         // Terrain: xyz Geomorph::period_offset, added to mesh positions for
         // the triplanar rock and the cube-projected UVs; w Geomorph::face.

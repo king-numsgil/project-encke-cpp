@@ -127,6 +127,7 @@ namespace encke::mods
         {
             array<wire::DisplayFrame, kDisplays.size()> displays{};
             array<u8, 2>                                domes{};   // the pilot's and the copilot's
+            array<f32, 4>                              skin{};    // the hull's quarters, kelvin
             bool                                       drawn = false;
 
             Frame(ModHost const& host, f64 speed)
@@ -139,6 +140,8 @@ namespace encke::mods
                                         .display_count = static_cast<i32>(displays.size()),
                                         .dome_count    = static_cast<i32>(domes.size()),
                                         .domes_lit     = domes.data(),
+                                        .glows         = skin.data(),
+                                        .glow_count    = 1,
                 });
             }
 
@@ -229,17 +232,18 @@ namespace encke::mods
             }
 
             // The torch's, after that: two more banks and the tie, since it lights
-            // on three.
+            // on three, and meanwhile 32 seconds of heat for a coolant loop.
             bool torch(ModHost const& host)
             {
                 bool fine = host.turn_knob("bus_b", "ON") && host.turn_knob("bus_tie", "SHUT") &&
-                            host.turn_knob("bank_2", "PRE") && host.turn_knob("bank_3", "PRE");
-                for (int count = 0; count < 13 * 60; ++count)
+                            host.turn_knob("bank_2", "PRE") && host.turn_knob("bank_3", "PRE") &&
+                            host.turn_knob("loop_1", "HEAT");
+                for (int count = 0; count < 32 * 60; ++count)
                 {
                     fine = fine && step(host);
                 }
                 return fine && host.turn_knob("bank_2", "ON") && host.turn_knob("bank_3", "ON") &&
-                       host.turn_knob("torch_power", "ON") && step(host);
+                       host.turn_knob("torch_power", "ON") && host.turn_knob("pump_1", "ON") && step(host) && step(host);
             }
 
             // And the displays' own switches.
@@ -482,11 +486,11 @@ namespace encke::mods
         REQUIRE(half_second());
         CHECK(alpha() == 255);
 
-        // And by one on its panel page, which has the second tab of the ship's
-        // control panel.
+        // And by one on its panel page, which has the third tab of the ship's
+        // control panel, after the power's and the cooling's.
         CHECK(Frame{host, 5.0}.text(4).contains("AVIONICS"));
         flown.pointed = 4;
-        flown.at      = f32vec2{400.0f, 490.0f};
+        flown.at      = f32vec2{600.0f, 490.0f};
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
         CHECK(Frame{host, 5.0}.text(4).contains("LOW"));
@@ -553,6 +557,17 @@ namespace encke::mods
             CHECK(flown.ship.acceleration_y == 3.0 * 9.80665);
         }
         CHECK(flown.ship.throttle == 1.0);
+
+        // Its heat goes to the two quarters of the hull that the one loop has.
+        for (int step = 0; step < 60; ++step)
+        {
+            REQUIRE(flown.step(host));
+        }
+        array<f32, 4> const skin = Frame{host, 0.0}.skin;
+        CHECK(skin[0] > 300.0f);
+        CHECK(skin[0] == skin[2]);
+        CHECK(skin[1] == 291.0f);
+        CHECK(skin[1] == skin[3]);
 
         // Boosted, back on the stick: nose up, which is about the ship's -X.
         flown.action("boost").active = true;

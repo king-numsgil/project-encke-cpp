@@ -139,6 +139,20 @@ display image in the swapchain's format, which the main G-buffer samples.
 - A sensor that skipped frames drops its history and last frame's models.
 - GPU timings put the whole sensor view in one "sensor" section.
 
+## What glows by its heat
+
+A part whose material the ship's file lists in `glows` carries a `Glow`: four temperatures
+from the mods each frame, one for each quarter around the ship. `lib/glow.slang` turns
+them into colour and strength in the G-buffer, through the material's emission map.
+
+- The look is the Vera Rubin's file's (`VERA_RUBIN.md`, section 13): a blackbody's colour at
+  0.85 of the temperature, and a strength with its eighth power. Styled, since the real
+  thing would only look white.
+- The skin is six meshes, five of them with an origin of their own, so mesh space does not
+  tell the quarters apart. `Glow::across_x` and `across_z` take it to the model's x and z.
+- It lights nothing: the ground under a hot ship and her own legs do not see it.
+- Only the player's own ship glows. How hot another's is would come over the bus.
+
 ## Frames in flight and uploads
 
 - Two frames in flight. `image_available` semaphores and fences are per

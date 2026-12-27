@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x2746c8d1f86dc7ad;
+    inline constexpr u64 kVersion = 0x3b047fb6e1f395a5;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -18,6 +18,7 @@ namespace encke::mods::wire
     struct ShipLight;
     struct ShipDisplay;
     struct ShipDome;
+    struct ShipGlow;
     struct Viewpoint;
     struct ShipSpawn;
     struct GroundPose;
@@ -347,6 +348,25 @@ namespace encke::mods::wire
     static_assert(sizeof(ShipDome) == 4);
     static_assert(offsetof(ShipDome, model) == 0);
 
+    // A material of one of a ship's models that glows by how hot it is, in quarters about the
+    // ship's +Y.
+    struct ShipGlow
+    {
+        // The material's name in that model's file. Not terminated; read during the call.
+        char const* material;
+        // In bytes.
+        i32 material_length;
+        // Which of the ship's models it is in, by its place in the list.
+        i32 model;
+        // cd/m^2 at a strength of 1, which is at 1834 K.
+        f32 luminance;
+    };
+    static_assert(sizeof(ShipGlow) == 24);
+    static_assert(offsetof(ShipGlow, material) == 0);
+    static_assert(offsetof(ShipGlow, material_length) == 8);
+    static_assert(offsetof(ShipGlow, model) == 12);
+    static_assert(offsetof(ShipGlow, luminance) == 16);
+
     // Where something looks from, in the ship's frame.
     struct Viewpoint
     {
@@ -443,8 +463,12 @@ namespace encke::mods::wire
         i32 dome_count;
         // The model that is the pilot's seat, whose displays they can touch, or -1.
         i32 pilot_model;
+        // Its materials that glow, or null for none.
+        ShipGlow const* glows;
+        // How many.
+        i32 glow_count;
     };
-    static_assert(sizeof(ShipSpawn) == 200);
+    static_assert(sizeof(ShipSpawn) == 216);
     static_assert(offsetof(ShipSpawn, id) == 0);
     static_assert(offsetof(ShipSpawn, owner) == 4);
     static_assert(offsetof(ShipSpawn, flown) == 8);
@@ -474,6 +498,8 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipSpawn, domes) == 184);
     static_assert(offsetof(ShipSpawn, dome_count) == 192);
     static_assert(offsetof(ShipSpawn, pilot_model) == 196);
+    static_assert(offsetof(ShipSpawn, glows) == 200);
+    static_assert(offsetof(ShipSpawn, glow_count) == 208);
 
     // A place on the ground of a scene that has one.
     struct GroundPose
@@ -752,14 +778,21 @@ namespace encke::mods::wire
         // One for each ShipDome of the ship, in their order: 1 if it has power and 0 if not, filled
         // in by .NET.
         u8* domes_lit;
+        // Four for each ShipGlow of the ship, in their order: kelvin, of the quarters about its +Y
+        // at +X -Z, -X -Z, -X +Z and +X +Z, filled in by .NET.
+        f32* glows;
+        // How many ShipGlows.
+        i32 glow_count;
     };
-    static_assert(sizeof(ClientFrame) == 40);
+    static_assert(sizeof(ClientFrame) == 56);
     static_assert(offsetof(ClientFrame, live) == 0);
     static_assert(offsetof(ClientFrame, held) == 8);
     static_assert(offsetof(ClientFrame, displays) == 16);
     static_assert(offsetof(ClientFrame, display_count) == 24);
     static_assert(offsetof(ClientFrame, dome_count) == 28);
     static_assert(offsetof(ClientFrame, domes_lit) == 32);
+    static_assert(offsetof(ClientFrame, glows) == 40);
+    static_assert(offsetof(ClientFrame, glow_count) == 48);
 
     // What .NET may call in the engine. Main thread only unless a function says otherwise.
     struct EngineApi

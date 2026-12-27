@@ -26,7 +26,13 @@
         { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
         { "op": "knob", "knob": "bank_2", "to": "PRE" },
         { "op": "knob", "knob": "bank_3", "to": "PRE" },
-        { "op": "wait", "frames": 780 },
+        // And on coolant: two loops, whose lithium melts in half a minute, and one
+        // pump each, which is enough without boost.
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "knob", "knob": "loop_2", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "knob", "knob": "pump_4", "to": "ON" },
         { "op": "knob", "knob": "bank_2", "to": "ON" },
         { "op": "knob", "knob": "bank_3", "to": "ON" },
         { "op": "knob", "knob": "torch_power", "to": "ON" },

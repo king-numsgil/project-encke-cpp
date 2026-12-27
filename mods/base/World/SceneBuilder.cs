@@ -1,3 +1,4 @@
+using Encke.Base.Cooling;
 using Encke.Base.Flight;
 using Encke.Base.Power;
 using Encke.Base.Shipbuilding;
@@ -7,7 +8,8 @@ namespace Encke.Base.World;
 /// <summary>A ship of the scene that flies, as the rules have it.</summary>
 /// <param name="Limits">What its engines can do.</param>
 /// <param name="Power">Its power system, or null for one that needs none.</param>
-public sealed record FlyingShip(FlightLimits Limits, PowerSystem? Power);
+/// <param name="Cooling">Its cooling, or null for one whose torch stays cool.</param>
+public sealed record FlyingShip(FlightLimits Limits, PowerSystem? Power, CoolingSystem? Cooling);
 
 /// <summary>Puts a scene's file in the world.</summary>
 public static class SceneBuilder
@@ -87,7 +89,8 @@ public static class SceneBuilder
             ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, ship.Velocity), ship.Flown);
             if (ship.Flown && built.Limits is not null)
             {
-                flying.Add(id, new FlyingShip(built.Limits, built.Power is null ? null : new PowerSystem(built.Power)));
+                flying.Add(id, new FlyingShip(built.Limits,
+                    built.Power is null ? null : new PowerSystem(built.Power), built.Cooling is null ? null : new CoolingSystem(built.Cooling)));
             }
         });
         return flying;

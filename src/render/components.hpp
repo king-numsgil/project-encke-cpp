@@ -136,6 +136,21 @@ namespace encke
         bool lit   = true;
     };
 
+    // Beside a Renderable whose material glows by how hot it is, its emission map
+    // a mask over that. A ship's hot skin is several meshes and its quarters run
+    // across them, so each is told apart by where it is in the ship's model:
+    // `across_x` and `across_z` take mesh space, w 1, to x and z there.
+    struct Glow
+    {
+        u32     index     = 0;      // its place among the ship's (Scene::set_glows)
+        f32     luminance = 1.0f;   // cd/m^2 of a strength of 1, at 1834 K (lib/glow.slang)
+        f32vec4 across_x{1.0f, 0.0f, 0.0f, 0.0f};
+        f32vec4 across_z{0.0f, 0.0f, 1.0f, 0.0f};
+
+        // Of the quarters at +X -Z, -X -Z, -X +Z and +X +Z. At 0 it is dark.
+        f32vec4 kelvin{0.0f};
+    };
+
     // Beside a Renderable inside something without windows, such as a ship's
     // interior: the star, the sky and the ground do not reach it. It takes
     // render.json's cabin_ambient instead, and lamps as anything does.

@@ -589,14 +589,25 @@ namespace encke
                 morph_masks.z |= 16u;
             }
 
+            // Only through its emission map, so not before that has landed.
+            f32vec3 emissive = hide_emission ? f32vec3{0.0f} : renderable.emissive;
+            if (object.glow.has_value() && textures.w != gpu::kNoTexture)
+            {
+                Glow const& glow = *object.glow;
+                morph_masks.z |= 512u;
+                morph       = glow.across_x;
+                surface_map = glow.across_z;
+                view_screen = glow.kelvin;
+                emissive    = f32vec3{glow.luminance};
+            }
+
             gpu::Object const gpu_object{
                 .mvp               = f32mat4{jittered * model_view},
                 .prev_mvp          = f32mat4{previous_projection * previous_model_view},
                 .model_view        = f32mat4{model_view},
                 .normal_view       = f32mat4{f64mat4{normal_matrix}},
                 .albedo_roughness  = f32vec4{renderable.albedo, renderable.roughness},
-                .emissive_metallic = f32vec4{hide_emission ? f32vec3{0.0f} : renderable.emissive,
-                                             renderable.metallic},
+                .emissive_metallic = f32vec4{emissive, renderable.metallic},
                 .textures          = textures,
                 .texture_scale     = texture_scale,
                 .morph             = morph,

@@ -18,6 +18,7 @@
 
 import lib.bindless;
 import lib.cutout;
+import lib.glow;
 import lib.gpu_types;
 import lib.hud;
 import lib.instruments;
@@ -516,6 +517,10 @@ GBuffer shade(VertexOut input, bool back)
         if (object.textures.w != kNoTexture)
         {
             emissive *= g_textures[NonUniformResourceIndex(object.textures.w)].Sample(filter, input.uv).rgb;
+        }
+        if (glows(object))
+        {
+            emissive *= glow_at(object, input.mesh_position);
         }
     }
 

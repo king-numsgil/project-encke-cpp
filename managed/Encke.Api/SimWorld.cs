@@ -140,6 +140,8 @@ public sealed unsafe class SimWorld
             }
             CheckPower("a dome", dome.Power, knobs, gauges);
         }
+        IReadOnlyList<ShipGlowPlan> glowPlans = ship.Glows ?? [];
+        CheckGlows(glowPlans, ship.Models, gauges);
         if (ship.PilotModel is { } seat && (seat < 0 || seat >= ship.Models.Count))
         {
             throw new ArgumentException("the pilot's seat must be one of the ship's models");
@@ -174,13 +176,16 @@ public sealed unsafe class SimWorld
         }
         var modelNames = ship.Models.Select(m => (File: Put(m.File), Node: Put(m.Node ?? ""))).ToArray();
         var displayNames = screens.Select(d => (Name: Put(d.Name), Screen: Put(d.Screen))).ToArray();
+        var glowNames = glowPlans.Select(g => Put(g.Material)).ToArray();
 
         Viewpoint eye = View(ship.PilotEye);
         Viewpoint sensor = View(ship.Sensor);
         var models = new ShipModel[modelNames.Length];
         var displays = new Wire.ShipDisplay[displayNames.Length];
         ShipDome[] domes = [.. domePlans.Select(d => new ShipDome { Model = d.Model })];
+        var glows = new ShipGlow[glowNames.Length];
         fixed (ShipDome* firstDome = domes)
+        fixed (ShipGlow* firstGlow = glows)
         fixed (byte* names = text.ToArray())
         fixed (ShipModel* first = models)
         fixed (ShipLight* firstLight = lights) // null for an empty array
@@ -216,6 +221,16 @@ public sealed unsafe class SimWorld
                     Height = (float)screens[i].Height,
                 };
             }
+            for (int i = 0; i < glows.Length; ++i)
+            {
+                glows[i] = new ShipGlow
+                {
+                    Material = names + glowNames[i].At,
+                    MaterialLength = glowNames[i].Length,
+                    Model = glowPlans[i].Model,
+                    Luminance = (float)glowPlans[i].Luminance,
+                };
+            }
 
             var spawn = new ShipSpawn
             {
@@ -248,11 +263,13 @@ public sealed unsafe class SimWorld
                 Domes = firstDome,
                 DomeCount = domes.Length,
                 PilotModel = ship.PilotModel ?? -1,
+                Glows = firstGlow,
+                GlowCount = glows.Length,
             };
             Engine.AddShip(&spawn);
         }
         var id = new ShipId(++_ships);
-        Bus.Add(id, knobs, gauges, screens, domePlans);
+        Bus.Add(id, knobs, gauges, screens, domePlans, glowPlans);
         return id;
     }
 
@@ -368,6 +385,32 @@ public sealed unsafe class SimWorld
             if (!knobs.Any(k => k.Name == name) && !gauges.Contains(name))
             {
                 throw new ArgumentException($"{what} asks for the knob or gauge \"{name}\", which the ship does not have; it has {string.Join(", ", knobs.Select(k => k.Name).Concat(gauges))}");
+            }
+        }
+    }
+
+    private static void CheckGlows(IReadOnlyList<ShipGlowPlan> glows, IReadOnlyList<ShipModelPlan> models, IReadOnlyList<string> gauges)
+    {
+        foreach (ShipGlowPlan glow in glows)
+        {
+            if (glow.Model < 0 || glow.Model >= models.Count || models[glow.Model].On is not null || string.IsNullOrEmpty(glow.Material))
+            {
+                throw new ArgumentException($"the glow of \"{glow.Material}\" must be a material of one of the ship's models that is not on another");
+            }
+            if (!Positive(glow.Luminance))
+            {
+                throw new ArgumentException($"the glow of \"{glow.Material}\" needs a luminance over 0, not {glow.Luminance}");
+            }
+            if (glow.Gauges.Count is not (1 or 4))
+            {
+                throw new ArgumentException($"the glow of \"{glow.Material}\" goes by one gauge, or by four for its quarters, not {glow.Gauges.Count}");
+            }
+            foreach (string gauge in glow.Gauges)
+            {
+                if (!gauges.Contains(gauge))
+                {
+                    throw new ArgumentException($"the glow of \"{glow.Material}\" asks for the gauge \"{gauge}\", which the ship does not have; it has {string.Join(", ", gauges)}");
+                }
             }
         }
     }

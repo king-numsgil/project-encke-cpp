@@ -61,14 +61,17 @@
         { "op": "capture", "file": "torch_out.png" },
         { "op": "action", "action": "thrust", "value": [0] },
 
-        // The tie feeds bus B from side A, and two more banks light the torch.
+        // The tie feeds bus B from side A, and two more banks light the torch, with
+        // a coolant loop that has had its half minute of heat.
         { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
         { "op": "knob", "knob": "power_reset", "to": "RESET" },
         { "op": "wait" },
         { "op": "knob", "knob": "bus_b", "to": "ON" },
         { "op": "knob", "knob": "bank_2", "to": "PRE" },
         { "op": "knob", "knob": "bank_4", "to": "PRE" },
-        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
         { "op": "knob", "knob": "bank_2", "to": "ON" },
         { "op": "knob", "knob": "bank_4", "to": "ON" },
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },

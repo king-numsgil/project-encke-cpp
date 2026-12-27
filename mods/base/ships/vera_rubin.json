@@ -99,6 +99,16 @@
         "torch_power":        { "label": "TORCH",      "positions": ["OFF", "ON"], "start": "OFF" },
         "power_reset":        { "label": "RESET",      "positions": ["OFF", "RESET"], "start": "OFF" },
 
+        // The cooling's, which has to have them all likewise. It turns a pump back off
+        // that was started on frozen lithium.
+        "loop_1":             { "label": "LOOP 1",     "positions": ["OFF", "HEAT"], "start": "OFF" },
+        "loop_2":             { "label": "LOOP 2",     "positions": ["OFF", "HEAT"], "start": "OFF" },
+        "pump_1":             { "label": "PUMP 1",     "positions": ["OFF", "ON"], "start": "OFF" },
+        "pump_2":             { "label": "PUMP 2",     "positions": ["OFF", "ON"], "start": "OFF" },
+        "pump_3":             { "label": "PUMP 3",     "positions": ["OFF", "ON"], "start": "OFF" },
+        "pump_4":             { "label": "PUMP 4",     "positions": ["OFF", "ON"], "start": "OFF" },
+        "cooling_reset":      { "label": "RESET",      "positions": ["OFF", "RESET"], "start": "OFF" },
+
         "pilot_mfd_power":    { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
         "pilot_dome_power":   { "label": "DOME POWER", "positions": ["OFF", "ON"], "start": "OFF" },
         "copilot_mfd_power":  { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
@@ -140,7 +150,42 @@
         "relight_reserve": 1.38e9
     },
 
-    // Gauges besides those of her power system, by name: numbers that a mod's system
+    // Her cooling: two loops of lithium, pressurized to 20 or 30 atmospheres so that it
+    // never boils, which take the torch's heat to the hull. Pumps 1 and 2 are on loop 1,
+    // 3 and 4 on loop 2, the odd ones on bus A and the even ones on bus B. Joules,
+    // watts, kelvin and seconds. Rough figures, that make sense together.
+    "cooling": {
+        // Pulses a second with the lever full and boosted, and the heat that each pulse
+        // leaves behind, with "steady_heat" on top while the torch burns. What the loops
+        // do not take stays in it, and at "most_held" it trips: in 3 seconds from full
+        // thrust with no pump running, and in 14 with one loop on both its pumps.
+        "torch": { "rate": 10, "boost_rate": 15, "pulse_heat": 6.637e7, "steady_heat": 2.105e7, "most_held": 2.0e9 },
+
+        // Each loop's. HEAT takes 30 seconds from "cold" to where it "melts", and then
+        // keeps it at "hot". Without either heater or torch it is frozen again after a
+        // quarter of an hour.
+        "lithium": { "cold": 291, "melts": 454, "hot": 500, "heater": 5.0e6, "heat_capacity": 9.2e5, "cool_seconds": 3600 },
+
+        // What a loop carries on "one" pump and on "two": enough for 11 pulses a second
+        // and for 16, both loops together. A pump draws more the more it carries.
+        "pumps": { "one": 3.75e8, "two": 5.4e8, "least_power": 5.0e5, "most_power": 2.0e6 },
+
+        // The skin that radiates, all 900 m2 of it, 2 cm of carbon-carbon. "limit" is
+        // where it settles at a little over 10 pulses a second. Boosted from there, it is
+        // over that after some 8 seconds.
+        "hull": { "heat_capacity": 6.7e7, "radiates": 7.349e8, "limit": 2000, "danger": 2200 }
+    },
+
+    // What glows by how hot it is: a material in one of the models, and gauges in
+    // kelvin, one for all of it or four for the quarters around her, at +X -Z, -X -Z,
+    // -X +Z and +X +Z. Each loop has two opposite ones, which go dark with it.
+    // "luminance" is in cd/m^2 at 1834 K, and doubles by 2000 K: far
+    // under the real thing, which would only ever look white, and enough to see by day.
+    "glows": {
+        "skin": { "model": "hull", "material": "VR_Skin_Hot", "gauges": ["hull_1", "hull_2", "hull_1", "hull_2"], "luminance": 10000 }
+    },
+
+    // Gauges besides those of her power and cooling, by name: numbers that a mod's system
     // sets and pages read. For mods to add to.
     "gauges": [],
 
@@ -175,11 +220,12 @@
             "width": 0.28,
             "height": 0.2,
             "page": "base:power_panel",
-            "pages": ["base:power_panel"],
+            "pages": ["base:power_panel", "base:cooling_panel"],
             "power": ["battery"],
             "knobs": [
                 "bank_1", "bank_2", "bank_3", "bank_4", "bus_a", "bus_b", "bus_tie", "avionics_a", "avionics_b", "torch_power",
-                "power_reset"
+                "power_reset",
+                "loop_1", "loop_2", "pump_1", "pump_2", "pump_3", "pump_4", "cooling_reset"
             ]
         },
 

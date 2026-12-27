@@ -1,3 +1,4 @@
+using Encke.Base.Cooling;
 using Encke.Base.Flight;
 using Encke.Base.Power;
 
@@ -23,13 +24,22 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Knobs">Its switches and the like, by a name of their own, or none.</param>
 /// <param name="PilotModel">The model that is the pilot's seat, by its name, whose displays the pilot can touch.</param>
 /// <param name="Power">Its power system, or none for one whose engines and displays ask for nothing.</param>
-/// <param name="Gauges">Gauges besides its power system's, by name, which other mods' systems set, or none.</param>
+/// <param name="Gauges">Gauges besides its own systems', by name, which other mods' systems set, or none.</param>
+/// <param name="Cooling">What cools its torch, or none for one that stays cool. It needs power.</param>
+/// <param name="Glows">Its materials that glow by how hot they are, by a name of their own, or none.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
     OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null,
     OrderedDictionary<string, DomeFile>? Domes = null, OrderedDictionary<string, KnobFile>? Knobs = null, string? PilotModel = null,
-    PowerFile? Power = null, string[]? Gauges = null);
+    PowerFile? Power = null, string[]? Gauges = null, CoolingFile? Cooling = null, OrderedDictionary<string, GlowFile>? Glows = null);
+
+/// <summary>A material that glows by how hot it is. Its emission map in the model's file is a mask over that.</summary>
+/// <param name="Model">Which model it is in, by its name in the ship's file.</param>
+/// <param name="Material">The material's name in the model's file.</param>
+/// <param name="Gauges">One gauge in kelvin for all of it, or four, for the quarters around the ship at +X -Z, -X -Z, -X +Z and +X +Z.</param>
+/// <param name="Luminance">In candela a square metre, at 1834 K. At 2000 K it is twice that.</param>
+public sealed record GlowFile(string Model, string Material, string[] Gauges, double Luminance);
 
 /// <summary>A view dome that can be switched off.</summary>
 /// <param name="Model">Which model it is in, by its name in the ship's file.</param>

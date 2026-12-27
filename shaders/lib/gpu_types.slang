@@ -133,7 +133,8 @@ public struct GpuObject
                                        // w TerrainVertex buffer; flag 64, not terrain: x an
                                        // occlusion map for the second UVs the mesh has in w;
                                        // 128, not terrain: holes where albedo's alpha is under
-                                       // period_offset.x; 256, with it: seen from both sides
+                                       // period_offset.x; 256, with it: seen from both sides;
+                                       // 512, not terrain: glows by its heat (lib/glow.slang)
     public float4   period_offset;     // terrain: xyz added to mesh positions for triplanar
                                        // and cube-projected UVs, w the cube face (0 x, 1 y, 2 z)
     public float4   surface_map;       // surface map: xyz chunk corner (body space = mesh + this), or

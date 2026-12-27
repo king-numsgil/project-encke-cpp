@@ -1,3 +1,4 @@
+using Encke.Base.Cooling;
 using Encke.Base.Power;
 
 namespace Encke.Base.Pages;
@@ -36,8 +37,12 @@ internal sealed class DrivePage : IDisplayPage
 
         canvas.Text(Style.Margin, Style.Margin / 2, "DRIVE", Style.TitleHeight, Style.Dim);
         // A ship without a power system has no such gauge, and its torch is never out.
-        bool isOut = ship.Gauge(PowerNames.TorchLit) is { Value: 0 };
-        (string engine, Colour colour) = Engine(ship.Live, isOut);
+        // The same goes for the cooling.
+        string? whyOut = ship.Gauge(PowerNames.TorchLit) is not { Value: 0 } ? null
+            : ship.Gauge(CoolingNames.TorchTrip) is { Value: > 0 } ? "OVERHEAT"
+            : ship.Gauge(CoolingNames.CooledRate) is { Value: <= 0 } ? "NO COOLANT"
+            : "NO POWER";
+        (string engine, Colour colour) = Engine(ship.Live, whyOut);
         canvas.Text(canvas.Width - Style.Margin, Style.Margin / 2, engine, Style.TitleHeight, colour, TextAlign.Right);
 
         // What moves reads the live values, and the figures in the dial the
@@ -51,9 +56,9 @@ internal sealed class DrivePage : IDisplayPage
     }
 
     /// <summary>Which engine the throttle is asking, and its colour: that of the dome's throttle bar.</summary>
-    private static (string Name, Colour Colour) Engine(in ShipReadings ship, bool isOut) => ship.Throttle switch
+    private static (string Name, Colour Colour) Engine(in ShipReadings ship, string? whyOut) => ship.Throttle switch
     {
-        > 0 when isOut => ("NO POWER", Style.Warning),
+        > 0 when whyOut is not null => (whyOut, Style.Warning),
         > 0 when ship.Boost => ("BOOST", Style.Warning),
         > 0 => ("MAIN", Style.Good),
         < 0 => ("RCS", Style.Warning),

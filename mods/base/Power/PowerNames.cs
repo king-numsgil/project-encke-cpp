@@ -102,6 +102,12 @@ public static class PowerNames
     /// <summary>The most each bus can give at once, in watts, from whatever feeds it.</summary>
     public static readonly string[] BusLimit = ["bus_a_limit", "bus_b_limit"];
 
+    /// <summary>
+    /// What the cooling takes from each bus, in watts, which
+    /// <see cref="Cooling.CoolingSystem"/> sets, and leaves at 0 on a ship without one.
+    /// </summary>
+    public static readonly string[] BusCooling = ["bus_a_cooling", "bus_b_cooling"];
+
     /// <summary>What the torch has on bus A, in watts: the bus's limit while its breaker is shut, or 0.</summary>
     public const string TorchFeed = "torch_feed";
 
@@ -111,10 +117,16 @@ public static class PowerNames
     /// <summary>1 while the torch burns, or 0. <see cref="Flight.Torch"/> sets it.</summary>
     public const string TorchLit = "torch_lit";
 
+    /// <summary>How far open the torch burns, 0 to 1, and 0 while it is out. <see cref="Flight.Torch"/> sets it.</summary>
+    public const string TorchThrottle = "torch_throttle";
+
+    /// <summary>1 while it burns boosted, or 0. Likewise.</summary>
+    public const string TorchBoost = "torch_boost";
+
     /// <summary>Every gauge, for the ship's plan.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchStart, TorchLit, .. BusLimit, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
+        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchStart, TorchLit, TorchThrottle, TorchBoost, .. BusLimit,.. BusCooling,.. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
     ];
 
     /// <summary>What each knob must be able to do, in order.</summary>

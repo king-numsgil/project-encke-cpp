@@ -84,6 +84,37 @@ public sealed class ShipbuildingTests : IDisposable
     }
 
     [Theory]
+    [InlineData("m", "[\"heat\"]", null)]
+    [InlineData("m", "[\"heat\", \"heat\", \"cold\", \"cold\"]", null)]
+    [InlineData("m", "[\"heat\", \"cold\"]", "or by four for its quarters, not 2")]
+    [InlineData("m", "[\"haet\"]", "asks for the gauge \"haet\"")]
+    [InlineData("seat", "[\"heat\"]", "that is not on another")]
+    [InlineData("gone", "[\"heat\"]", "the glow \"skin\" is in \"gone\"")]
+    public void AGlowGoesByGauges(string model, string gauges, string? complaint)
+    {
+        Put("m.gltf", "");
+        Put("ships/tug.json", $$"""
+            { "name": "Tug", "mass": 100, "luminance": 1, "slots": {}, "gauges": ["heat", "cold"],
+              "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" },
+                          "seat": { "file": "m.gltf", "indoors": true, "collider": "none", "on": "m", "node": "Seat" } },
+              "glows": { "skin": { "model": "{{model}}", "material": "Skin", "gauges": {{gauges}}, "luminance": 5 } } }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": {} }""");
+        var world = new SimWorld("space");
+        ShipId Add() => world.AddShip(
+            new Shipyard(Game(BaseFolder())).Build("tug:tug").Plan, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))));
+
+        if (complaint is null)
+        {
+            Assert.Equal(1, world.Bus.Client.GlowsOf(Add()).Length);
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.ThrowsAny<Exception>(() => { Add(); }).Message);
+        }
+    }
+
+    [Theory]
     [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "ON" } }""", "k", null)]
     [InlineData("""{ "k": { "label": "K", "positions": ["OFF", "ON"], "start": "HALF" } }""", "k", "the knob k cannot start at \"HALF\"")]
     [InlineData("""{ "k": { "label": "K", "positions": ["ON"], "start": "ON" } }""", "k", "the knob k needs two positions")]
