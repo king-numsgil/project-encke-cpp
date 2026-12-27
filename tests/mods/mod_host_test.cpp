@@ -108,9 +108,9 @@ namespace encke::mods
         // Displays at the pilot's seat and one at the copilot's, and the
         // pilot's left armrest.
         constexpr array<wire::DisplayInfo, 4> kDisplays{{
-            {.name = "pilot_left", .name_length = 10, .width = 486.0f, .height = 512.0f},
-            {.name = "pilot_centre", .name_length = 12, .width = 768.0f, .height = 512.0f},
-            {.name = "copilot_left", .name_length = 12, .width = 486.0f, .height = 512.0f},
+            {.name = "pilot_mfd_left", .name_length = 14, .width = 486.0f, .height = 512.0f},
+            {.name = "pilot_mfd_centre", .name_length = 16, .width = 768.0f, .height = 512.0f},
+            {.name = "copilot_mfd_left", .name_length = 16, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f},
         }};
 
@@ -314,8 +314,8 @@ namespace encke::mods
         CHECK(Frame{host, 12.5}.text(0).contains("DRIVE"));
 
         // By name, whichever seat it is at.
-        CHECK(host.show_page("copilot_left", "gauge:speed"));
-        CHECK_FALSE(host.show_page("copilot_left", "gauge:nothing"));
+        CHECK(host.show_page("copilot_mfd_left", "gauge:speed"));
+        CHECK_FALSE(host.show_page("copilot_mfd_left", "gauge:nothing"));
         CHECK_FALSE(host.show_page("nowhere", "gauge:speed"));
         flown.values = {};
         REQUIRE(flown.step(host));
@@ -386,7 +386,7 @@ namespace encke::mods
         CHECK(Frame{host, 0.0}.domes == array<u8, 2>{{0, 1}});
         CHECK_FALSE(host.turn_knob("battery", "HALF"));
         CHECK_FALSE(host.turn_knob("nothing", "ON"));
-        CHECK_FALSE(host.show_page("pilot_centre", "base:switches"));
+        CHECK_FALSE(host.show_page("pilot_mfd_centre", "base:switches"));
 
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
@@ -397,7 +397,7 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "game"));
         REQUIRE(Flown::begin(host));
-        REQUIRE(host.show_page("pilot_centre", "dimmer:speed"));
+        REQUIRE(host.show_page("pilot_mfd_centre", "dimmer:speed"));
         Flown flown;
         REQUIRE(flown.power(host));
 
@@ -424,7 +424,7 @@ namespace encke::mods
         REQUIRE(start(host, "page_missing"));
         CHECK_FALSE(Flown::begin(host));
         CAPTURE(g_fault);
-        CHECK(g_fault.starts_with("System.IO.InvalidDataException: the display pilot_left of ship 1 starts with "
+        CHECK(g_fault.starts_with("System.IO.InvalidDataException: the display pilot_mfd_left of ship 1 starts with "
                                   "\"forgetful:gone\""));
         CHECK(complained("no mod has such a page"));
         CHECK(host.shutdown());
@@ -634,7 +634,7 @@ namespace encke::mods
         CHECK_FALSE(Frame{host, 150.0}.drawn);
         CAPTURE(g_fault);
         CHECK(g_fault.starts_with("System.InvalidOperationException: too fast"));
-        CHECK(g_fault.contains("while drawing the page brittle:speed on pilot_centre"));
+        CHECK(g_fault.contains("while drawing the page brittle:speed on pilot_mfd_centre"));
         CHECK(g_fault.contains("mod: brittle 1.2.3"));
         CHECK(g_fault.contains("BrittleMod.cs:line"));                  // where
         CHECK(g_fault.contains("System.ArgumentException: the cause"));   // the inner one

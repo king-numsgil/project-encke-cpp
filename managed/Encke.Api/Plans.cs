@@ -101,7 +101,7 @@ public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, doubl
 /// the same names, so a display goes by the model it is in as well.
 /// </summary>
 /// <param name="Name">
-/// Its own among the ship's, such as <c>pilot_left</c>: lower case letters,
+/// Its own among the ship's, such as <c>pilot_mfd_left</c>: lower case letters,
 /// digits and <c>_</c>, starting with a letter.
 /// </param>
 /// <param name="Model">The model it is in, by its place in <see cref="ShipPlan.Models"/>.</param>
@@ -115,7 +115,7 @@ public sealed record ShipLightPlan(Vec3 At, Vec3 Colour, double Intensity, doubl
 /// that the model does not have, once it has loaded, on the player's own ship.
 /// </param>
 /// <param name="Knobs">
-/// Makes it a control panel, for these of the ship's knobs, by name. It shows a
+/// Makes it a panel, for these of the ship's knobs, by name. It shows a
 /// page registered with <see cref="Displays.RegisterPanel"/> and no other, and has
 /// no tabs. Null for a display.
 /// </param>
@@ -143,7 +143,7 @@ public sealed record KnobPlan(string Name, string Label, IReadOnlyList<string> P
 /// <param name="PilotEye">Where the pilot's eyes are, or null for a ship that cannot be flown from a seat.</param>
 /// <param name="Sensor">What its view domes show, or null for none.</param>
 /// <param name="Lights">Its lamps, or null for none.</param>
-/// <param name="Displays">Its displays and control panels, or null for none.</param>
+/// <param name="Displays">Its displays and panels, or null for none.</param>
 /// <param name="Domes">Its view domes that can be switched off, or null for none.</param>
 /// <param name="Knobs">Its knobs, or null for none.</param>
 /// <param name="PilotModel">The model that is the pilot's seat, by its place in <paramref name="Models"/>: sitting there, a player can touch its displays. Null for none.</param>

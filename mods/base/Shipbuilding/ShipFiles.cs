@@ -17,7 +17,7 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="PilotEye">Where the pilot's eyes are, in the ship's frame.</param>
 /// <param name="Sensor">What its view domes show.</param>
 /// <param name="Lights">Its lamps, by a name of their own, or none.</param>
-/// <param name="Displays">Its displays and control panels, by a name of their own, or none.</param>
+/// <param name="Displays">Its displays and panels, by a name of their own, or none.</param>
 /// <param name="Domes">Its view domes that can be switched off, by a name of their own, or none.</param>
 /// <param name="Knobs">Its switches and the like, by a name of their own, or none.</param>
 /// <param name="PilotModel">The model that is the pilot's seat, by its name, whose displays the pilot can touch.</param>
@@ -44,7 +44,7 @@ public sealed record KnobFile(string Label, string[] Positions, string Start);
 /// <param name="Width">In metres.</param>
 /// <param name="Height">In metres.</param>
 /// <param name="Page">What it shows as the game begins, such as <c>base:flight</c>, or nothing.</param>
-/// <param name="Knobs">Makes it a control panel, for these knobs.</param>
+/// <param name="Knobs">Makes it a panel, for these knobs.</param>
 /// <param name="Power">The knobs that must all be on for it to be lit, or none for one that always is.</param>
 public sealed record DisplayFile(
     string Model, string Screen, double Width, double Height, string? Page = null, string[]? Knobs = null, string[]? Power = null);

@@ -17,9 +17,9 @@ internal sealed class DisplayKeys
         _displays = context.Displays;
         _keys =
         [
-            (context.Input.Action("next_page_left"), "pilot_left"),
-            (context.Input.Action("next_page_centre"), "pilot_centre"),
-            (context.Input.Action("next_page_right"), "pilot_right"),
+            (context.Input.Action("next_page_left"), "pilot_mfd_left"),
+            (context.Input.Action("next_page_centre"), "pilot_mfd_centre"),
+            (context.Input.Action("next_page_right"), "pilot_mfd_right"),
         ];
     }
 

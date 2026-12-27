@@ -70,11 +70,11 @@ public sealed unsafe class DisplayCanvas
 
     /// <summary>
     /// How much of the display's height a page has: 460 of its 512 units, the
-    /// rest being the tabs', and on a control panel, which has no tabs, all 512.
+    /// rest being the tabs', and on a panel, which has no tabs, all 512.
     /// </summary>
     public float Height { get; }
 
-    /// <summary>The knobs that a control panel is for, in the order of the ship's plan. Empty on a display.</summary>
+    /// <summary>The knobs that a panel is for, in the order of the ship's plan. Empty on a display.</summary>
     public IReadOnlyList<Knob> Knobs { get; }
 
     /// <summary>

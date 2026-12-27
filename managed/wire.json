@@ -71,7 +71,7 @@
             "name": "DisplayInfo",
             "doc": "A display that the engine has a place to draw.",
             "fields": [
-                { "name": "name", "type": "utf8 const*", "doc": "Its ShipDisplay's, such as pilot_centre. Not terminated; read during the call." },
+                { "name": "name", "type": "utf8 const*", "doc": "Its ShipDisplay's, such as pilot_mfd_centre. Not terminated; read during the call." },
                 { "name": "name_length", "type": "i32", "doc": "In bytes." },
                 { "name": "width", "type": "f32", "doc": "In a display's units, of which it is 512 high whatever its resolution." },
                 { "name": "height", "type": "f32", "doc": "In the same units: 512." }
@@ -163,7 +163,7 @@
             "name": "ShipDisplay",
             "doc": "A display of a ship: a flat screen of one of its models, which shows pages.",
             "fields": [
-                { "name": "name", "type": "utf8 const*", "doc": "Its own among the ship's, such as pilot_centre. Not terminated; read during the call." },
+                { "name": "name", "type": "utf8 const*", "doc": "Its own among the ship's, such as pilot_mfd_centre. Not terminated; read during the call." },
                 { "name": "name_length", "type": "i32", "doc": "In bytes." },
                 { "name": "model", "type": "i32", "doc": "Which of the ship's models it is in, by its place in the list." },
                 { "name": "screen", "type": "utf8 const*", "doc": "The screen that a node of that model names, such as seat_centre. As name." },

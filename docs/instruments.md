@@ -89,6 +89,10 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 ## Knobs, panels and touch
 
+- A front seat has three **MFDs**, `pilot_mfd_left`, `_centre` and `_right`; two
+  **armrest panels**, `pilot_armrest_left` and `_right`; and beside it two large
+  **control panels**, blank so far, which will be `pilot_control_left` and `_right`. A
+  display's name is the seat, what it is there, and which.
 - A **knob** is whatever can be set by hand: a name, a label, and positions, the first
   of which is off. The ship's file declares them. `ShipKnobs` in Encke.Api has how they
   stand, in the simulation half, and one command turns any of them,
@@ -148,5 +152,5 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - Any player may change any display or knob: the simulation does not ask which seat
   they are in, or whether they are aboard.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
-- The large panels beside the seats, and those at the rear ones, are blank, by choice:
+- The control panels beside the seats, and the rear seats' armrests, are blank, by choice:
   pages are changed by tabs instead.

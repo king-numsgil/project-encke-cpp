@@ -160,7 +160,7 @@ Decided:
   using.
 - A game begins with the ship cold and dark.
 - A player touches only what is at the seat they are in.
-- Pages are changed by tabs on the displays themselves; the large panels beside the
+- Pages are changed by tabs on the displays themselves; the control panels beside the
   seats stay blank.
 - A few panels run off cells of their own and are always lit, so that a dark ship can be
   started: the small ones on the front seats' armrests, with switches such as MFD

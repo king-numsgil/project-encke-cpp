@@ -39,19 +39,19 @@ Which displays a ship has, and the page each starts with, is in the ship's file,
 such as [`ships/vera_rubin.json`](../../mods/base/ships/vera_rubin.json):
 
 ```json
-"pilot_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive", "power": ["battery", "pilot_mfd_power"] }
+"pilot_mfd_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive", "power": ["battery", "pilot_mfd_power"] }
 ```
 
 `power` is explained in [Switches](switches.md).
 
 So to be there from the start, a page needs a [patch](patches.md). This is
-`patches/pilot_left.json`, for which `mod.json` has `base` in its `dependencies`:
+`patches/pilot_mfd_left.json`, for which `mod.json` has `base` in its `dependencies`:
 
 ```json
 {
     "target": "base:ships/vera_rubin.json",
     "changes": [
-        { "op": "replace", "path": "/displays/pilot_left/page", "value": "gauge:speed" }
+        { "op": "replace", "path": "/displays/pilot_mfd_left/page", "value": "gauge:speed" }
     ]
 }
 ```
@@ -60,7 +60,7 @@ A page that no mod has stops the game as it begins, with a report that says whic
 display wanted it. Leave the patch out if your page need not be there at once.
 
 What a display shows is part of the ship. Everyone aboard sees the same page on it,
-and the copilot's displays, `copilot_left` and so on, are apart from the pilot's.
+and the copilot's displays, `copilot_mfd_left` and so on, are apart from the pilot's.
 
 ## The page
 

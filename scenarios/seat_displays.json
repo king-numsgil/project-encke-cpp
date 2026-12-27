@@ -15,8 +15,8 @@
         { "op": "settle" },
         { "op": "capture", "file": "copilot.png" },
 
-        { "op": "page", "display": "copilot_left", "page": "base:drive" },
-        { "op": "page", "display": "copilot_right", "page": "base:flight" },
+        { "op": "page", "display": "copilot_mfd_left", "page": "base:drive" },
+        { "op": "page", "display": "copilot_mfd_right", "page": "base:flight" },
         { "op": "capture", "file": "copilot_changed.png" },
 
         { "op": "camera", "position": [-1.25, 28.451, 1.309], "target": [-1.25, 28.05, 1.75] },

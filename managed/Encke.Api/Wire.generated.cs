@@ -128,7 +128,7 @@ internal unsafe struct BootstrapArguments
 internal unsafe struct DisplayInfo
 {
     /// <summary>
-    /// Its ShipDisplay's, such as pilot_centre. Not terminated; read during the call.
+    /// Its ShipDisplay's, such as pilot_mfd_centre. Not terminated; read during the call.
     /// </summary>
     public byte* Name;
     /// <summary>
@@ -402,7 +402,7 @@ internal unsafe struct ShipLight
 internal unsafe struct ShipDisplay
 {
     /// <summary>
-    /// Its own among the ship's, such as pilot_centre. Not terminated; read during the call.
+    /// Its own among the ship's, such as pilot_mfd_centre. Not terminated; read during the call.
     /// </summary>
     public byte* Name;
     /// <summary>

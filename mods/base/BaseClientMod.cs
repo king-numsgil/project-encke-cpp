@@ -27,7 +27,7 @@ public sealed class BaseClientMod : IClientMod
         displays.Register("drive", new DrivePage());
         displays.Register("standby", new StandbyPage());
 
-        // For control panels, so no display steps to it.
+        // For panels, so no display steps to it.
         displays.RegisterPanel("switches", new SwitchesPage());
     }
 

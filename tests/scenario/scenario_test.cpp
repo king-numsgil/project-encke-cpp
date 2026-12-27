@@ -190,13 +190,13 @@ namespace encke::scenario
     TEST_CASE("a page step reads its display and page", "[scenario]")
     {
         optional<Scenario> const scenario =
-            parse(R"({ "steps": [{ "op": "page", "display": "copilot_left", "page": "base:drive" }] })", "test");
+            parse(R"({ "steps": [{ "op": "page", "display": "copilot_mfd_left", "page": "base:drive" }] })", "test");
         REQUIRE(scenario.has_value());
-        CHECK(std::get<ShowPage>(scenario->steps[0]).display == "copilot_left");
+        CHECK(std::get<ShowPage>(scenario->steps[0]).display == "copilot_mfd_left");
         CHECK(std::get<ShowPage>(scenario->steps[0]).page == "base:drive");
         CHECK(op_name(scenario->steps[0]) == "page");
 
-        CHECK_FALSE(parse(R"({ "steps": [{ "op": "page", "display": "copilot_left" }] })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "page", "display": "copilot_mfd_left" }] })", "test"));
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "page", "page": "base:drive" }] })", "test"));
     }
 

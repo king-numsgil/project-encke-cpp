@@ -97,19 +97,23 @@
     // all be on for one to be lit. Keys 7, 8 and 9 step the pilot's three on
     // through the pages, and the tabs under a page can be touched.
     //
-    // With "knobs", one is a control panel for those: the small ones on the front
-    // seats' armrests, which have cells of their own and are always lit.
+    // With "knobs", one is a panel for those: the small ones on the front seats'
+    // armrests, which have cells of their own and are always lit.
+    //
+    // A name is the seat, what it is there, and which. The two large control panels
+    // beside each seat, the screens seat_l_side_controls and seat_r_side_controls,
+    // are blank so far, and not listed.
     "displays": {
-        "pilot_left":     { "model": "pilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:drive",   "power": ["battery", "pilot_mfd_power"] },
-        "pilot_centre":   { "model": "pilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:flight",  "power": ["battery", "pilot_mfd_power"] },
-        "pilot_right":    { "model": "pilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:standby", "power": ["battery", "pilot_mfd_power"] },
+        "pilot_mfd_left":     { "model": "pilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:drive",   "power": ["battery", "pilot_mfd_power"] },
+        "pilot_mfd_centre":   { "model": "pilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:flight",  "power": ["battery", "pilot_mfd_power"] },
+        "pilot_mfd_right":    { "model": "pilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:standby", "power": ["battery", "pilot_mfd_power"] },
 
-        "copilot_left":   { "model": "copilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:flight",  "power": ["battery", "copilot_mfd_power"] },
-        "copilot_centre": { "model": "copilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:drive",   "power": ["battery", "copilot_mfd_power"] },
-        "copilot_right":  { "model": "copilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:standby", "power": ["battery", "copilot_mfd_power"] },
+        "copilot_mfd_left":   { "model": "copilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:flight",  "power": ["battery", "copilot_mfd_power"] },
+        "copilot_mfd_centre": { "model": "copilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:drive",   "power": ["battery", "copilot_mfd_power"] },
+        "copilot_mfd_right":  { "model": "copilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:standby", "power": ["battery", "copilot_mfd_power"] },
 
-        "rear_left":      { "model": "rear_seat_left",  "screen": "seat_centre", "width": 0.24, "height": 0.16, "page": "base:flight", "power": ["battery"] },
-        "rear_right":     { "model": "rear_seat_right", "screen": "seat_centre", "width": 0.24, "height": 0.16, "page": "base:flight", "power": ["battery"] },
+        "rear_left_mfd":      { "model": "rear_seat_left",  "screen": "seat_centre", "width": 0.24, "height": 0.16, "page": "base:flight", "power": ["battery"] },
+        "rear_right_mfd":     { "model": "rear_seat_right", "screen": "seat_centre", "width": 0.24, "height": 0.16, "page": "base:flight", "power": ["battery"] },
 
         "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "pilot_mfd_power"] },
         "pilot_armrest_right":   { "model": "pilot_seat",   "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["pilot_dome_power"] },

@@ -106,7 +106,7 @@ namespace encke::mods::wire
     // A display that the engine has a place to draw.
     struct DisplayInfo
     {
-        // Its ShipDisplay's, such as pilot_centre. Not terminated; read during the call.
+        // Its ShipDisplay's, such as pilot_mfd_centre. Not terminated; read during the call.
         char const* name;
         // In bytes.
         i32 name_length;
@@ -314,7 +314,7 @@ namespace encke::mods::wire
     // A display of a ship: a flat screen of one of its models, which shows pages.
     struct ShipDisplay
     {
-        // Its own among the ship's, such as pilot_centre. Not terminated; read during the call.
+        // Its own among the ship's, such as pilot_mfd_centre. Not terminated; read during the call.
         char const* name;
         // In bytes.
         i32 name_length;

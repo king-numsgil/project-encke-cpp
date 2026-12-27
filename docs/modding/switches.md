@@ -9,7 +9,7 @@ displays](display-pages.md) and [patches](patches.md) before this.
 ## A knob
 
 Knobs are in the ship's file, under `knobs`. This patch adds one to the Vera Rubin, and
-puts it on a control panel:
+puts it on a panel:
 
 ```json
 {
@@ -34,7 +34,7 @@ puts it on a control panel:
 The knob's name is how everything finds it. All mods share a ship's knobs, so begin
 yours with your mod's id.
 
-A **control panel** is a display with a list of `knobs`. The game's page
+A **panel** is a display with a list of `knobs`. The game's page
 `base:switches` draws a row for each of them, and grows with the list: the small panels on
 the armrests have room for two or three.
 
@@ -69,7 +69,7 @@ everyone aboard. A page never changes one itself.
 
 ## A panel page of your own
 
-`context.Displays.RegisterPanel("name", page)` adds a page for control panels. It draws
+`context.Displays.RegisterPanel("name", page)` adds a page for panels. It draws
 from `canvas.Knobs`, the knobs of the panel it is on. A panel has no tabs, so it has all
 512 units of the height, where a display's page has 460.
 

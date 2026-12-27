@@ -1,7 +1,7 @@
 namespace Encke.Base.Pages;
 
 /// <summary>
-/// A control panel of switches: a row for each of the panel's knobs, with a
+/// A panel of switches: a row for each of the panel's knobs, with a
 /// button for each position it has. Which knobs those are is in the ship's file,
 /// so this one page is on every such panel.
 /// </summary>

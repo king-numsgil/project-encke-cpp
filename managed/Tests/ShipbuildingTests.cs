@@ -69,7 +69,7 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"],
             ship.Plan.Displays!.Where(d => d.Knobs is null).Select(d => ship.Plan.Models[d.Model].Node));
         ShipDisplayPlan centre = ship.Plan.Displays![1];
-        Assert.Equal(new ShipDisplayPlan("pilot_centre", centre.Model, "seat_centre", 0.3, 0.2, "base:flight"), centre with { Power = null });
+        Assert.Equal(new ShipDisplayPlan("pilot_mfd_centre", centre.Model, "seat_centre", 0.3, 0.2, "base:flight"), centre with { Power = null });
         Assert.Equal(["battery", "pilot_mfd_power"], centre.Power!);
         Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot"],
             ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => ship.Plan.Models[d.Model].Node));

@@ -192,7 +192,7 @@ namespace encke::scenario
     };
 
     // Has a display of the ship the player is aboard show a page, whichever seat
-    // it is at: "copilot_left", say, and "base:drive". It stays until something
+    // it is at: "copilot_mfd_left", say, and "base:drive". It stays until something
     // else changes it. A display or a page there is none of fails the step.
     struct ShowPage
     {

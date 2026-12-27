@@ -13,7 +13,7 @@ internal sealed class RegisteredPage(string modId, string name, IDisplayPage pag
     /// <summary>On its tab.</summary>
     public string Label { get; } = name.Replace('_', ' ').ToUpperInvariant();
 
-    /// <summary>For control panels, and not for displays.</summary>
+    /// <summary>For panels, and not for displays.</summary>
     public bool IsPanel { get; } = panel;
 }
 

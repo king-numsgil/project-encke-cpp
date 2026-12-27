@@ -37,7 +37,7 @@ public sealed class Displays
     }
 
     /// <summary>
-    /// Adds a page for control panels, which are the displays with
+    /// Adds a page for panels, which are the displays with
     /// <see cref="ShipDisplayPlan.Knobs"/>. Only they can show it, and no tab leads
     /// to it. Otherwise as <see cref="Register"/>.
     /// </summary>
@@ -58,7 +58,7 @@ public sealed class Displays
     /// next step.
     /// </summary>
     /// <param name="ship">Which ship the display is in.</param>
-    /// <param name="display">Its name there, such as <c>pilot_left</c>.</param>
+    /// <param name="display">Its name there, such as <c>pilot_mfd_left</c>.</param>
     /// <param name="count">How many pages on. Nothing happens for 0 or less, or on a display without power.</param>
     /// <returns>Whether the ship has such a display.</returns>
     public bool ShowNext(ShipId ship, string display, int count = 1)
