@@ -154,6 +154,13 @@ the mod's `models` folder. What they need besides something to look at is in
 the shapes the hull collides with, and the volumes that say where aboard is. A ship
 without hull shapes stays where it is put and cannot fly.
 
+A model whose file is broken does not load, and the log says which number in it is
+wrong. One thing a correct file can do is refused too: sparse accessors, which some
+exporters write for morph targets or to make a file smaller. The log then has
+`is a sparse accessor, which is not supported`, and the model's place stays empty.
+Export it again without them; in Blender's glTF exporter that is the option to
+write sparse accessors, left off.
+
 ## From code
 
 A mod with code can read any of these files, patched, with `ReadJson` and find a

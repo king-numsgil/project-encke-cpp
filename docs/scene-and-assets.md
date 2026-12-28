@@ -108,6 +108,24 @@ in its own space, if a node uses it; spawning makes an entity per node,
 parented as in the file under one root, and an entity per primitive with the
 `Renderable`. A mesh used by eight nodes is eight draws from one range.
 
+- A file's numbers are checked before anything is read through them, and a
+  model with a bad one does not load: an accessor that is missing, of the
+  wrong type, not one per vertex, or reaching past its buffer view; indices
+  past the vertices; a material, mesh or scene the file does not have; a
+  node in the tree twice. `fastgltf::validate` is not used: it refuses files
+  this loader takes, such as a texture without a core image.
+- **Sparse accessors are refused**, a rule the checks brought and not one
+  glTF has: a correct file that uses them fails with `gltf: <attribute> is
+  a sparse accessor, which is not supported`, then `model <name> did not
+  load`, and its root stays empty. Before the checks such files loaded.
+  They were refused instead of checked because a sparse accessor has an
+  index list and a value list in buffer views of their own, each needing
+  the bounds checks `checked_accessor` does for the base; no model in the
+  repository uses one. If a model that used to load stops, or a modder's
+  exporter writes them (morph targets, or an option to shrink the file),
+  that message is what to search the log for, and the fix is to check
+  `accessor.sparse`'s two views and its indices against `count` in
+  `checked_accessor` in place of the refusal.
 - glTF inherits scale and `Transform` does not, so each node's model-space
   matrix is composed the glTF way, split into position, rotation and scale,
   and made relative to its parent's again. Shear is logged and dropped.

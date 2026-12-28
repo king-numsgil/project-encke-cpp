@@ -171,6 +171,33 @@ namespace encke
         CHECK(model.materials[0].cutout->cutoff == 0.5f / 0.8f);
     }
 
+    TEST_CASE("a file whose numbers point outside it does not load", "[gltf]")
+    {
+        // Each of these read or wrote past a vector before it was checked.
+        struct Mistake
+        {
+            char const* what;
+            char const* from;
+            char const* to;
+        };
+        array<Mistake, 7> const mistakes{{
+            {"indices past the vertices", "\"count\": 90", "\"count\": 60"},
+            {"an attribute of the wrong type", "\"NORMAL\": 1", "\"NORMAL\": 4"},
+            {"an attribute with no accessor", "\"NORMAL\": 1", "\"NORMAL\": 9"},
+            {"texture coordinates that are not pairs, nor one a vertex", "\"TEXCOORD_0\": 2", "\"TEXCOORD_0\": 4"},
+            {"a material the file does not have", "\"material\": 2", "\"material\": 7"},
+            {"an accessor past its buffer view", "\"byteLength\": 1536", "\"byteLength\": 1000"},
+            {"a node that is its own child", "\"name\": \"tiled\",", "\"name\": \"tiled\", \"children\": [0],"},
+        }};
+        for (Mistake const& mistake : mistakes)
+        {
+            CAPTURE(mistake.what);
+            Edited const file{mistake.from, mistake.to};
+            GltfModel    model;
+            CHECK_FALSE(load_gltf(file.path.string(), model));
+        }
+    }
+
     TEST_CASE("occlusion on a third UV set is read with the first", "[gltf]")
     {
         Edited const file{"\"texCoord\": 1", "\"texCoord\": 2"};

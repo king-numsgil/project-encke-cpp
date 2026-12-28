@@ -159,6 +159,81 @@ namespace encke
             }
         }
 
+        // Whether a buffer view lies inside a buffer the file has. Loading
+        // does not promise to check a file's indices, offsets or counts
+        // (fastgltf::validate checks some, and refuses files this loader
+        // takes), so everything read through one is checked here first: a
+        // model is a mod's to ship, and a bad one must fail to load, not
+        // write past a vector.
+        bool view_in_buffer(fastgltf::Asset const& asset, size_t view_index)
+        {
+            if (view_index >= asset.bufferViews.size())
+            {
+                return false;
+            }
+            fastgltf::BufferView const& view = asset.bufferViews[view_index];
+            if (view.bufferIndex >= asset.buffers.size())
+            {
+                return false;
+            }
+            size_t const length = asset.buffers[view.bufferIndex].byteLength;
+            return view.byteOffset <= length && view.byteLength <= length - view.byteOffset;
+        }
+
+        // The accessor at `index`, if it is of `type`, holds `count` elements
+        // (any number for nullopt) and all of them lie inside its buffer.
+        // Null otherwise, logged as `what`. Sparse accessors are refused:
+        // their own indices would need the same checks, and no exporter in
+        // use writes them.
+        fastgltf::Accessor const* checked_accessor(fastgltf::Asset const& asset, size_t index,
+                                                   fastgltf::AccessorType type, optional<size_t> count,
+                                                   char const* what)
+        {
+            if (index >= asset.accessors.size())
+            {
+                log::error("gltf: %s names accessor %zu, which the file does not have", what, index);
+                return nullptr;
+            }
+            fastgltf::Accessor const& accessor = asset.accessors[index];
+            if (accessor.type != type)
+            {
+                log::error("gltf: %s is not of the type it must be", what);
+                return nullptr;
+            }
+            if (count.has_value() && accessor.count != *count)
+            {
+                log::error("gltf: %s has %zu elements where %zu are needed", what, accessor.count, *count);
+                return nullptr;
+            }
+            if (accessor.sparse.has_value())
+            {
+                log::error("gltf: %s is a sparse accessor, which is not supported", what);
+                return nullptr;
+            }
+            if (!accessor.bufferViewIndex.has_value() || accessor.count == 0)
+            {
+                return &accessor;   // read as zeros, or not at all
+            }
+            if (!view_in_buffer(asset, *accessor.bufferViewIndex))
+            {
+                log::error("gltf: %s is in a buffer view outside the file's buffers", what);
+                return nullptr;
+            }
+            fastgltf::BufferView const& view    = asset.bufferViews[*accessor.bufferViewIndex];
+            size_t const                element = fastgltf::getElementByteSize(accessor.type, accessor.componentType);
+            size_t const                stride  = view.byteStride.has_value() ? *view.byteStride : element;
+            // Without multiplying, which a count out of a file can overflow.
+            bool const inside = element > 0 && stride > 0 && accessor.byteOffset <= view.byteLength &&
+                                element <= view.byteLength - accessor.byteOffset &&
+                                accessor.count - 1 <= (view.byteLength - accessor.byteOffset - element) / stride;
+            if (!inside)
+            {
+                log::error("gltf: %s reaches past the end of its buffer view", what);
+                return nullptr;
+            }
+            return &accessor;
+        }
+
         GltfImages locate_images(fastgltf::Asset const& asset, fs::path const& directory)
         {
             GltfImages images;
@@ -175,6 +250,11 @@ namespace encke
                 std::visit(
                     fastgltf::visitor{
                         [&](fastgltf::sources::BufferView const& view) {
+                            if (!view_in_buffer(asset, view.bufferViewIndex))
+                            {
+                                log::error("gltf image %zu: its buffer view is outside the file's buffers", index);
+                                return;
+                            }
                             auto const bytes =
                                 fastgltf::DefaultBufferDataAdapter{}(asset, view.bufferViewIndex);
                             copy(span<byte const>{bytes.data(), bytes.size()});
@@ -220,10 +300,22 @@ namespace encke
                           info->textureIndex, info->texCoordIndex);
             }
 
+            if (info->textureIndex >= asset.textures.size())
+            {
+                log::warn("gltf: a material names texture %zu, which the file does not have; left out",
+                          info->textureIndex);
+                return nullopt;
+            }
             fastgltf::Texture const& texture = asset.textures[info->textureIndex];
             if (!texture.imageIndex.has_value())
             {
                 log::warn("gltf: texture %zu has no core image", info->textureIndex);
+                return nullopt;
+            }
+            if (*texture.imageIndex >= asset.images.size())
+            {
+                log::warn("gltf: texture %zu names image %zu, which the file does not have; left out",
+                          info->textureIndex, *texture.imageIndex);
                 return nullopt;
             }
             return static_cast<u32>(*texture.imageIndex);
@@ -491,7 +583,15 @@ namespace encke
                 return false;
             }
 
-            fastgltf::Accessor const& positions = asset.accessors[position->accessorIndex];
+            using fastgltf::AccessorType;
+
+            fastgltf::Accessor const* const checked_positions =
+                checked_accessor(asset, position->accessorIndex, AccessorType::Vec3, nullopt, "POSITION");
+            if (checked_positions == nullptr)
+            {
+                return false;
+            }
+            fastgltf::Accessor const& positions = *checked_positions;
             if (!positions.bufferViewIndex.has_value())
             {
                 log::warn("gltf: skipping a primitive whose positions have no buffer view");
@@ -504,38 +604,67 @@ namespace encke
             fastgltf::iterateAccessorWithIndex<f32vec3>(
                 asset, positions, [&](f32vec3 value, size_t index) { out.vertices[index].position = value; });
 
+            // One per vertex, each of them, or it writes past the vertices.
             auto const normal = primitive.findAttribute("NORMAL");
             bool const has_normals = normal != primitive.attributes.cend();
             if (has_normals)
             {
+                fastgltf::Accessor const* const normals =
+                    checked_accessor(asset, normal->accessorIndex, AccessorType::Vec3, positions.count, "NORMAL");
+                if (normals == nullptr)
+                {
+                    return false;
+                }
                 fastgltf::iterateAccessorWithIndex<f32vec3>(
-                    asset, asset.accessors[normal->accessorIndex],
-                    [&](f32vec3 value, size_t index) { out.vertices[index].normal = value; });
+                    asset, *normals, [&](f32vec3 value, size_t index) { out.vertices[index].normal = value; });
             }
 
             auto const uv = primitive.findAttribute("TEXCOORD_0");
             if (uv != primitive.attributes.cend())
             {
+                fastgltf::Accessor const* const uvs =
+                    checked_accessor(asset, uv->accessorIndex, AccessorType::Vec2, positions.count, "TEXCOORD_0");
+                if (uvs == nullptr)
+                {
+                    return false;
+                }
                 fastgltf::iterateAccessorWithIndex<f32vec2>(
-                    asset, asset.accessors[uv->accessorIndex],
-                    [&](f32vec2 value, size_t index) { out.vertices[index].uv = value; });
+                    asset, *uvs, [&](f32vec2 value, size_t index) { out.vertices[index].uv = value; });
             }
 
             auto const tangent = primitive.findAttribute("TANGENT");
             bool const has_tangents = tangent != primitive.attributes.cend() && has_normals;
             if (has_tangents)
             {
+                fastgltf::Accessor const* const tangents =
+                    checked_accessor(asset, tangent->accessorIndex, AccessorType::Vec4, positions.count, "TANGENT");
+                if (tangents == nullptr)
+                {
+                    return false;
+                }
                 fastgltf::iterateAccessorWithIndex<f32vec4>(
-                    asset, asset.accessors[tangent->accessorIndex],
-                    [&](f32vec4 value, size_t index) { out.vertices[index].tangent = value; });
+                    asset, *tangents, [&](f32vec4 value, size_t index) { out.vertices[index].tangent = value; });
             }
 
             if (primitive.indicesAccessor.has_value())
             {
-                fastgltf::Accessor const& indices = asset.accessors[*primitive.indicesAccessor];
-                out.indices.resize(indices.count);
+                fastgltf::Accessor const* const indices =
+                    checked_accessor(asset, *primitive.indicesAccessor, AccessorType::Scalar, nullopt, "a primitive's indices");
+                if (indices == nullptr)
+                {
+                    return false;
+                }
+                out.indices.resize(indices->count);
                 fastgltf::iterateAccessorWithIndex<u32>(
-                    asset, indices, [&](u32 value, size_t index) { out.indices[index] = value; });
+                    asset, *indices, [&](u32 value, size_t index) { out.indices[index] = value; });
+
+                // The normals and tangents below, and every draw, index the
+                // vertices with these.
+                if (std::ranges::any_of(out.indices, [&](u32 index) { return index >= out.vertices.size(); }))
+                {
+                    log::error("gltf: a primitive's indices name vertices past the %zu it has", out.vertices.size());
+                    return false;
+                }
             }
             else
             {
@@ -577,17 +706,20 @@ namespace encke
                 out.second_uvs.push_back(vertex.uv);
             }
 
-            auto const uv = primitive.findAttribute("TEXCOORD_1");
-            if (uv == primitive.attributes.cend() ||
-                asset.accessors[uv->accessorIndex].count != out.vertices.size())
+            auto const                      uv  = primitive.findAttribute("TEXCOORD_1");
+            fastgltf::Accessor const* const uvs =
+                uv != primitive.attributes.cend()
+                    ? checked_accessor(asset, uv->accessorIndex, fastgltf::AccessorType::Vec2, out.vertices.size(),
+                                       "TEXCOORD_1")
+                    : nullptr;
+            if (uvs == nullptr)
             {
                 log::warn("gltf: a material's occlusion uses TEXCOORD_1, which a primitive drawn with it "
                           "does not have; read with TEXCOORD_0");
                 return;
             }
             fastgltf::iterateAccessorWithIndex<f32vec2>(
-                asset, asset.accessors[uv->accessorIndex],
-                [&](f32vec2 value, size_t index) { out.second_uvs[index] = value; });
+                asset, *uvs, [&](f32vec2 value, size_t index) { out.second_uvs[index] = value; });
         }
     }
 
@@ -662,6 +794,12 @@ namespace encke
 
                 if (primitive.materialIndex.has_value())
                 {
+                    if (*primitive.materialIndex >= asset.materials.size())
+                    {
+                        log::error("gltf: a primitive names material %zu, which the file does not have",
+                                   *primitive.materialIndex);
+                        return nullopt;
+                    }
                     converted.material = static_cast<u32>(*primitive.materialIndex);
                 }
                 else
@@ -692,9 +830,27 @@ namespace encke
         // its scale, until the nodes are converted below.
         vector<f32mat4> locals;
 
+        // A node met twice has two parents or is its own ancestor, which glTF
+        // forbids, and the second would never end.
+        vector<u8> visited(asset.nodes.size(), 0);
+
         bool ok = true;
         auto visit = [&](size_t source_index, optional<u32> parent, auto& self) -> void {
+            if (source_index >= asset.nodes.size() || visited[source_index] != 0)
+            {
+                log::error("%s: node %zu is not in the file, or is in its tree twice", path.c_str(), source_index);
+                ok = false;
+                return;
+            }
+            visited[source_index] = 1;
             fastgltf::Node const& source = asset.nodes[source_index];
+            if (source.meshIndex.has_value() && *source.meshIndex >= asset.meshes.size())
+            {
+                log::error("%s: node %zu names mesh %zu, which the file does not have", path.c_str(), source_index,
+                           *source.meshIndex);
+                ok = false;
+                return;
+            }
 
             GltfNode node;
             node.name   = string{source.name.c_str()};
@@ -731,7 +887,13 @@ namespace encke
             }
         };
 
-        for (size_t const root : asset.scenes[asset.defaultScene.value_or(0)].nodeIndices)
+        size_t const scene = asset.defaultScene.has_value() ? *asset.defaultScene : 0;
+        if (scene >= asset.scenes.size())
+        {
+            log::error("%s: its default scene is %zu, which it does not have", path.c_str(), scene);
+            return false;
+        }
+        for (size_t const root : asset.scenes[scene].nodeIndices)
         {
             visit(root, nullopt, visit);
             if (!ok)
