@@ -15,8 +15,11 @@ struct VertexOut
 };
 
 [shader("vertex")]
-VertexOut vertex_main(uint index : SV_VertexID)
+VertexOut vertex_main(uint index : SV_VulkanVertexID)
 {
+    // Not SV_VertexID, which Slang lowers to the index less the base vertex.
+    // There is none here, so it was the same number; the rule has no
+    // exceptions to remember.
     // One triangle covering the screen; the overhang is clipped.
     float2 corner = float2(float((index << 1u) & 2u), float(index & 2u));
 
