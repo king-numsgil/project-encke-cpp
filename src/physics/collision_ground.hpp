@@ -100,7 +100,11 @@ namespace encke::physics
             u64 needed = 0;
         };
 
-        static bool before(ChunkId const& a, ChunkId const& b);
+        // The order chunks become bodies in, and stop being them: by terrain,
+        // in the order each was first asked for, then by grid corner. Not by
+        // the terrain's address, which differs from run to run, and Jolt's
+        // results follow the order of these calls.
+        bool before(ChunkId const& a, ChunkId const& b) const;
 
         // Calls `visit` with every collision chunk's id within `reach` of
         // `point`, on the ground's grid.
@@ -118,6 +122,10 @@ namespace encke::physics
         std::unordered_map<ChunkId, Chunk, ChunkIdHash> chunks_;
         u32                                             building_ = 0;
         u32                                             lod_      = 0;
+
+        // Each terrain's place in before(), given at its first ensure().
+        // Bodies ask in registry order, so it is the same on every run.
+        std::unordered_map<terrain::BodyTerrain const*, u32> terrain_order_;
 
         // One per pool worker, each keyed by terrain, made on first use by
         // that worker alone.

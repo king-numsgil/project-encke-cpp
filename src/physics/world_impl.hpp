@@ -100,7 +100,9 @@ namespace encke::physics
         // world: a root. Once added it moves into a ship whose volume it is
         // in.
         void add(entt::registry& registry, entt::entity entity, JPH::ShapeRefC const& shape, f64 bound);
-        void add_body(entt::registry& registry, entt::entity entity, JPH::BodyCreationSettings const& settings,
+        // False, logged, when the world has no room for another body: the
+        // entity then has no RigidBody.
+        bool add_body(entt::registry& registry, entt::entity entity, JPH::BodyCreationSettings const& settings,
                       f64 bound);
 
         // Awake bodies in every space, the character's inner body left out:

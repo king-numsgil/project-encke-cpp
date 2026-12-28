@@ -222,6 +222,17 @@ namespace encke::physics
                                                                    .half_extents = f64vec3{3.0, 2.5, 3.0}},
                                                 .mesh  = nullptr,
                                             });
+        // A piece of the volume with no mesh bounds nothing, and is left
+        // out: taken in, everything in the world was inside it, and aboard.
+        entt::entity const nothing = registry.create();
+        registry.emplace<Transform>(nothing, Transform{.parent = ship});
+        registry.emplace<ShipShape>(nothing, ShipShape{
+                                                 .role  = ShipShape::Role::Volume,
+                                                 .ship  = ship,
+                                                 .shape = NodeShape{.kind         = NodeShape::Kind::ConvexHull,
+                                                                    .half_extents = f64vec3{0.0}},
+                                                 .mesh  = nullptr,
+                                             });
         entt::entity const floor = registry.create();
         registry.emplace<Transform>(floor, Transform{.position = f64vec3{0.0, 0.5, 0.0},
                                                      .scale    = f32vec3{6.0f, 1.0f, 6.0f},

@@ -100,7 +100,7 @@ namespace encke::physics
         add_body(registry, entity, dynamic_settings(registry.get<Transform>(entity), shape), bound);
     }
 
-    void PhysicsWorld::Impl::add_body(entt::registry& registry, entt::entity entity,
+    bool PhysicsWorld::Impl::add_body(entt::registry& registry, entt::entity entity,
                                       JPH::BodyCreationSettings const& settings, f64 bound)
     {
         Transform const& transform = registry.get<Transform>(entity);
@@ -108,7 +108,7 @@ namespace encke::physics
         if (body == nullptr)
         {
             log::error("physics: out of bodies");
-            return;
+            return false;
         }
 
         registry.emplace<RigidBody>(entity, RigidBody{
@@ -122,6 +122,7 @@ namespace encke::physics
                                                 .space             = entt::null,
                                             });
         ++held;
+        return true;
     }
 
     void PhysicsWorld::Impl::step(entt::registry& registry, Flight const& decide)

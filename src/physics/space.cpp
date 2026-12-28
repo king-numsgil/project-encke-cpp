@@ -36,6 +36,11 @@ namespace encke::physics
         f64 nearest = std::numeric_limits<f64>::infinity();
         for (Volume const& piece : volumes)
         {
+            // No planes bound nothing: not a piece every point is inside.
+            if (piece.planes.empty())
+            {
+                continue;
+            }
             f64 outside = -std::numeric_limits<f64>::infinity();
             for (f64vec4 const& plane : piece.planes)
             {

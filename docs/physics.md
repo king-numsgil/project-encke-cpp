@@ -57,7 +57,10 @@ Jolt is deterministic only given the same calls in the same order, body
 creation and removal included. Collision chunks come back from the pool in
 whatever order they finish, so a built chunk becomes a body only once every
 chunk asked for is back, and then all in grid order (`CollisionGround::add_built`);
-eviction is in grid order too. Everything else is created in registry order.
+eviction is in grid order too. Between two bodies with terrain the order is
+the one they were first asked for ground in, which bodies do in registry
+order; never their terrains' addresses, which differ from run to run.
+Everything else is created in registry order.
 Static colliders and ship shapes are taken in entity order
 (`in_entity_order`), not the storage's newest-first: a model's parts arrive
 in batches as it loads, and newest-first per batch is another order than
@@ -136,8 +139,15 @@ does.
 - With a body, the ship's frame follows it step by step (`follow_ships`):
   pose, velocity, spin, and acceleration from the change in velocity. A ship
   without hull pieces holds still where its Transform is, and its frame is
-  read from that across updates (`Impl::sync`), as the unit test's is. The
-  interior is parented to the ship's root, so it goes where the body goes.
+  read from that across updates (`Impl::sync`), as the unit test's is. Its
+  pose is sampled only in an update that follows steps, so the velocity is
+  the way it came over the time those steps covered; nothing moves a ship by
+  its Transform yet, and no test does. The interior is parented to the
+  ship's root, so it goes where the body goes.
+- A `VOL_` piece with no mesh, or one whose triangles have no area, has no
+  planes and is left out with a warning: every point is inside no planes.
+- If the world has no room for the ship's body, it has none and stays where
+  its Transform puts it, logged once.
 - Crossing is by sphere against the volume (`Impl::transfer`, before every
   step). A body, by its bound, or the character, by its capsule's middle and
   radius, enters a ship as soon as it reaches into the volume, and leaves once

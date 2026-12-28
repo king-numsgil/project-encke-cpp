@@ -63,9 +63,12 @@ namespace encke::physics
         return hash;
     }
 
-    bool CollisionGround::before(ChunkId const& a, ChunkId const& b)
+    bool CollisionGround::before(ChunkId const& a, ChunkId const& b) const
     {
-        return std::tie(a.origin.x, a.origin.y, a.origin.z) < std::tie(b.origin.x, b.origin.y, b.origin.z);
+        u32 const first  = terrain_order_.at(a.terrain);
+        u32 const second = terrain_order_.at(b.terrain);
+        return std::tie(first, a.origin.x, a.origin.y, a.origin.z) <
+               std::tie(second, b.origin.x, b.origin.y, b.origin.z);
     }
 
     terrain::TerrainSampler& CollisionGround::sampler(u32 worker, terrain::BodyTerrain const& terrain)
@@ -103,6 +106,8 @@ namespace encke::physics
 
     bool CollisionGround::ensure(Ground const& ground, f64vec3 const& point, f64 reach, u64 step, WorkerPool& pool)
     {
+        terrain_order_.try_emplace(ground.terrain.get(), static_cast<u32>(terrain_order_.size()));
+
         bool ready = true;
         each_chunk(ground, point, reach, [&](ChunkId const& id) {
             auto const found = chunks_.find(id);
@@ -149,7 +154,7 @@ namespace encke::physics
         {
             return;
         }
-        std::ranges::sort(stale, before);
+        std::ranges::sort(stale, [this](ChunkId const& a, ChunkId const& b) { return before(a, b); });
 
         for (ChunkId const& id : stale)
         {
@@ -256,7 +261,7 @@ namespace encke::physics
                 built.push_back(id);
             }
         }
-        std::ranges::sort(built, before);
+        std::ranges::sort(built, [this](ChunkId const& a, ChunkId const& b) { return before(a, b); });
 
         for (ChunkId const& id : built)
         {

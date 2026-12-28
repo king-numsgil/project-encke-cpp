@@ -92,7 +92,15 @@ namespace encke::physics
             {
                 continue;
             }
-            if (space->placed && *elapsed > 0.0)
+            // An update that took no step leaves the pose as it was last
+            // sampled: taken now, the way the ship came since would be lost,
+            // and the next velocity would be one frame's way over a whole
+            // step's time, short by the frame rate over the step rate.
+            if (space->placed && *elapsed <= 0.0)
+            {
+                continue;
+            }
+            if (space->placed)
             {
                 f64 const     dt       = *elapsed;
                 f64vec3 const velocity = (world_transform.position - space->position) / dt;
@@ -134,7 +142,15 @@ namespace encke::physics
 
             if (piece.role == ShipShape::Role::Volume)
             {
-                space->volumes.push_back(volume_from(piece.shape, piece.mesh.get(), position, rotation, scale));
+                // One with no planes bounds nothing, and everything in the
+                // world would be inside it.
+                Volume volume = volume_from(piece.shape, piece.mesh.get(), position, rotation, scale);
+                if (volume.planes.empty())
+                {
+                    log::warn("physics: a piece of a ship's volume has no mesh, or one with no area; left out");
+                    continue;
+                }
+                space->volumes.push_back(std::move(volume));
                 continue;
             }
 
@@ -198,9 +214,15 @@ namespace encke::physics
         settings.mAngularVelocity = to_jolt_vector(registry.get<Transform>(space.ship).rotation * ship.spin);
         // It had this velocity already, as far as the gravity aboard goes.
         space.velocity = ship.velocity;
-        add_body(registry, space.ship, settings, bound);
-        space.body = true;
         space.hull.clear();
+        if (!add_body(registry, space.ship, settings, bound))
+        {
+            // Without one the ship stays where its Transform puts it. Its
+            // pieces are gone, so this is not tried, and logged, every frame.
+            log::error("physics: a ship has no body, and will not move");
+            return;
+        }
+        space.body = true;
         log::info("physics: a ship's hull of %zu pieces, %.0f t, %.1f m from its origin at most",
                   compound.mSubShapes.size(), mass / 1000.0, bound);
     }
