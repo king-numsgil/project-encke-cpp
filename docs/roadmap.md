@@ -185,6 +185,16 @@ Proposed:
   hull closed around it. The torchship has none.
 - Furnishing, as opposed to equipment, goes by places in a deck rather than by
   slots. Not thought through.
+- For later, maybe: a **house plant** for the Vera Rubin, which carries the 220 kW she
+  draws while the torch is out. A small D-He3 reactor from the candles' technology,
+  about 250 kW, on bus B and below the main shield. It would end the rule that the
+  torch is her only reactor, so the banks would limit only a ship that hides or is
+  damaged. Its limits matter more than its output: it takes a bank to start; its spare
+  30 kW saves up a relight in some 13 hours, a slow way out for a stranded ship, and is
+  no match for the tap at filling banks; and its waste heat is one more thing to put out
+  when hiding. The figures are rough.
+- For later, maybe, with that or without it: a **breaker for the house load**, 174 of the
+  220 kW. Without the house the full banks last four to five days in place of one.
 
 ## Failure, repair and loss
 
