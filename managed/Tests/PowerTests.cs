@@ -78,7 +78,8 @@ public class PowerTests
         Assert.Equal(Supply.None, SupplyOf(0));
         Press("bus_a", "ON");
         Assert.Equal(Supply.Cells, SupplyOf(0));
-        Assert.Equal(3000, Read("power_draw"));
+        // 20 kW of it is the banks' cryocoolers, which are always on.
+        Assert.Equal(23000, Read("power_draw"));
 
         // Twelve seconds or so, and no less than ten.
         Press("bank_1", "PRE");
@@ -100,9 +101,10 @@ public class PowerTests
         Press("avionics_b", "ON");
         Run(60);
         Assert.Equal((Supply.Banks, Supply.Banks), (SupplyOf(0), SupplyOf(1)));
-        Assert.Equal(200000, Read("power_draw"));
+        Assert.Equal(220000, Read("power_draw"));
         Assert.Equal(1, Read("cells_charge"));
         Assert.InRange(Read("power_lasts") / 3600, 23, 24);
+        Assert.Equal(Read("power_usable") / Read("power_draw"), Read("power_lasts"), 1e-3);
         Assert.All(PowerNames.BankTrip.Concat(PowerNames.BusTrip), g => Assert.Equal(0, Read(g)));
     }
 
@@ -201,7 +203,7 @@ public class PowerTests
         Press("bank_3", "ON");
         Assert.Equal((2e9, 0, 2e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
         Assert.Equal(Read("bank_1_charge") + Read("bank_3_charge"), Read("torch_banks"));
-        Assert.InRange(Read("power_draw"), 1.09e6, 1.1e6);
+        Assert.InRange(Read("power_draw"), 1.11e6, 1.12e6);
 
         // A third, over the tie.
         Press("bus_tie", "SHUT");

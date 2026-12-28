@@ -379,7 +379,7 @@ public sealed class PowerSystem
         double usable = Math.Max(0, charge - _file.RelightReserve);
         ship.SetGauge(PowerNames.BankCapacity, _file.Banks.Capacity);
         ship.SetGauge(PowerNames.CellsCharge, _cells / _file.Cells.Capacity);
-        ship.SetGauge(PowerNames.Draw, load);
+        ship.SetGauge(PowerNames.Draw, load + _banks.Length * _file.Banks.Cryocooler);
         ship.SetGauge(PowerNames.Usable, usable);
         ship.SetGauge(PowerNames.Lasts, spent > 0 ? usable / spent : 0);
         ship.SetGauge(PowerNames.AvionicsLive, avionics ? 1 : 0);

@@ -63,7 +63,8 @@ Decided:
   than they give browns out every bus that they feed.
 - **No start is impossible.** Cells that ran down let go of the buses, and a ring
   charges them again far enough to try. Only four empty rings strand her.
-- **The rings pay for their own cold**, 5 kW each, on or off. A parked ship runs down, over
+- **The rings pay for their own cold**, 5 kW each, on or off. DRAW on the pages counts that
+  with what the buses take, so that LASTS is USABLE over DRAW. A parked ship runs down, over
   about eleven days.
 - The banks begin full, there being no station to charge at. The torch's tap charges those
   that feed bus A, so with the tie shut all of them.

@@ -66,7 +66,7 @@ public static class PowerNames
     /// <summary>What is in the cells, 0 to 1.</summary>
     public const string CellsCharge = "cells_charge";
 
-    /// <summary>What the buses take, in watts.</summary>
+    /// <summary>What the ship takes, in watts: both buses, and the banks' own cryocoolers, which run off the banks whether those are on or not.</summary>
     public const string Draw = "power_draw";
 
     /// <summary>What is in the banks over the relight reserve, in joules.</summary>
