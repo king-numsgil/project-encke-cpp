@@ -4,6 +4,7 @@
 #include "render/components.hpp"
 #include "terrain/octree_lod.hpp"
 
+#include <atomic>
 #include <memory>
 
 namespace encke
@@ -120,8 +121,12 @@ namespace encke::terrain
         // -- octree_jobs.cpp --
 
         void submit(std::shared_ptr<Body> const& body, NodeKey const& key);
+        // `wanted` is the flag of the node the job was submitted for. A node
+        // of the same key made since, the first having gone with the
+        // impostor, has another, and its own job.
         void complete(std::shared_ptr<Body> const& body, NodeKey const& key,
-                      std::shared_ptr<MeshData> const& data, JobStats const& stats);
+                      std::shared_ptr<std::atomic<bool>> const& wanted, std::shared_ptr<MeshData> const& data,
+                      JobStats const& stats);
 
         // What is drawn, and where the jobs behind it went.
         static void log_settled(Body& body, size_t leaves);

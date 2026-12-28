@@ -34,7 +34,7 @@ namespace encke::terrain
             JobStats stats{};
             if (!wanted->load())
             {
-                return [this, body, key, stats] { complete(body, key, nullptr, stats); };
+                return [this, body, key, wanted, stats] { complete(body, key, wanted, nullptr, stats); };
             }
 
             Clock::time_point const start   = Clock::now();
@@ -48,7 +48,9 @@ namespace encke::terrain
             {
                 stats.outcome = JobStats::Outcome::ProbedEmpty;
                 stats.total   = std::chrono::duration<f64>(Clock::now() - start).count();
-                return [this, body, key, stats] { complete(body, key, std::make_shared<MeshData>(), stats); };
+                return [this, body, key, wanted, stats] {
+                    complete(body, key, wanted, std::make_shared<MeshData>(), stats);
+                };
             }
 
             // The parent LOD's field too, for the morph targets.
@@ -82,11 +84,12 @@ namespace encke::terrain
 
             stats.outcome = data->indices.empty() ? JobStats::Outcome::SampledEmpty : JobStats::Outcome::Meshed;
             stats.total   = std::chrono::duration<f64>(Clock::now() - start).count();
-            return [this, body, key, data, stats] { complete(body, key, data, stats); };
+            return [this, body, key, wanted, data, stats] { complete(body, key, wanted, data, stats); };
         }, node.priority);
     }
 
     void TerrainOctree::complete(std::shared_ptr<Body> const& body, NodeKey const& key,
+                                 std::shared_ptr<std::atomic<bool>> const& wanted_by_job,
                                  std::shared_ptr<MeshData> const& data, JobStats const& stats)
     {
         --body->in_flight;
@@ -100,8 +103,12 @@ namespace encke::terrain
 
         bool const skipped = stats.outcome == JobStats::Outcome::Skipped;
 
+        // The node the job was for may have gone with the impostor, and one of
+        // the same key been made since, with a job of its own. This job's
+        // result is then nobody's: taken, it would give the node a second
+        // mesh, or a second job, and the first mesh would never be released.
         auto const found = body->nodes.find(key);
-        if (found == body->nodes.end())
+        if (found == body->nodes.end() || found->second.wanted != wanted_by_job)
         {
             return;
         }

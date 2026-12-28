@@ -315,4 +315,76 @@ namespace encke::terrain
         CHECK(both == 0);
         pool.stop();
     }
+
+    TEST_CASE("a chunk dropped for the impostor with its job still running leaves no mesh behind", "[terrain][octree]")
+    {
+        Scene        scene;
+        AssetManager assets;
+        WorkerPool   pool;
+        pool.start(2, "impostor jobs test");
+
+        BodyTerrain const  terrain = asteroid();
+        entt::entity const body    = scene.registry.create();
+        scene.registry.emplace<Transform>(body);
+        scene.registry.emplace<PlanetTerrain>(body, PlanetTerrain{.terrain = std::make_shared<BodyTerrain const>(terrain)});
+
+        scene.camera = scene.registry.create();
+        scene.registry.emplace<Transform>(scene.camera);
+
+        TerrainOctree octree{kSettings};
+
+        // Every mesh the octree has made, as the renderer would take them.
+        vector<MeshHandle> made;
+        auto const frame = [&](f64vec3 const& camera) {
+            scene.registry.get<Transform>(scene.camera).position = camera;
+            propagate_transforms(scene.registry);
+            pool.drain();
+            octree.update(scene, assets, pool);
+            assets.take_released_meshes();
+            for (AssetManager::ReadyMesh const& ready : assets.take_ready_meshes())
+            {
+                made.push_back(ready.handle);
+            }
+            assets.take_ready_textures();
+        };
+        auto const settle = [&](f64vec3 const& camera) {
+            frame(camera);
+            for (int step = 0; step < 1'000'000 && !octree.idle(); ++step)
+            {
+                frame(camera);
+            }
+            REQUIRE(octree.idle());
+        };
+
+        f64 const leave = impostor_distance(terrain, kSettings);
+        f64 const enter = leave * kSettings.impostor_hysteresis;
+
+        // The map first, which the impostor needs, then out to it.
+        settle(f64vec3{0.0, 0.6 * leave, 0.0});
+        settle(f64vec3{0.0, 1.2 * enter, 0.0});
+        REQUIRE(octree.impostors_shown() == 1);
+
+        // In and out across `enter`, a frame each: every way in submits the
+        // chunks' jobs, and every way out drops the chunks while those run.
+        for (int crossing = 0; crossing < 40; ++crossing)
+        {
+            frame(f64vec3{0.0, 0.5 * (leave + enter), 0.0});
+            frame(f64vec3{0.0, 1.2 * enter, 0.0});
+        }
+        settle(f64vec3{0.0, 0.5 * (leave + enter), 0.0});
+
+        // Every chunk mesh that still resolves is one the octree holds.
+        vector<MeshHandle> const held = octree.meshes();
+        u32                      lost = 0;
+        for (MeshHandle const handle : made)
+        {
+            MeshAsset const* const mesh = assets.mesh(handle);
+            if (mesh != nullptr && mesh->name.starts_with("terrain") && std::ranges::find(held, handle) == held.end())
+            {
+                ++lost;
+            }
+        }
+        CHECK(lost == 0);
+        pool.stop();
+    }
 }
