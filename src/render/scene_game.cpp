@@ -35,13 +35,17 @@ namespace encke
         vector<entt::entity> going;
         for (entt::entity const entity : registry.view<Transform>())
         {
-            for (entt::entity at = entity; registry.valid(at); at = registry.get<Transform>(at).parent)
+            // Up to a root, or to a parent with no Transform, which
+            // propagate_transforms takes for one.
+            for (entt::entity at = entity; registry.valid(at);)
             {
                 if (std::ranges::find(made_, at) != made_.end())
                 {
                     going.push_back(entity);
                     break;
                 }
+                Transform const* const transform = registry.try_get<Transform>(at);
+                at = transform != nullptr ? transform->parent : entt::entity{entt::null};
             }
         }
 

@@ -467,9 +467,12 @@ namespace encke::terrain
 
         // The same rows by the code as it is now. A difference means the
         // terrain behind the file is not the terrain this build would bake.
-        vector<u8> stored(header.canary_bytes);
+        // Their size first: it is a number out of a file, and not one to
+        // allocate by before it is known to be right.
+        vector<u8> stored(header.canary_bytes == canaries.size() ? canaries.size() : 0);
         in.read(reinterpret_cast<char*>(stored.data()), static_cast<std::streamsize>(stored.size()));
-        if (!in || stored.size() != canaries.size() || !std::equal(stored.begin(), stored.end(), canaries.begin()))
+        if (!in || header.canary_bytes != canaries.size() ||
+            !std::equal(stored.begin(), stored.end(), canaries.begin()))
         {
             log::info("surface map: %s was baked by other terrain code; its canaries differ", name.c_str());
             return false;

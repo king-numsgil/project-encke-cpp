@@ -8,8 +8,9 @@ namespace encke
     // of reaching whatever reuses the slot. Default-constructed, it is no
     // asset.
     //
-    // Nothing frees slots yet, so every generation is still 0; the check is
-    // there so eviction can come without auditing every handle.
+    // Only meshes are freed so far (AssetManager::release_mesh); every other
+    // asset's generation is still 0, and the check is there so their
+    // eviction can come without auditing every handle.
     template<class Tag>
     struct Handle
     {
