@@ -5,6 +5,16 @@ namespace encke
     class VulkanContext;
     class VulkanDevice;
 
+    // How a rebuild went. NoArea: the surface has no size just now, as while
+    // minimised or mid-drag, and the chain there was is left as it was, to
+    // try again. Failed: there is no chain any more, and nothing to draw to.
+    enum class SwapchainRebuild : u8
+    {
+        Done,
+        NoArea,
+        Failed,
+    };
+
     class VulkanSwapchain
     {
     public:
@@ -18,9 +28,10 @@ namespace encke
 
         bool init(VulkanContext const& context, VulkanDevice const& device, i32vec2 size);
 
-        // Tears down the views and builds a new chain for the new size. The
-        // caller must have waited for the device to go idle first.
-        bool recreate(i32vec2 size);
+        // Tears down the views and builds a new chain for the new size, once
+        // the surface is known to have one. The caller must have waited for
+        // the device to go idle first.
+        SwapchainRebuild recreate(i32vec2 size);
 
         void shutdown();
 
@@ -47,7 +58,10 @@ namespace encke
         char const*      present_mode_name() const;
 
     private:
-        bool build(i32vec2 size);
+        // What the surface can do now; nullopt, logged, if it will not say.
+        optional<VkSurfaceCapabilitiesKHR> capabilities() const;
+
+        bool build(VkSurfaceCapabilitiesKHR const& capabilities, i32vec2 size);
         bool create_views(vector<VkImageView>& views, VkFormat format);
         void destroy_views();
 

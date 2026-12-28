@@ -93,9 +93,11 @@ namespace encke
 
         // -- app.cpp --
 
-        // Returns false if the window has no drawable area, in which case the
-        // swapchain is left alone until it does.
-        bool rebuild_swapchain();
+        // NoArea if the window has no drawable area, in which case the
+        // swapchain is left alone, swapchain_stale_ is set and every frame
+        // tries again without drawing, until it has. Failed, logged, if
+        // there is then no swapchain at all, and the run is to stop.
+        SwapchainRebuild rebuild_swapchain();
 
         bool swapchain_matches_window() const;
 
@@ -265,6 +267,9 @@ namespace encke
         VulkanSwapchain swapchain_;
         Renderer        renderer_;
         ImGuiLayer      ui_;
+
+        // The swapchain does not fit the window and could not be rebuilt yet.
+        bool swapchain_stale_ = false;
 
         // The game, among others; main's.
         mods::ModHost*                  mods_ = nullptr;

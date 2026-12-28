@@ -219,23 +219,25 @@ namespace encke
                static_cast<u32>(size.y) == current.height;
     }
 
-    bool App::rebuild_swapchain()
+    SwapchainRebuild App::rebuild_swapchain()
     {
         i32vec2 const size = window_.pixel_size();
 
         // Zero on either axis is not a legal extent. Happens while minimised
-        // and transiently mid-drag on some window managers.
-        if (size.x == 0 || size.y == 0)
+        // and transiently mid-drag on some window managers; the surface can
+        // say so too when the window does not, which recreate() checks.
+        SwapchainRebuild rebuilt = size.x == 0 || size.y == 0 ? SwapchainRebuild::NoArea : swapchain_.recreate(size);
+        if (rebuilt == SwapchainRebuild::Done && !renderer_.on_swapchain_changed(swapchain_))
         {
-            return false;
+            rebuilt = SwapchainRebuild::Failed;
         }
 
-        if (!swapchain_.recreate(size))
+        swapchain_stale_ = rebuilt == SwapchainRebuild::NoArea;
+        if (rebuilt == SwapchainRebuild::Failed)
         {
-            return false;
+            log::error("the swapchain could not be rebuilt; stopping");
         }
-
-        return renderer_.on_swapchain_changed(swapchain_);
+        return rebuilt;
     }
 
     int App::run()
@@ -291,11 +293,15 @@ namespace encke
             // A resize event fires once at startup for the initial size, and
             // again for any move between displays. Rebuilding an identical
             // swapchain is wasteful, so compare before acting.
-            if (events.resized && !swapchain_matches_window())
+            // One that could not be rebuilt for want of an area is tried again
+            // every frame, and nothing is drawn to it meanwhile.
+            if (swapchain_stale_ || (events.resized && !swapchain_matches_window()))
             {
                 device_.wait_idle();
-                if (!rebuild_swapchain())
+                SwapchainRebuild const rebuilt = rebuild_swapchain();
+                if (rebuilt != SwapchainRebuild::Done)
                 {
+                    running = rebuilt != SwapchainRebuild::Failed;
                     continue;
                 }
             }
@@ -506,7 +512,10 @@ namespace encke
                     log::warn("scenario: a frame was not presented; captures of what moves may differ");
                 }
                 device_.wait_idle();
-                rebuild_swapchain();
+                if (rebuild_swapchain() == SwapchainRebuild::Failed)
+                {
+                    running = false;
+                }
                 break;
 
             case FrameResult::Error:

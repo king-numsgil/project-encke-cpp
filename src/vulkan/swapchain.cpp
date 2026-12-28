@@ -91,11 +91,27 @@ namespace encke
     {
         context_ = &context;
         device_  = &device;
-        return build(size);
+
+        optional<VkSurfaceCapabilitiesKHR> const surface = capabilities();
+        return surface.has_value() && build(*surface, size);
     }
 
-    bool VulkanSwapchain::recreate(i32vec2 size)
+    SwapchainRebuild VulkanSwapchain::recreate(i32vec2 size)
     {
+        optional<VkSurfaceCapabilitiesKHR> const surface = capabilities();
+        if (!surface.has_value())
+        {
+            return SwapchainRebuild::Failed;
+        }
+
+        // Before the old chain goes: with no area there is nothing to build
+        // in its place, and a frame drawn to no chain at all is a crash.
+        VkExtent2D const extent = choose_extent(*surface, size);
+        if (extent.width == 0 || extent.height == 0)
+        {
+            return SwapchainRebuild::NoArea;
+        }
+
         destroy_views();
 
         if (swapchain_ != VK_NULL_HANDLE)
@@ -104,22 +120,27 @@ namespace encke
             swapchain_ = VK_NULL_HANDLE;
         }
 
-        return build(size);
+        return build(*surface, size) ? SwapchainRebuild::Done : SwapchainRebuild::Failed;
     }
 
-    bool VulkanSwapchain::build(i32vec2 size)
+    optional<VkSurfaceCapabilitiesKHR> VulkanSwapchain::capabilities() const
     {
-        VkPhysicalDevice const physical = device_->physical();
-        VkSurfaceKHR const     surface  = context_->surface();
-
         VkSurfaceCapabilitiesKHR capabilities{};
-        VkResult result =
-            vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &capabilities);
+        VkResult const           result =
+            vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device_->physical(), context_->surface(), &capabilities);
         if (result != VK_SUCCESS)
         {
             log::vk_error("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", result);
-            return false;
+            return nullopt;
         }
+        return capabilities;
+    }
+
+    bool VulkanSwapchain::build(VkSurfaceCapabilitiesKHR const& capabilities, i32vec2 size)
+    {
+        VkPhysicalDevice const physical = device_->physical();
+        VkSurfaceKHR const     surface  = context_->surface();
+        VkResult               result   = VK_SUCCESS;
 
         u32 format_count = 0;
         vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &format_count, nullptr);
