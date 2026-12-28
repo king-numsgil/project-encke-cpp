@@ -36,6 +36,22 @@ public class CoolingTests : VeraRubinTests
         Assert.Equal(0, Read("loop_1_molten"));
     }
 
+    // However long before the tick it was, the heater counts for that tick alone.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void APressWaitsForTheTickAndCountsForNothingBefore(int stepsAfterATick)
+    {
+        Steps(stepsAfterATick);
+        Turn("loop_1", "HEAT");
+        double cold = Read("loop_1_lithium");
+        Steps(SystemClock.StepsPerTick - stepsAfterATick);
+        Assert.Equal(cold, Read("loop_1_lithium"));
+        Steps(1);
+        Assert.Equal(cold + 5e6 * 0.1 / 9.2e5, Read("loop_1_lithium"), 1e-6);
+    }
+
     [Fact]
     public void APumpOnFrozenLithiumTripsUntilReset()
     {
@@ -159,6 +175,24 @@ public class CoolingTests : VeraRubinTests
         // Nothing takes the heat, so clearing it does not last.
         Press("cooling_reset", "RESET");
         Assert.Equal(1, Read("torch_trip"));
+    }
+
+    [Fact]
+    public void AStoppedLoopCoolsWithTheHull()
+    {
+        StartLoops(1, 2, 3, 4);
+        Lever(1);
+        Run(600);
+        Lever(0);
+        Run(1);
+        foreach (int pump in (int[])[1, 2])
+        {
+            Press($"pump_{pump}", "OFF");
+        }
+        Run(7 * 60);
+        Assert.InRange(Read("hull_1"), 950, 1050);
+        Assert.Equal(Read("hull_1"), Read("loop_1_lithium"), 5.0);
+        Assert.Equal(Read("loop_2_lithium"), Read("loop_1_lithium"), 1.0);
     }
 
     [Fact]

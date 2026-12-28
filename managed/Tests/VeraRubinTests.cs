@@ -18,6 +18,7 @@ public abstract class VeraRubinTests
     private readonly TorchSystem _torch;
     private readonly SimShip _ship;
     private FlightControls _controls = FlightControls.Centred(assist: true);
+    private ulong _step;
 
     /// <param name="tanks">What to have in her tanks, or null for what her file says.</param>
     protected VeraRubinTests(Func<TanksFile, TanksFile>? tanks = null)
@@ -52,8 +53,12 @@ public abstract class VeraRubinTests
     {
         for (int i = 0; i < steps; ++i)
         {
-            _power.Step(_ship, 1.0 / 60);
-            _cooling.Step(_ship, 1.0 / 60);
+            if (SystemClock.Ticks(_step++))
+            {
+                _power.Tick(_ship, 0.1);
+                _cooling.Tick(_ship, 0.1);
+                _torch.Tick(_ship, 0.1);
+            }
             Drive = _torch.Step(_ship, in _controls, 1.0 / 60);
         }
     }

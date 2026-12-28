@@ -255,7 +255,10 @@ namespace encke
                     bool const ground = scene_kind_ == SceneKind::Space || terrain_.frozen() || terrain_.idle();
                     bool const idle   = ground && assets_.idle() && !scene_.spawning() &&
                                       renderer_.streaming_idle() && physics_.idle();
-                    if (frames >= s.min_frames && idle)
+                    // How many frames that took differs from run to run, so
+                    // the ships' systems would be anywhere between two ticks.
+                    bool const on_tick = physics_.steps() % kSystemTickSteps == 0;
+                    if (frames >= s.min_frames && idle && on_tick)
                     {
                         return StepResult::Done;
                     }

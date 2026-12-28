@@ -53,12 +53,12 @@ public sealed class PowerSystem
     private double _cells;
     private bool _cellsSpent;
 
+    // Whether it has its knobs, which the first tick finds.
+    private bool _found;
     private Knob _battery = null!;
     private Knob _tie = null!;
     private Knob _reset = null!;
     private Knob _torch = null!;
-
-    private SystemTicks? _ticks;
 
     /// <summary>A power system as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
@@ -101,21 +101,7 @@ public sealed class PowerSystem
         }
     }
 
-    /// <summary>Goes on by a step. Most steps only wait for the next tick.</summary>
-    /// <param name="ship">The same ship every time.</param>
-    /// <param name="seconds">How long the step is.</param>
-    public void Step(SimShip ship, double seconds)
-    {
-        _ticks ??= new SystemTicks(Find(ship));
-        if (_ticks.Step() is not 0 and var steps)
-        {
-            Tick(ship, steps * seconds);
-            _ticks.Done();
-        }
-    }
-
-    // Returns every knob.
-    private Knob[] Find(SimShip ship)
+    private void Find(SimShip ship)
     {
         // There, or Check would have stopped the game.
         Knob Named(string name) => ship.Knob(name)!;
@@ -132,11 +118,18 @@ public sealed class PowerSystem
             _buses[i].Feed = Named(PowerNames.Bus[i]);
             _buses[i].Avionics = Named(PowerNames.Avionics[i]);
         }
-        return [_battery, _tie, _reset, _torch, .. _banks.Select(b => b.Knob), .. _buses.Select(b => b.Feed), .. _buses.Select(b => b.Avionics)];
     }
 
-    private void Tick(SimShip ship, double seconds)
+    /// <summary>Goes on by a tick of the <see cref="SystemClock"/>.</summary>
+    /// <param name="ship">The same ship every time.</param>
+    /// <param name="seconds">How long the tick is.</param>
+    public void Tick(SimShip ship, double seconds)
     {
+        if (!_found)
+        {
+            Find(ship);
+            _found = true;
+        }
         WorkBreakers(ship);
         FindSupplies();
         double fromCells = AddLoads(ship);

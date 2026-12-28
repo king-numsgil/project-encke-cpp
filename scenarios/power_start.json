@@ -2,8 +2,8 @@
 // first the mistake of a bank switched on warm, then as it should be, a brown-out on
 // the other bus, and last the torch, which wants three banks and the tie. "press"
 // takes what the middle of the view was on in the frame before, so a wait comes
-// between looking and pressing. Physics steps once a frame, and the power's ticks count
-// from the last knob turned, so the captures repeat.
+// between looking and pressing. Physics steps once a frame, and "settle" ends on a tick
+// of the ship's systems, so the captures repeat.
 {
     "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
     "steps": [

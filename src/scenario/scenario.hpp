@@ -70,7 +70,9 @@ namespace encke::scenario
     // camera wants (unless frozen), every asset has landed, and every rigid
     // body is in the simulation and asleep. At least
     // `min_frames` frames pass first, since a camera move reaches the octree
-    // a frame late. Fails the scenario after `timeout_frames`.
+    // a frame late. It ends on a tick of the ships' systems, so that what
+    // follows falls at the same place between two ticks on every run. Fails
+    // the scenario after `timeout_frames`.
     struct Settle
     {
         u32 min_frames     = 10;

@@ -87,6 +87,10 @@ namespace encke
         // The frame rate a scenario's flying and fixed steps assume.
         static constexpr f64 kScenarioStepHz = 60.0;
 
+        // How many physics steps a tick of the ships' systems takes: the game
+        // mod's SystemClock.StepsPerTick, on which a scenario's settle ends.
+        static constexpr u64 kSystemTickSteps = 6;
+
         // -- app.cpp --
 
         // Returns false if the window has no drawable area, in which case the

@@ -30,10 +30,14 @@ gauges alike; a gauge is on while it is over 0.
 
 ## Power
 
-`mods/base/Power/PowerSystem.cs`, one for each ship whose file has `power`. It ticks ten
-times a second, counted in physics steps, and at once when a knob turns, with the ticks
-counted on from there. So what follows a press is the same however long the ship stood
-before it, which captures rely on.
+`mods/base/Power/PowerSystem.cs`, one for each ship whose file has `power`.
+
+By decision, every ship's systems go by one clock, `SystemClock`: ten ticks a second, every
+sixth step, always a tenth of a second long. Power, cooling and the torch tick in that order.
+Nothing ticks early: the bus's queue turns a knob before the next step, and the systems see
+it at the next tick, a tenth of a second later at most. Only the lever, flight and the
+physics go by the step. A scenario's `settle` ends on a tick, so that its presses fall at the
+same place between two of them on every run, which captures rely on.
 
 The Vera Rubin has no reactor apart from her torch, so with that out she lives on her
 **banks**: four superconducting rings of 5 GJ. Banks 1 and 3 are on bus A and 2 and 4 on
@@ -83,7 +87,7 @@ nothing.
 ## Cooling
 
 `mods/base/Cooling/CoolingSystem.cs`, for a ship whose file has `cooling`, stepped after her
-power. It ticks as that does (`SystemTicks`). What it draws goes on the bus as
+power. What it draws goes on the bus as
 `bus_a_cooling` and `bus_b_cooling`, which the power system adds to each bus's load, and what
 the torch burns at comes from there too.
 
@@ -107,6 +111,9 @@ Decided:
 - The loops are pressurized, to 20 or 30 atmospheres, so the lithium never boils.
 - **A pump on frozen lithium trips** until RESET, and nothing worse. The heater holds what it
   melted for little. Left alone a loop freezes again after a quarter of an hour.
+- **The lithium is as hot as its half of the hull, pumps or not**, since the pipes run through
+  the skin. Under 500 K it no longer follows the hull, and only loses its own heat, so after a
+  burn a loop freezes a quarter of an hour after the hull is down to that.
 - **The torch does not light without a loop that flows.** One that loses its coolant burns
   on, and what the loops do not carry stays in it until it trips: within 3 seconds with no
   pump at all, 14 at full thrust on one loop. RESET clears that, and lets it light again.

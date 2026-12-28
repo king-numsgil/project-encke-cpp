@@ -47,9 +47,9 @@ public class PowerTests
 
     private void Run(double seconds)
     {
-        for (int i = 0; i < (int)Math.Round(seconds * 60); ++i)
+        for (int i = 0; i < (int)Math.Round(seconds * 10); ++i)
         {
-            _power.Step(_ship, 1.0 / 60);
+            _power.Tick(_ship, 0.1);
         }
     }
 
@@ -223,9 +223,9 @@ public class PowerTests
         void Go(string knob, string position, double seconds)
         {
             ship.Turn(ship.Knob(knob)!, position);
-            for (int i = 0; i < (int)Math.Round(seconds * 60); ++i)
+            for (int i = 0; i < (int)Math.Round(seconds * 10); ++i)
             {
-                power.Step(ship, 1.0 / 60);
+                power.Tick(ship, 0.1);
             }
         }
         double Charge(int bank) => ship.Gauge($"bank_{bank}_charge")!.Value;
@@ -279,38 +279,21 @@ public class PowerTests
         BuiltShip built = Build();
         PowerFile nearly = _file with { Banks = _file.Banks with { Charge = [1.2e6, 5e9, 5e9, 5e9] } };
         (PowerSystem power, SimShip ship) = Start(nearly, built.Plan);
-        void Go(string knob, string position, int steps)
+        void Go(string knob, string position, int ticks)
         {
             ship.Turn(ship.Knob(knob)!, position);
-            for (int i = 0; i < steps; ++i)
+            for (int i = 0; i < ticks; ++i)
             {
-                power.Step(ship, 1.0 / 60);
+                power.Tick(ship, 0.1);
             }
         }
-        Go("battery", "ON", 6);
-        Go("bus_a", "ON", 6);
-        Go("bank_1", "PRE", 780);
-        Go("bank_1", "ON", 1200);
+        Go("battery", "ON", 1);
+        Go("bus_a", "ON", 1);
+        Go("bank_1", "PRE", 130);
+        Go("bank_1", "ON", 200);
         Assert.Equal((double)Trip.Empty, ship.Gauge("bank_1_trip")!.Value);
         Assert.Equal("OFF", ship.Knob("bank_1")!.Position);
         Assert.Equal((double)Supply.Cells, ship.Gauge("bus_a_supply")!.Value);
-    }
-
-    [Fact]
-    public void AKnobCountsAtOnceAndTheRestTenTimesASecond()
-    {
-        Run(1);
-        _power.Step(_ship, 1.0 / 60);
-        Turn("battery", "ON");
-        Turn("bus_a", "ON");
-        _power.Step(_ship, 1.0 / 60);
-        Assert.Equal(Supply.Cells, SupplyOf(0));
-
-        double charge = Read("cells_charge");
-        Run(5 / 60.0);
-        Assert.Equal(charge, Read("cells_charge"));
-        Run(1 / 60.0);
-        Assert.Equal(charge - 300 / 5.4e6, Read("cells_charge"), 1e-12);
     }
 
     [Fact]

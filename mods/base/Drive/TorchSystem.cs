@@ -58,6 +58,7 @@ public sealed class TorchSystem
     // Since the last tick.
     private double _pulses;
 
+    private bool _found;
     private Knob _fieldKnob = null!;
     private Knob _feed = null!;
     private Knob _driversKnob = null!;
@@ -67,7 +68,6 @@ public sealed class TorchSystem
     private Knob _doping = null!;
     private Knob _dopingRatio = null!;
     private double[] _ratios = [];
-    private SystemTicks? _ticks;
 
     /// <summary>A cold one, as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
@@ -131,9 +131,8 @@ public sealed class TorchSystem
     }
 
     /// <summary>
-    /// Goes on by a step, after the ship's <see cref="PowerSystem"/> and its
-    /// <see cref="CoolingSystem"/>. It answers the lever every step, and the rest
-    /// waits for the next tick.
+    /// Answers the lever, every step, and after <see cref="Tick"/> in one that has a
+    /// tick. All else about the torch goes by the ticks.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
     /// <param name="controls">What the pilot asks: centred while nothing carries it to the torch.</param>
@@ -141,22 +140,23 @@ public sealed class TorchSystem
     /// <returns>What it gives over this step.</returns>
     public MainDrive Step(SimShip ship, in FlightControls controls, double seconds)
     {
-        _ticks ??= new SystemTicks(Find(ship));
+        Find(ship);
         Answer(ship, in controls, seconds);
         _pulses += _rate * seconds;
-        if (_ticks.Step() is not 0 and var steps)
-        {
-            Tick(ship, steps * seconds);
-            _ticks.Done();
-        }
         Tell(ship);
         double mass = Mass;
         return new MainDrive(_file.Thrust(_rate, _ratio) / mass, mass);
     }
 
-    // Returns every knob.
-    private Knob[] Find(SimShip ship)
+    // Its knobs, the first time.
+    private void Find(SimShip ship)
     {
+        if (_found)
+        {
+            return;
+        }
+        _found = true;
+
         // There, or Check would have stopped the game.
         Knob Named(string name) => ship.Knob(name)!;
         _fieldKnob = Named(TorchNames.Field);
@@ -168,7 +168,6 @@ public sealed class TorchSystem
         _doping = Named(TorchNames.Doping);
         _dopingRatio = Named(TorchNames.DopingRatio);
         _ratios = [.. _dopingRatio.Positions.Select(p => Number(p)!.Value)];
-        return [_fieldKnob, _feed, _driversKnob, _ignite, _tap, _override, _doping, _dopingRatio];
     }
 
     private static double? Number(string position) =>
@@ -250,8 +249,16 @@ public sealed class TorchSystem
             : TorchHold.None;
     }
 
-    private void Tick(SimShip ship, double seconds)
+    /// <summary>
+    /// Goes on by a tick of the <see cref="SystemClock"/>, after the ship's
+    /// <see cref="PowerSystem"/> and its <see cref="CoolingSystem"/>: what it burned
+    /// since the last, its field, its drivers and the neon.
+    /// </summary>
+    /// <param name="ship">The same ship every time, one with power.</param>
+    /// <param name="seconds">How long the tick is.</param>
+    public void Tick(SimShip ship, double seconds)
     {
+        Find(ship);
         Burn();
         bool powered = Read(ship, PowerNames.TorchFeed) > 0;
         _field = Move(_field, powered && _fieldKnob.IsOn, _file.Field, seconds);

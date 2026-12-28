@@ -228,7 +228,7 @@ namespace encke::mods
                 {
                     fine = fine && step(host);
                 }
-                return fine && host.turn_knob("bank_1", "ON") && host.turn_knob("avionics_a", "ON") && step(host);
+                return fine && host.turn_knob("bank_1", "ON") && host.turn_knob("avionics_a", "ON") && tick(host);
             }
 
             // The torch's, after that: two more banks and the tie, since it lights
@@ -255,6 +255,13 @@ namespace encke::mods
                     fine = fine && step(host);
                 }
                 return fine;
+            }
+
+            // Six steps, one of which is a tick of her systems, for them to see
+            // a knob that was turned.
+            bool tick(ModHost const& host)
+            {
+                return run(host, 6);
             }
 
             // And the displays' own switches.
@@ -426,11 +433,12 @@ namespace encke::mods
             }
             return fine && Frame{host, 0.0}.drawn;
         };
-        REQUIRE(press(510.0f, 90.0f, 1));
+        // Each for a tick of her systems, six steps, at the least.
+        REQUIRE(press(510.0f, 90.0f, 6));
         REQUIRE(press(274.0f, 58.0f, 13 * 60));
-        REQUIRE(press(342.0f, 58.0f, 1));
+        REQUIRE(press(342.0f, 58.0f, 6));
         CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
-        REQUIRE(press(635.0f, 58.0f, 1));
+        REQUIRE(press(635.0f, 58.0f, 6));
         CHECK(Frame{host, 0.0}.text(4).contains("1 OF 2.8 GW"));
         flown.presses = 1;
         Frame const lit{host, 0.0};

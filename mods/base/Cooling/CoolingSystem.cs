@@ -25,7 +25,7 @@ namespace Encke.Base.Cooling;
 /// </remarks>
 public sealed class CoolingSystem
 {
-    // How fast lithium that flows takes the hull's heat, in seconds to all but 1/e.
+    // How fast the lithium follows the hull's heat, in seconds to all but 1/e.
     private const double MixSeconds = 2;
 
     private sealed class Loop
@@ -54,8 +54,9 @@ public sealed class CoolingSystem
     private double _held;
     private bool _torchTripped;
 
+    // Whether it has its knobs, which the first tick finds.
+    private bool _found;
     private Knob _reset = null!;
-    private SystemTicks? _ticks;
 
     /// <summary>A cold one, as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
@@ -96,21 +97,7 @@ public sealed class CoolingSystem
         }
     }
 
-    /// <summary>Goes on by a step, after the ship's <see cref="PowerSystem"/>. Most steps only wait for the next tick.</summary>
-    /// <param name="ship">The same ship every time, one with power.</param>
-    /// <param name="seconds">How long the step is.</param>
-    public void Step(SimShip ship, double seconds)
-    {
-        _ticks ??= new SystemTicks(Find(ship));
-        if (_ticks.Step() is not 0 and var steps)
-        {
-            Tick(ship, steps * seconds);
-            _ticks.Done();
-        }
-    }
-
-    // Returns every knob.
-    private Knob[] Find(SimShip ship)
+    private void Find(SimShip ship)
     {
         // There, or Check would have stopped the game.
         _reset = ship.Knob(CoolingNames.Reset)!;
@@ -122,13 +109,20 @@ public sealed class CoolingSystem
         {
             _pumps[i].Knob = ship.Knob(CoolingNames.Pump[i])!;
         }
-        return [_reset, .. _loops.Select(l => l.Heater), .. _pumps.Select(p => p.Knob)];
     }
 
     private static bool Live(SimShip ship, int bus) => ship.Gauge(PowerNames.BusSupply[bus])!.Value > 0;
 
-    private void Tick(SimShip ship, double seconds)
+    /// <summary>Goes on by a tick of the <see cref="SystemClock"/>, after the ship's <see cref="PowerSystem"/>.</summary>
+    /// <param name="ship">The same ship every time, one with power.</param>
+    /// <param name="seconds">How long the tick is.</param>
+    public void Tick(SimShip ship, double seconds)
     {
+        if (!_found)
+        {
+            Find(ship);
+            _found = true;
+        }
         if (_reset.IsOn)
         {
             foreach (Pump pump in _pumps)
@@ -232,13 +226,10 @@ public sealed class CoolingSystem
         }
         loop.Lithium += (draw - loses) * seconds / file.HeatCapacity;
 
-        // Flowing, it is as hot as the hull. A cold hull does not freeze it: the pipes
-        // there are heated too.
-        if (loop.Running > 0)
-        {
-            double hull = Math.Max(loop.Hull, Math.Min(loop.Lithium, file.Hot));
-            loop.Lithium += (hull - loop.Lithium) * (1 - Math.Exp(-seconds / MixSeconds));
-        }
+        // It is as hot as the hull, flowing or not, since the pipes run through the skin.
+        // A cold hull does not freeze it: the pipes there are heated too.
+        double hull = Math.Max(loop.Hull, Math.Min(loop.Lithium, file.Hot));
+        loop.Lithium += (hull - loop.Lithium) * (1 - Math.Exp(-seconds / MixSeconds));
         return draw;
     }
 

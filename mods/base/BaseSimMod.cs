@@ -46,8 +46,15 @@ public sealed class BaseSimMod : ISimMod
             {
                 continue;
             }
-            flying.Power?.Step(ship, step.Seconds);
-            flying.Cooling?.Step(ship, step.Seconds);
+            // The systems, in the order that they feed each other.
+            if (SystemClock.Ticks(step.Number))
+            {
+                double seconds = SystemClock.StepsPerTick * step.Seconds;
+                flying.Power?.Tick(ship, seconds);
+                flying.Cooling?.Tick(ship, seconds);
+                flying.Torch?.Tick(ship, seconds);
+            }
+
             // The seat's controls go through the avionics, and flight assist is
             // theirs. Without them nothing answers: the torch goes out, and she
             // coasts. A ship without a power system has no such gauge, and always
