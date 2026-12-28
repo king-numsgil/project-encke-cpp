@@ -16,23 +16,36 @@ int main(int argc, char** argv)
 {
     encke::AppOptions options;
 
+    // First: the options below log their mistakes.
+    encke::log::init();
+
     // --headless and --sweep run the benchmarks without a window or a
     // Vulkan device.
     for (int i = 1; i < argc; ++i)
     {
-        if (string_view{argv[i]} == "--scenario" && i + 1 < argc)
+        string_view const option{argv[i]};
+
+        // An option that is not known, or has lost what it takes, stops the
+        // run: let through, a mistyped --scenario started the game for
+        // somebody to play, and a run nobody watches never ended.
+        if ((option == "--scenario" || option == "--out" || option == "--scene") && i + 1 >= argc)
+        {
+            encke::log::error("%s needs something after it", argv[i]);
+            return EXIT_FAILURE;
+        }
+        if (option == "--scenario")
         {
             options.scenarios.emplace_back(argv[++i]);
             continue;
         }
-        if (string_view{argv[i]} == "--out" && i + 1 < argc)
+        if (option == "--out")
         {
             options.output = std::filesystem::path{argv[++i]};
             continue;
         }
         // The scene to start in when no scenario says: space, the default,
         // or the field with its terrain.
-        if (string_view{argv[i]} == "--scene" && i + 1 < argc)
+        if (option == "--scene")
         {
             string_view const name{argv[++i]};
             if (name != "space" && name != "field")
@@ -84,9 +97,12 @@ int main(int argc, char** argv)
             }
             return encke::terrain::run_sweep(chunks, threads);
         }
-    }
 
-    encke::log::init();
+        encke::log::error("%s is not an option; there are --scenario, --out, --scene, --clear-cache, --input-probe, "
+                          "--headless and --sweep",
+                          argv[i]);
+        return EXIT_FAILURE;
+    }
 
     // Before the App, whose members are made from it.
     if (!encke::config::load(std::filesystem::path{ENCKE_ASSET_DIR} / "config"))
