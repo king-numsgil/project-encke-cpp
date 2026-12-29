@@ -11,7 +11,8 @@ namespace Encke.Base.World;
 /// <param name="Power">Its power system, or null for one that needs none.</param>
 /// <param name="Cooling">Its cooling, or null for one whose torch stays cool.</param>
 /// <param name="Torch">Its main drive, or null for one that asks for nothing.</param>
-public sealed record FlyingShip(FlightLimits Limits, PowerSystem? Power, CoolingSystem? Cooling, TorchSystem? Torch);
+/// <param name="Candles">Its landing engines, or null for one without. A ship with candles has a torch.</param>
+public sealed record FlyingShip(FlightLimits Limits, PowerSystem? Power, CoolingSystem? Cooling, TorchSystem? Torch, CandleSystem? Candles);
 
 /// <summary>Puts a scene's file in the world.</summary>
 public static class SceneBuilder
@@ -91,9 +92,12 @@ public static class SceneBuilder
             ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, ship.Velocity), ship.Flown);
             if (ship.Flown && built.Limits is not null)
             {
+                // One set of tanks, which both engines burn from.
+                ShipTanks? tanks = built.Tanks is null ? null : new ShipTanks(built.Tanks, built.Plan.Mass);
                 flying.Add(id, new FlyingShip(built.Limits,
                     built.Power is null ? null : new PowerSystem(built.Power), built.Cooling is null ? null : new CoolingSystem(built.Cooling),
-                    built is { Torch: { } torch, Tanks: { } tanks } ? new TorchSystem(torch, tanks, built.Plan.Mass) : null));
+                    built.Torch is null || tanks is null ? null : new TorchSystem(built.Torch, tanks),
+                    built.Candles is null || tanks is null ? null : new CandleSystem(built.Candles, tanks)));
             }
         });
         return flying;

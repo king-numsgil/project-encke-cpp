@@ -196,9 +196,11 @@ with its own test. Limits are the ship's engine module's
 - The torch pushes ahead only, and is simulated (`docs/ship-systems.md`): it gives
   1 g with the lever full and its neon on AUTO, half as much again while `boost` is
   held, and up to some 6 g by hand. `TorchSystem` hands the
-  controller what it gives over a step and what the ship weighs, a `MainDrive`. A
+  controller what it gives over a step and what the ship weighs, a `MainDrive`, to which
+  the candles add theirs. Lit candles push at idle whatever the lever does, astern or
+  without avionics too. A
   ship without a torch has `drive_g` and `boost_g` in its engine module, and asks
-  for nothing. Without avionics nothing answers at all. Below the lever's
+  for nothing. Without avionics nothing answers the controls. Below the lever's
   centre the RCS pushes astern, at a fraction of that. The RCS is sized for
   a 15 s flip, a 130 kN station at each end; roll is given the same angular
   acceleration as pitch and yaw, a guess.

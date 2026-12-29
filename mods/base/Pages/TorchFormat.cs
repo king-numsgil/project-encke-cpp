@@ -21,6 +21,7 @@ internal static class TorchFormat
         TorchHold.Coolant => "NO COOLANT",
         TorchHold.Banks => "MORE BANKS",
         TorchHold.Charge => "BANKS LOW",
+        TorchHold.Candles => "ON CANDLES",
         _ => "READY",
     };
 

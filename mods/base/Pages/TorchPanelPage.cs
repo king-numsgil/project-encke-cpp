@@ -7,7 +7,8 @@ namespace Encke.Base.Pages;
 /// The panel the torch is started from and set by. Its start is a row of five switches,
 /// from left to right, joined by a line that lights as far as things are ready; under
 /// that what it waits for, the neon, and the tanks. For the same panel as
-/// <see cref="PowerPanelPage"/>, on the pilot's other side.
+/// <see cref="PowerPanelPage"/>, on the pilot's other side, with a tab for the
+/// <see cref="CandlePanelPage"/>.
 /// </summary>
 internal sealed class TorchPanelPage : IDisplayPage
 {

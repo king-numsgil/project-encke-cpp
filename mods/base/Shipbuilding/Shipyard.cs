@@ -12,8 +12,10 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Cooling">What its cooling is like, or null for one without.</param>
 /// <param name="Torch">Its main drive, or null for one that is not simulated.</param>
 /// <param name="Tanks">What that burns. A ship with a torch has them.</param>
+/// <param name="Candles">Its landing engines, or null for one without. A ship with candles has a torch.</param>
 public sealed record BuiltShip(
-    ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null);
+    ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null,
+    CandlesFile? Candles = null);
 
 /// <summary>
 /// Puts ships together: a kind of ship, and the modules a loadout puts in its
@@ -47,6 +49,7 @@ public sealed class Shipyard(ModContext mod)
         double mass = ship.Mass;
         EnginesFile? engines = null;
         (string Module, TorchFile File)? torch = null;
+        (string Module, CandlesFile File)? candles = null;
         var models = new List<ShipModelPlan>();
         Dictionary<string, int> places = AddModels(shipName, ship.Models, default, models);
         int Model(string what, string name) => places.TryGetValue(name, out int place)
@@ -57,7 +60,7 @@ public sealed class Shipyard(ModContext mod)
             d.Value.Pages))];
         ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
         KnobPlan[] knobs = [.. (ship.Knobs ?? []).Select(k => new KnobPlan(k.Key, k.Value.Label, k.Value.Positions, k.Value.Start))];
-        ShipGlowPlan[] glows = [.. (ship.Glows ?? []).Select(g => new ShipGlowPlan(Model($"the glow \"{g.Key}\"", g.Value.Model), g.Value.Material, g.Value.Gauges, g.Value.Luminance))];
+        ShipGlowPlan[] glows = [.. (ship.Glows ?? []).Select(g => new ShipGlowPlan(Model($"the glow \"{g.Key}\"", g.Value.Model), g.Value.Material, g.Value.Gauges, g.Value.Luminance, g.Value.Marker))];
         try
         {
             if (ship.Power is not null)
@@ -120,6 +123,14 @@ public sealed class Shipyard(ModContext mod)
                 }
                 torch = (moduleName, module.Torch);
             }
+            if (module.Candles is not null)
+            {
+                if (candles is not null)
+                {
+                    throw new InvalidDataException($"{loadoutName}: two modules have candles, and {moduleName} is the second");
+                }
+                candles = (moduleName, module.Candles);
+            }
         }
         if (torch is { } fitted)
         {
@@ -133,15 +144,26 @@ public sealed class Shipyard(ModContext mod)
                 throw new InvalidDataException($"{shipName} with {fitted.Module}: {e.Message}", e);
             }
         }
+        if (candles is { } landing)
+        {
+            try
+            {
+                CandleSystem.Check(landing.File, torch?.File, knobs);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new InvalidDataException($"{shipName} with {landing.Module}: {e.Message}", e);
+            }
+        }
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
         string[] gauges =
         [
             .. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. torch is null ? [] : TorchNames.Gauges,
-            .. ship.Gauges ?? [],
+            .. candles is null ? [] : CandleNames.Gauges, .. ship.Gauges ?? [],
         ];
         return new BuiltShip(
             new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
-            engines?.For(mass), ship.Power, ship.Cooling, torch?.File, ship.Tanks);
+            engines?.For(mass), ship.Power, ship.Cooling, torch?.File, ship.Tanks, candles?.File);
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>

@@ -104,6 +104,7 @@
         "avionics_a":         { "label": "AVIONICS A", "positions": ["OFF", "ON"], "start": "OFF" },
         "avionics_b":         { "label": "AVIONICS B", "positions": ["OFF", "ON"], "start": "OFF" },
         "torch_power":        { "label": "TORCH",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "candle_power":       { "label": "CANDLES",    "positions": ["OFF", "ON"], "start": "OFF" },
         "power_reset":        { "label": "RESET",      "positions": ["OFF", "RESET"], "start": "OFF" },
 
         // The cooling's, which has to have them all likewise. It turns a pump back off
@@ -132,6 +133,24 @@
             "positions": ["1", "2", "5", "10", "20", "30", "50", "75", "100", "150", "200", "300", "400", "600", "800"],
             "start": "50"
         },
+
+        // The candles', likewise, and which engine the lever works. LIGHT is refused until
+        // HEAT has brought a candle to idle, and goes back to that. The numbers of
+        // "candle_flow" are for MANUAL, in kilograms of neon a second for all four, and
+        // are the ship's to choose: under what cools them, they get too hot and go out.
+        "engine_lever":       { "label": "LEVER",      "positions": ["TORCH", "CANDLES"], "start": "TORCH" },
+        "candle_doors":       { "label": "DOORS",      "positions": ["SHUT", "OPEN"], "start": "SHUT" },
+        "candle_neon":        { "label": "NEON",       "positions": ["OFF", "AUTO", "MANUAL"], "start": "OFF" },
+        "candle_flow": {
+            "label": "FLOW",
+            "positions": ["10", "20", "50", "100", "200", "300", "400", "515", "700", "1000"],
+            "start": "515"
+        },
+        "candle_field":       { "label": "FIELD",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "candle_a":           { "label": "CANDLE A",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
+        "candle_b":           { "label": "CANDLE B",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
+        "candle_c":           { "label": "CANDLE C",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
+        "candle_d":           { "label": "CANDLE D",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
 
         "pilot_mfd_power":    { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
         "pilot_dome_power":   { "label": "DOME POWER", "positions": ["OFF", "ON"], "start": "OFF" },
@@ -204,8 +223,15 @@
     // -X +Z and +X +Z. Each loop has two opposite ones, which go dark with it.
     // "luminance" is in cd/m^2 at 1834 K, and doubles by 2000 K: far
     // under the real thing, which would only ever look white, and enough to see by day.
+    //
+    // With "marker", the material is in the model that this node of "model" asks for, and
+    // only that copy of it glows: each candle's nozzle by its own heat.
     "glows": {
-        "skin": { "model": "hull", "material": "VR_Skin_Hot", "gauges": ["hull_1", "hull_2", "hull_1", "hull_2"], "luminance": 10000 }
+        "skin": { "model": "hull", "material": "VR_Skin_Hot", "gauges": ["hull_1", "hull_2", "hull_1", "hull_2"], "luminance": 10000 },
+        "nozzle_a": { "model": "hotbay", "marker": "Candle_A", "material": "VR_Nozzle", "gauges": ["candle_a_kelvin"], "luminance": 10000 },
+        "nozzle_b": { "model": "hotbay", "marker": "Candle_B", "material": "VR_Nozzle", "gauges": ["candle_b_kelvin"], "luminance": 10000 },
+        "nozzle_c": { "model": "hotbay", "marker": "Candle_C", "material": "VR_Nozzle", "gauges": ["candle_c_kelvin"], "luminance": 10000 },
+        "nozzle_d": { "model": "hotbay", "marker": "Candle_D", "material": "VR_Nozzle", "gauges": ["candle_d_kelvin"], "luminance": 10000 }
     },
 
     // Gauges besides those of her power and cooling, by name: numbers that a mod's system
@@ -247,7 +273,7 @@
             "power": ["battery"],
             "knobs": [
                 "bank_1", "bank_2", "bank_3", "bank_4", "bus_a", "bus_b", "bus_tie", "avionics_a", "avionics_b", "torch_power",
-                "power_reset",
+                "candle_power", "power_reset",
                 "loop_1", "loop_2", "pump_1", "pump_2", "pump_3", "pump_4", "cooling_reset"
             ]
         },
@@ -257,9 +283,12 @@
             "width": 0.28,
             "height": 0.2,
             "page": "base:torch_panel",
-            "pages": ["base:torch_panel"],
+            "pages": ["base:torch_panel", "base:candle_panel"],
             "power": ["battery"],
-            "knobs": ["nozzle_field", "pellet_feed", "drivers", "ignite", "tap", "field_override", "doping", "doping_ratio"]
+            "knobs": [
+                "nozzle_field", "pellet_feed", "drivers", "ignite", "tap", "field_override", "doping", "doping_ratio",
+                "engine_lever", "candle_doors", "candle_neon", "candle_flow", "candle_field", "candle_a", "candle_b", "candle_c", "candle_d"
+            ]
         },
 
         "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "pilot_mfd_power"] },

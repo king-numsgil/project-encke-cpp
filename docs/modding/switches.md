@@ -88,7 +88,7 @@ unit you say it has. Pages hear of it once the step is over.
 `SimShip.Turn` turns a knob from inside, as a breaker does that trips. The Vera Rubin's
 power, in `mods/base/Power`, is a larger system made the same way; `PowerNames` has its
 knobs and gauges, such as `power_draw`, in watts. `TorchNames`, in `mods/base/Drive`, has the
-torch's, such as `ship_mass`, in kilograms.
+torch's, such as `ship_mass`, in kilograms, and `CandleNames` the candles'.
 
 ## Reading it on a page
 
@@ -155,6 +155,14 @@ radiator skin, in her file:
 glow, white where all of it shows. `gauges` is one for the whole material, or four for the
 quarters around the ship, at +X -Z, -X -Z, -X +Z and +X +Z. `luminance` is how bright it is
 at 1834 K, in candela a square metre. The model must be one that is not `on` another.
+
+A model may ask for others at its nodes, as the hot bay does for four copies of one candle.
+`marker` names such a node: the material is then in the model that goes there, and only that
+copy glows. This is the nozzle of one candle:
+
+```json
+"nozzle_a": { "model": "hotbay", "marker": "Candle_A", "material": "VR_Nozzle", "gauges": ["candle_a_kelvin"], "luminance": 10000 }
+```
 
 A mod's system sets such a gauge as any other. The two above are the cooling's, in
 `mods/base/Cooling`, and `CoolingNames` has the rest of what it says.

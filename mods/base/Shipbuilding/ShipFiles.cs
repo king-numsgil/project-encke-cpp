@@ -42,7 +42,8 @@ public sealed record ShipFile(
 /// <param name="Material">The material's name in the model's file.</param>
 /// <param name="Gauges">One gauge in kelvin for all of it, or four, for the quarters around the ship at +X -Z, -X -Z, -X +Z and +X +Z.</param>
 /// <param name="Luminance">In candela a square metre, at 1834 K. At 2000 K it is twice that.</param>
-public sealed record GlowFile(string Model, string Material, string[] Gauges, double Luminance);
+/// <param name="Marker">A node of that model that asks for another there: the material is in that one, and only this copy glows. None for the model's own.</param>
+public sealed record GlowFile(string Model, string Material, string[] Gauges, double Luminance, string? Marker = null);
 
 /// <summary>A view dome that can be switched off.</summary>
 /// <param name="Model">Which model it is in, by its name in the ship's file.</param>
@@ -83,8 +84,10 @@ public sealed record SlotFile(string Fits, Vec3 At);
 /// <param name="Models">What it is made from, by a name of its own, or none for one that is part of the ship's own models.</param>
 /// <param name="Flight">What its engines can do, if it has any. Exactly one module of a ship that flies does.</param>
 /// <param name="Torch">Its main drive, if that is simulated. It goes with <paramref name="Flight"/>, on a ship with power and tanks.</param>
+/// <param name="Candles">Its landing engines, if it has any. They go on a ship with a torch.</param>
 public sealed record ModuleFile(
-    string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null, TorchFile? Torch = null);
+    string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null, TorchFile? Torch = null,
+    CandlesFile? Candles = null);
 
 /// <summary>A glTF file that a ship or a module is made from.</summary>
 /// <param name="File">The file: the mod's own, or another's with its id before it.</param>

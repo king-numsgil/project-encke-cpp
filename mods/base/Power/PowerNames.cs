@@ -63,6 +63,9 @@ public static class PowerNames
     /// <summary>The knob that connects the torch's drivers to bus A.</summary>
     public const string Torch = "torch_power";
 
+    /// <summary>The knob that connects the candles to bus B.</summary>
+    public const string Candles = "candle_power";
+
     /// <summary>What is in the cells, 0 to 1.</summary>
     public const string CellsCharge = "cells_charge";
 
@@ -132,10 +135,20 @@ public static class PowerNames
     /// <summary>What its tap gives bus A, in watts, over what its own drivers take.</summary>
     public const string TorchTap = "torch_tap";
 
+    /// <summary>What the candles have on bus B, in watts: the bus's limit while their breaker is shut and banks feed that, or 0.</summary>
+    public const string CandleFeed = "candle_feed";
+
+    /// <summary>What is in the emptiest of the banks that do, in joules, or 0.</summary>
+    public const string CandleBank = "candle_bank";
+
+    /// <summary>What they take from it, in watts, which <see cref="Drive.CandleSystem"/> sets, and leaves at 0 on a ship without any.</summary>
+    public const string CandleDraw = "candle_draw";
+
     /// <summary>Every gauge, for the ship's plan.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
         CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchBanks, TorchStart, TorchLit, TorchRate, TorchDraw, TorchTap,
+        CandleFeed, CandleBank, CandleDraw,
         .. BusLimit, .. BusCooling, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
     ];
 
@@ -143,6 +156,6 @@ public static class PowerNames
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
         (Battery, ["OFF", "ON"]), (Tie, ["OPEN", "SHUT"]), (Reset, ["OFF", "RESET"]),
-        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Append(Torch).Select(n => (n, new[] { "OFF", "ON" })),
+        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Append(Torch).Append(Candles).Select(n => (n, new[] { "OFF", "ON" })),
     ];
 }

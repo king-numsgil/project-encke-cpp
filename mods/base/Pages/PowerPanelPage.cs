@@ -61,6 +61,12 @@ internal sealed class PowerPanelPage : IDisplayPage
         {
             Load(canvas, SideB, avionicsB, SupplyOf(in ship, 1));
         }
+        if (ship.Knob(PowerNames.Candles) is { } candles)
+        {
+            // They ask more than the cells ever give.
+            Supply supply = SupplyOf(in ship, 1);
+            Load(canvas, SideB + Row, candles, supply == Supply.Banks ? supply : Supply.None);
+        }
         TorchLoad(canvas, in ship, SideA + Row);
         Totals(canvas, in ship);
     }
@@ -139,7 +145,7 @@ internal sealed class PowerPanelPage : IDisplayPage
         Colour live = PowerFormat.ColourOf(supply);
         float buttons = middle - ButtonHeight / 2;
         canvas.Line(BusButtons + 2 * Step - 8, middle, LoadRail, middle, Line, live);
-        canvas.Line(LoadRail, first, LoadRail, bus == 0 ? first + Row : middle, Line, live);
+        canvas.Line(LoadRail, first, LoadRail, first + Row, Line, live);
         canvas.Text(BusButtons, buttons - Label - 4, bus == 0 ? "A" : "B", Label, Style.Text);
         Buttons(canvas, BusButtons, buttons, ship.Knob(PowerNames.Bus[bus]), default, supply == Supply.Cells ? Style.Warning : Style.Good);
 

@@ -30,13 +30,7 @@ public sealed class TorchSystem
     private const double StandardGravity = 9.80665;
 
     private readonly TorchFile _file;
-    private readonly TanksFile _tanks;
-
-    // The ship's, without what is in the tanks.
-    private readonly double _dryMass;
-
-    private double _neon;
-    private double _pellets;
+    private readonly ShipTanks _tanks;
 
     // 0 to 1.
     private double _field;
@@ -69,21 +63,17 @@ public sealed class TorchSystem
     private Knob _dopingRatio = null!;
     private double[] _ratios = [];
 
+    // Which engine the lever works, on a ship with candles too, or null.
+    private Knob? _lever;
+
     /// <summary>A cold one, as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
-    /// <param name="tanks">What it burns, likewise.</param>
-    /// <param name="mass">The whole ship's as the game begins, in kilograms.</param>
-    public TorchSystem(TorchFile file, TanksFile tanks, double mass)
+    /// <param name="tanks">What it burns, whose file is checked likewise.</param>
+    public TorchSystem(TorchFile file, ShipTanks tanks)
     {
         _file = file;
         _tanks = tanks;
-        _neon = tanks.Neon.Contents;
-        _pellets = tanks.Pellets.Contents;
-        _dryMass = mass - _neon - _pellets;
     }
-
-    /// <summary>What the ship weighs now, in kilograms.</summary>
-    public double Mass => _dryMass + _neon + _pellets;
 
     /// <summary>Whether a ship's files make sense: the numbers, and the knobs it has to have.</summary>
     /// <param name="file">Its torch.</param>
@@ -144,7 +134,7 @@ public sealed class TorchSystem
         Answer(ship, in controls, seconds);
         _pulses += _rate * seconds;
         Tell(ship);
-        double mass = Mass;
+        double mass = _tanks.Mass;
         return new MainDrive(_file.Thrust(_rate, _ratio) / mass, mass);
     }
 
@@ -168,9 +158,11 @@ public sealed class TorchSystem
         _doping = Named(TorchNames.Doping);
         _dopingRatio = Named(TorchNames.DopingRatio);
         _ratios = [.. _dopingRatio.Positions.Select(p => Number(p)!.Value)];
+        _lever = ship.Knob(CandleNames.Lever);
     }
 
-    private static double? Number(string position) =>
+    /// <summary>The number that a knob's position is named, or null for one that is not a number.</summary>
+    internal static double? Number(string position) =>
         double.TryParse(position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double number) ? number : null;
 
     private static double Read(SimShip ship, string gauge) => ship.Gauge(gauge)?.Value ?? 0;
@@ -183,7 +175,8 @@ public sealed class TorchSystem
         _hold = FindHold(ship);
         if (!asked || _hold != TorchHold.None)
         {
-            if (asked && _stage != TorchStage.Out)
+            // Handed the lever while that is forward, it waits as well.
+            if (asked && (_stage != TorchStage.Out || _hold == TorchHold.Candles))
             {
                 _waits = true;
                 _forTap = _hold == TorchHold.Tap;
@@ -223,9 +216,10 @@ public sealed class TorchSystem
             : feed <= 0 ? TorchHold.Power
             : _field < 1 && _override.Position != "OVERRIDE" ? TorchHold.Field
             : !_feed.IsOn ? TorchHold.Feed
-            : _pellets <= 0 ? TorchHold.Pellets
+            : _tanks.Pellets <= 0 ? TorchHold.Pellets
             : _drivers < 1 ? TorchHold.Drivers
             : !_ignite.IsOn ? TorchHold.Ignite
+            : _lever is { IsOn: true } ? TorchHold.Candles
             : TorchHold.None;
         if (hold != TorchHold.None)
         {
@@ -251,7 +245,8 @@ public sealed class TorchSystem
 
     /// <summary>
     /// Goes on by a tick of the <see cref="SystemClock"/>, after the ship's
-    /// <see cref="PowerSystem"/> and its <see cref="CoolingSystem"/>: what it burned
+    /// <see cref="PowerSystem"/>, its <see cref="CoolingSystem"/> and its
+    /// <see cref="CandleSystem"/>: what it burned
     /// since the last, its field, its drivers and the neon.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
@@ -270,34 +265,31 @@ public sealed class TorchSystem
         ship.SetGauge(TorchNames.FieldUp, _field);
         ship.SetGauge(TorchNames.DriversWarm, _drivers);
         ship.SetGauge(TorchNames.Ratio, _ratio);
-        ship.SetGauge(TorchNames.FullG, _file.Thrust(_file.Rate, _ratio) / Mass / StandardGravity);
-        ship.SetGauge(TorchNames.Lasts, Math.Min(_pellets / flow, _ratio > 0 ? NeonLeft / (flow * _ratio) : double.MaxValue));
+        ship.SetGauge(TorchNames.FullG, _file.Thrust(_file.Rate, _ratio) / _tanks.Mass / StandardGravity);
+        ship.SetGauge(TorchNames.Lasts, Math.Min(_tanks.Pellets / flow, _ratio > 0 ? _tanks.NeonOverReserve / (flow * _ratio) : double.MaxValue));
         ship.SetGauge(TorchNames.Lights, Math.Floor(Read(ship, PowerNames.TorchBanks) / _file.LightEnergy));
-        ship.SetGauge(TorchNames.ShipMass, Mass);
-        ship.SetGauge(TorchNames.Neon, _neon);
-        ship.SetGauge(TorchNames.NeonFull, _tanks.Neon.Capacity);
-        ship.SetGauge(TorchNames.NeonReserve, _tanks.Neon.Reserve);
-        ship.SetGauge(TorchNames.Pellets, _pellets);
-        ship.SetGauge(TorchNames.PelletsFull, _tanks.Pellets.Capacity);
+        ship.SetGauge(TorchNames.ShipMass, _tanks.Mass);
+        ship.SetGauge(TorchNames.Neon, _tanks.Neon);
+        ship.SetGauge(TorchNames.NeonFull, _tanks.File.Neon.Capacity);
+        ship.SetGauge(TorchNames.NeonReserve, _tanks.File.Neon.Reserve);
+        ship.SetGauge(TorchNames.Pellets, _tanks.Pellets);
+        ship.SetGauge(TorchNames.PelletsFull, _tanks.File.Pellets.Capacity);
         ship.SetGauge(PowerNames.TorchStart, _file.DriverPower);
     }
-
-    // What the torch may still take.
-    private double NeonLeft => Math.Max(0, _neon - _tanks.Neon.Reserve);
 
     // What the pulses since the last tick have burned.
     private void Burn()
     {
-        double pellets = Math.Min(_pulses * _file.Pellet, _pellets);
-        _neon -= Math.Min(pellets * _ratio, NeonLeft);
-        _pellets -= pellets;
+        double pellets = Math.Min(_pulses * _file.Pellet, _tanks.Pellets);
+        _tanks.TakeNeon(Math.Min(pellets * _ratio, _tanks.NeonOverReserve));
+        _tanks.TakePellets(pellets);
         _pulses = 0;
     }
 
     // AUTO goes by what the ship weighs now, and never over the last that can be set by hand.
-    private double FindRatio() => NeonLeft <= 0 ? 0 : _doping.Position switch
+    private double FindRatio() => _tanks.NeonOverReserve <= 0 ? 0 : _doping.Position switch
     {
-        "AUTO" => Math.Min(_file.RatioFor(_file.AutoG * StandardGravity * Mass), _ratios[^1]),
+        "AUTO" => Math.Min(_file.RatioFor(_file.AutoG * StandardGravity * _tanks.Mass), _ratios[^1]),
         "MANUAL" => _ratios[_dopingRatio.Index],
         _ => 0,
     };

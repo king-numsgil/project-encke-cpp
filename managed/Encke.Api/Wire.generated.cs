@@ -463,6 +463,15 @@ internal unsafe struct ShipGlow
     /// </summary>
     public int Model;
     /// <summary>
+    /// A node of that model that asks for another model there, whose copy has the material instead.
+    /// As material.
+    /// </summary>
+    public byte* Marker;
+    /// <summary>
+    /// In bytes. 0 for a material of the model's own.
+    /// </summary>
+    public int MarkerLength;
+    /// <summary>
     /// cd/m^2 at a strength of 1, which is at 1834 K.
     /// </summary>
     public float Luminance;
@@ -1138,7 +1147,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x3b047fb6e1f395a5;
+    public const ulong Version = 0x06654c7b1b8255d6;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1264,11 +1273,13 @@ internal static unsafe class WireLayout
         {
             ShipGlow value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipGlow)", Unsafe.SizeOf<ShipGlow>(), 24);
+            Expect(errors, "sizeof(ShipGlow)", Unsafe.SizeOf<ShipGlow>(), 32);
             Expect(errors, "ShipGlow.Material", (byte*)&value.Material - start, 0);
             Expect(errors, "ShipGlow.MaterialLength", (byte*)&value.MaterialLength - start, 8);
             Expect(errors, "ShipGlow.Model", (byte*)&value.Model - start, 12);
-            Expect(errors, "ShipGlow.Luminance", (byte*)&value.Luminance - start, 16);
+            Expect(errors, "ShipGlow.Marker", (byte*)&value.Marker - start, 16);
+            Expect(errors, "ShipGlow.MarkerLength", (byte*)&value.MarkerLength - start, 24);
+            Expect(errors, "ShipGlow.Luminance", (byte*)&value.Luminance - start, 28);
         }
         {
             Viewpoint value = default;

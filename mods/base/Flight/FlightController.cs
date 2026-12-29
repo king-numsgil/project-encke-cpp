@@ -26,8 +26,8 @@ public readonly record struct FlightControls(Vec3 Turn, double Thrust, bool Boos
 /// <param name="Spin">At the step's end, in radians a second.</param>
 public readonly record struct FlightDemand(Vec3 Acceleration, Vec3 Spin);
 
-/// <summary>A main drive that is simulated, over one step, such as a <see cref="Drive.TorchSystem"/>.</summary>
-/// <param name="Acceleration">What it gives with the lever as it is, in metres a second squared.</param>
+/// <summary>A main drive that is simulated, over one step: a <see cref="Drive.TorchSystem"/>, with a <see cref="Drive.CandleSystem"/> if there is one.</summary>
+/// <param name="Acceleration">What it gives with the lever as it is, in metres a second squared. Candles that idle push at any.</param>
 /// <param name="Mass">What the ship weighs, in kilograms, which gets less as it burns.</param>
 public readonly record struct MainDrive(double Acceleration, double Mass);
 
@@ -54,7 +54,9 @@ public static class FlightController
 
         double rcs = main is { } weighed ? limits.RcsAccelerationAt(weighed.Mass) : limits.RcsAcceleration;
         double drive = controls.Boost ? limits.BoostAcceleration : limits.DriveAcceleration;
-        double ahead = thrust < 0 ? thrust * rcs : main is { } burning ? burning.Acceleration : thrust * drive;
+        // A simulated drive may push with the lever at zero or astern, as candles idle.
+        double ahead = thrust < 0 ? thrust * rcs : main is null ? thrust * drive : 0;
+        ahead += main?.Acceleration ?? 0;
 
         // Ahead is the ship's +Y, right its -X and up its -Z. The rates go back
         // to the ship's frame the way they came.

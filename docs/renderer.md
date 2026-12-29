@@ -150,6 +150,8 @@ them into colour and strength in the G-buffer, through the material's emission m
   thing would only look white.
 - The skin is six meshes, five of them with an origin of their own, so mesh space does not
   tell the quarters apart. `Glow::across_x` and `across_z` take it to the model's x and z.
+- A glow with a `marker` is in the model that goes at that node, and in that copy alone:
+  the four candles are one file and glow apart. Its quarters are then that model's own.
 - It lights nothing: the ground under a hot ship and her own legs do not see it.
 - Only the player's own ship glows. How hot another's is would come over the bus.
 

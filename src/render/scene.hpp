@@ -116,10 +116,13 @@ namespace encke
         optional<u32> dome;
 
         // Its materials that glow by how hot they are (Glow), by their names in
-        // its file. An attachment or a marker brings none.
+        // its file. With `marker`, the name of a node that is one, the material
+        // is in the model that goes there, and only there. An attachment
+        // brings none.
         struct HotMaterial
         {
             string material;
+            string marker;
             u32    index     = 0;      // among the ship's
             f32    luminance = 1.0f;   // Glow's
         };
@@ -225,6 +228,7 @@ namespace encke
         {
             size_t model = 0;          // into `models`
             string material;           // its name in that model's file
+            string marker;             // ModelSpawn::HotMaterial's, or empty
             f32    luminance = 1.0f;   // Glow's
         };
         vector<HotMaterial> glows;

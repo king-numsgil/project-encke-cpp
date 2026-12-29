@@ -59,6 +59,10 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.Equal(0.5, ship.Torch!.Thrust(10, 3.2) / 595000 / 9.80665, 0.005);
         Assert.Equal(3, ship.Torch.Thrust(10, 150) / 595000 / 9.80665, 0.01);
         Assert.Equal((1.38e9, 2.76e9), (ship.Torch.LightEnergy, ship.Torch.DriverPower));
+
+        // And 9.27 MN from the candles, whose nozzles each glow at a marker of the hot bay.
+        Assert.Equal(9.27e6, ship.Candles!.Thrust(1, ship.Candles.AutoFlow(1)), 5000.0);
+        Assert.Equal([null, "Candle_A", "Candle_B", "Candle_C", "Candle_D"], ship.Plan.Glows!.Select(g => g.Marker));
         Assert.All(ship.Plan.Models, m => Assert.True(File.Exists(m.File)));
 
         // Her lamps are in the hot bay, under Engineering's floor.
@@ -81,8 +85,8 @@ public sealed class ShipbuildingTests : IDisposable
             ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => d.Name));
 
         // She starts cold and dark, but for the armrests, and a selector that asks for
-        // no power.
-        Assert.All(ship.Plan.Knobs!.Where(k => !k.Name.StartsWith("doping")), k => Assert.Equal(k.Positions[0], k.Start));
+        // no power, and the numbers that go with one.
+        Assert.All(ship.Plan.Knobs!.Where(k => !k.Name.StartsWith("doping") && k.Name != "candle_flow"), k => Assert.Equal(k.Positions[0], k.Start));
         Assert.All(ship.Plan.Displays!, d => Assert.Equal(d.Name.Contains("armrest"), d.Power is null));
         Assert.NotNull(ship.Power);
         Assert.Contains("avionics_live", ship.Plan.Gauges!);

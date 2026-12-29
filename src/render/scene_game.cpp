@@ -242,6 +242,7 @@ namespace encke
                 if (plan.glows[glow].model == index)
                 {
                     spawning.glows.push_back({.material  = plan.glows[glow].material,
+                                              .marker    = plan.glows[glow].marker,
                                               .index     = static_cast<u32>(glow),
                                               .luminance = plan.glows[glow].luminance});
                 }

@@ -43,7 +43,8 @@ internal sealed class DrivePage : IDisplayPage
             TorchStage.Lighting => "LIGHTING",
             _ => TorchFormat.NameOf(TorchFormat.HoldOf(in ship)),
         };
-        (string engine, Colour colour) = Engine(ship.Live, whyOut);
+        bool candles = CandleFormat.HaveLever(in ship);
+        (string engine, Colour colour) = Engine(ship.Live, candles ? CandleFormat.WhyNone(in ship) : whyOut, candles);
         canvas.Text(canvas.Width - Style.Margin, Style.Margin / 2, engine, Style.TitleHeight, colour, TextAlign.Right);
 
         // What moves reads the live values, and the figures in the dial the
@@ -57,9 +58,10 @@ internal sealed class DrivePage : IDisplayPage
     }
 
     /// <summary>Which engine the throttle is asking, and its colour: that of the dome's throttle bar.</summary>
-    private static (string Name, Colour Colour) Engine(in ShipReadings ship, string? whyOut) => ship.Throttle switch
+    private static (string Name, Colour Colour) Engine(in ShipReadings ship, string? whyOut, bool candles) => ship.Throttle switch
     {
         > 0 when whyOut is not null => (whyOut, Style.Warning),
+        > 0 when candles => ("CANDLES", Style.Good),
         > 0 when ship.Boost => ("BOOST", Style.Warning),
         > 0 => ("MAIN", Style.Good),
         < 0 => ("RCS", Style.Warning),

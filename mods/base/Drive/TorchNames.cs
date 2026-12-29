@@ -57,6 +57,9 @@ public enum TorchHold
 
     /// <summary>Those banks do not hold enough to light it.</summary>
     Charge = 13,
+
+    /// <summary>The lever works the candles (<see cref="CandleNames.Lever"/>).</summary>
+    Candles = 14,
 }
 
 /// <summary>

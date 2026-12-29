@@ -122,6 +122,7 @@ namespace encke
                     plan.glows.push_back(ShipPlan::HotMaterial{
                         .model     = static_cast<size_t>(glow.model),
                         .material  = text(glow.material, glow.material_length),
+                        .marker    = text(glow.marker, glow.marker_length),
                         .luminance = glow.luminance,
                     });
                 }

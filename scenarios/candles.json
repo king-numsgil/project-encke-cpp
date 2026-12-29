@@ -1,0 +1,98 @@
+// The Vera Rubin's candles, on the other tab of the pilot's right control panel: their
+// start by touch, idle and full, one lost, the nozzles of two that are short of neon
+// from outside, and last those going out by themselves. The power comes first, by knob, from side B alone,
+// which is all they need. Physics steps once a frame, so the captures repeat.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // Both of side B's banks, with its avionics.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bus_b", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "ON" },
+        { "op": "knob", "knob": "bank_4", "to": "PRE" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_4", "to": "ON" },
+        { "op": "knob", "knob": "avionics_b", "to": "ON" },
+        { "op": "knob", "knob": "candle_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+
+        // The panel's other tab, by touch, and the doors, the neon and the magnets,
+        // caught on the way.
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": -49.4, "up": -34.5 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "capture", "file": "cold.png" },
+        { "op": "look", "left": -39.6, "up": -22.1 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -45.6, "up": -22.2 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -51.5, "up": -22.4 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 90 },
+        { "op": "capture", "file": "opening.png" },
+        { "op": "wait", "frames": 360 },
+
+        // Candle A by touch, HEAT and then LIGHT too soon, which goes back to that, and
+        // the others by knob.
+        { "op": "look", "left": -42.3, "up": -25.8 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44.7, "up": -25.8 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "knob", "knob": "candle_b", "to": "HEAT" },
+        { "op": "knob", "knob": "candle_c", "to": "HEAT" },
+        { "op": "knob", "knob": "candle_d", "to": "HEAT" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 300 },
+        { "op": "capture", "file": "heating.png" },
+        { "op": "wait", "frames": 330 },
+        { "op": "look", "left": -44.7, "up": -25.8 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "knob", "knob": "candle_b", "to": "LIGHT" },
+        { "op": "knob", "knob": "candle_c", "to": "LIGHT" },
+        { "op": "knob", "knob": "candle_d", "to": "LIGHT" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 30 },
+        { "op": "capture", "file": "idle.png" },
+
+        // The lever handed over by touch, and full.
+        { "op": "look", "left": -55.8, "up": -23.8 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 240, "hold": true },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "capture", "file": "full.png" },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "displays.png" },
+
+        // B lost, which idles D across from it, and next to no neon for A and C, by hand:
+        // from behind and below, two nozzles glow and two do not. Out of the seat the
+        // lever is let go, and all idle.
+        { "op": "knob", "knob": "candle_b", "to": "OFF" },
+        { "op": "knob", "knob": "candle_neon", "to": "MANUAL" },
+        { "op": "knob", "knob": "candle_flow", "to": "10" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 2280, "hold": true },
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [6, -14, -14], "target": [0, 2, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "hot.png" },
+
+        // Back at the lever, until they trip.
+        { "op": "set", "movement": "seat" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 660, "hold": true },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "capture", "file": "tripped.png" }
+    ]
+}

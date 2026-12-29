@@ -34,6 +34,7 @@ public sealed class BaseClientMod : IClientMod
         displays.RegisterPanel("power_panel", new PowerPanelPage(), label: "POWER");
         displays.RegisterPanel("cooling_panel", new CoolingPanelPage(), label: "COOLING");
         displays.RegisterPanel("torch_panel", new TorchPanelPage(), label: "TORCH");
+        displays.RegisterPanel("candle_panel", new CandlePanelPage(), label: "CANDLES");
     }
 
     /// <inheritdoc/>

@@ -153,7 +153,14 @@ public sealed record ShipDomePlan(int Model, IReadOnlyList<string> Power);
 /// How bright it is at 1834 K, in candela a square metre: twice that at 2000 K, and a
 /// 128th of it at 1000 K. White paint in the Sun has some 30000.
 /// </param>
-public sealed record ShipGlowPlan(int Model, string Material, IReadOnlyList<string> Gauges, double Luminance);
+/// <param name="Marker">
+/// A node of the model that asks for another model there, by its name, such as one of the
+/// places an engine goes. <paramref name="Material"/> is then in that other one's file, and
+/// only the copy at this node glows; its quarters are around its own +Y. A node that asks
+/// for none stops the game as a missing material does. Null for a material of the model's
+/// own.
+/// </param>
+public sealed record ShipGlowPlan(int Model, string Material, IReadOnlyList<string> Gauges, double Luminance, string? Marker = null);
 
 /// <summary>A knob of a ship: a switch, a selector.</summary>
 /// <param name="Name">Its own among the ship's, such as <c>pilot_mfd_power</c>.</param>

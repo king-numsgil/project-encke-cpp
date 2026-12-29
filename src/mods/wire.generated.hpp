@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x3b047fb6e1f395a5;
+    inline constexpr u64 kVersion = 0x06654c7b1b8255d6;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -358,14 +358,21 @@ namespace encke::mods::wire
         i32 material_length;
         // Which of the ship's models it is in, by its place in the list.
         i32 model;
+        // A node of that model that asks for another model there, whose copy has the material
+        // instead. As material.
+        char const* marker;
+        // In bytes. 0 for a material of the model's own.
+        i32 marker_length;
         // cd/m^2 at a strength of 1, which is at 1834 K.
         f32 luminance;
     };
-    static_assert(sizeof(ShipGlow) == 24);
+    static_assert(sizeof(ShipGlow) == 32);
     static_assert(offsetof(ShipGlow, material) == 0);
     static_assert(offsetof(ShipGlow, material_length) == 8);
     static_assert(offsetof(ShipGlow, model) == 12);
-    static_assert(offsetof(ShipGlow, luminance) == 16);
+    static_assert(offsetof(ShipGlow, marker) == 16);
+    static_assert(offsetof(ShipGlow, marker_length) == 24);
+    static_assert(offsetof(ShipGlow, luminance) == 28);
 
     // Where something looks from, in the ship's frame.
     struct Viewpoint

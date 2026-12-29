@@ -59,6 +59,7 @@ public sealed class PowerSystem
     private Knob _tie = null!;
     private Knob _reset = null!;
     private Knob _torch = null!;
+    private Knob _candles = null!;
 
     /// <summary>A power system as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
@@ -109,6 +110,7 @@ public sealed class PowerSystem
         _tie = Named(PowerNames.Tie);
         _reset = Named(PowerNames.Reset);
         _torch = Named(PowerNames.Torch);
+        _candles = Named(PowerNames.Candles);
         for (int i = 0; i < _banks.Length; ++i)
         {
             _banks[i].Knob = Named(PowerNames.Bank[i]);
@@ -232,6 +234,9 @@ public sealed class PowerSystem
     // The torch asks more than the cells ever give, so its breaker does not take from them.
     private bool TorchHasPower => _torch.IsOn && _buses[0].Supply == Supply.Banks;
 
+    // Nor do the candles', on the other bus.
+    private bool CandlesHavePower => _candles.IsOn && _buses[1].Supply == Supply.Banks;
+
     // Each bus's load. Returns what the cells give of it.
     private double AddLoads(SimShip ship)
     {
@@ -246,7 +251,8 @@ public sealed class PowerSystem
                 continue;
             }
             bus.Load = loads.Essential + (bus.Avionics.IsOn ? loads.Avionics : 0) + (bus.Supply == Supply.Banks ? loads.House : 0)
-                + ship.Gauge(PowerNames.BusCooling[i])!.Value + (i == 0 && TorchHasPower ? ship.Gauge(PowerNames.TorchDraw)!.Value : 0);
+                + ship.Gauge(PowerNames.BusCooling[i])!.Value + (i == 0 && TorchHasPower ? ship.Gauge(PowerNames.TorchDraw)!.Value : 0)
+                + (i == 1 && CandlesHavePower ? ship.Gauge(PowerNames.CandleDraw)!.Value : 0);
             foreach (Bank bank in _banks)
             {
                 bus.Load += bank.Bus == i && bank.Knob.Position == "PRE" ? _file.Leads.Chiller : 0;
@@ -353,10 +359,12 @@ public sealed class PowerSystem
         double charge = 0;
         double spent = 0;
         double behindTorch = 0;
+        double behindCandles = double.MaxValue;
         for (int i = 0; i < _banks.Length; ++i)
         {
             Bank bank = _banks[i];
             behindTorch += TorchHasPower && Feeds(bank, 0) ? bank.Charge : 0;
+            behindCandles = Feeds(bank, 1) ? Math.Min(behindCandles, bank.Charge) : behindCandles;
             charge += bank.Charge;
             spent += bank.Draw;
             ship.SetGauge(PowerNames.BankCharge[i], bank.Charge);
@@ -376,6 +384,8 @@ public sealed class PowerSystem
         }
         ship.SetGauge(PowerNames.TorchFeed, TorchHasPower ? LimitOf(0) : 0);
         ship.SetGauge(PowerNames.TorchBanks, behindTorch);
+        ship.SetGauge(PowerNames.CandleFeed, CandlesHavePower ? LimitOf(1) : 0);
+        ship.SetGauge(PowerNames.CandleBank, CandlesHavePower ? behindCandles : 0);
         double usable = Math.Max(0, charge - _file.RelightReserve);
         ship.SetGauge(PowerNames.BankCapacity, _file.Banks.Capacity);
         ship.SetGauge(PowerNames.CellsCharge, _cells / _file.Cells.Capacity);

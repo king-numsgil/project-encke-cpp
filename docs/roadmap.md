@@ -276,10 +276,11 @@ The order is decided. Each ends on something that can be checked.
    - power: four banks, two buses and a tie, started by hand from cold and dark;
    - cooling: two loops of lithium, four pumps, and a hull that heats up and glows;
    - the torch: its start, relights paid by the banks, neon, tanks that drain and a ship
-     that gets lighter, and the tap that charges the banks.
+     that gets lighter, and the tap that charges the banks;
+   - the candles: their start from side B, a lever that works them or the torch, and the
+     neon that is both their thrust and their coolant.
 
-   Left:
-   - the candles, next, on the tab beside the torch's;
+   Left, to be planned next:
    - ports, stats that come of the modules fitted, and how another mod may fly a ship.
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.

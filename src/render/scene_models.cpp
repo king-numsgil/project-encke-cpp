@@ -160,7 +160,9 @@ namespace encke
                         registry.emplace<DomePower>(drawn, DomePower{.index = *spawn.dome, .lit = true});
                     }
                 }
-                auto const hot = std::ranges::find(spawn.glows, part.material_name, &ModelSpawn::HotMaterial::material);
+                auto const hot = std::ranges::find_if(spawn.glows, [&](ModelSpawn::HotMaterial const& glow) {
+                    return glow.marker.empty() && glow.material == part.material_name;
+                });
                 if (hot != spawn.glows.end())
                 {
                     f64mat3 const turn{turned[index]};
@@ -218,15 +220,6 @@ namespace encke
             }
         }
 
-        for (size_t index = 0; index < glowing.size(); ++index)
-        {
-            if (glowing[index] == 0)
-            {
-                note_mistake("the ship is to glow in the material \"" + spawn.glows[index].material +
-                             "\", which nothing drawn in its model has");
-            }
-        }
-
         // Spawned by the next update, under the node, which may be before
         // their model is Ready.
         for (ModelSpawn::Attachment const& attachment : spawn.attachments)
@@ -276,6 +269,17 @@ namespace encke
                 log::warn("scene: the marker %s asks for a model it is inside of; left empty", node.name.c_str());
                 continue;
             }
+            // What glows there glows there alone, by the marker's name.
+            vector<ModelSpawn::HotMaterial> glows;
+            for (size_t glow = 0; glow < spawn.glows.size(); ++glow)
+            {
+                if (!node.name.empty() && spawn.glows[glow].marker == node.name)
+                {
+                    glows.push_back(spawn.glows[glow]);
+                    glows.back().marker.clear();
+                    glowing[glow] = 1;
+                }
+            }
             entt::entity const child = registry.create();
             registry.emplace<Transform>(child, Transform{.parent = nodes[index]});
             registry.emplace<ModelSpawn>(child, ModelSpawn{
@@ -293,10 +297,23 @@ namespace encke
                                                     .order = order_under(spawn.order, kFirstModelChild + index),
                                                     .displays         = {},
                                                     .dome             = nullopt,
-                                                    .glows            = {},
+                                                    .glows            = std::move(glows),
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });
+        }
+
+        for (size_t index = 0; index < glowing.size(); ++index)
+        {
+            ModelSpawn::HotMaterial const& glow = spawn.glows[index];
+            if (glowing[index] != 0)
+            {
+                continue;
+            }
+            note_mistake(glow.marker.empty() ? "the ship is to glow in the material \"" + glow.material +
+                                                   "\", which nothing drawn in its model has"
+                                             : "the ship is to glow at \"" + glow.marker +
+                                                   "\", where its model asks for no other");
         }
     }
 }

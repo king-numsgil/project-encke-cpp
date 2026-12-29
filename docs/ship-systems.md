@@ -1,6 +1,6 @@
 # Ship systems
 
-What a ship runs on. So far that is power, cooling and the torch; the candles are next
+What a ship runs on. So far that is power, cooling, the torch and the candles
 (`docs/roadmap.md`, step 5). The knobs and panels it is worked by are in `docs/instruments.md`, and how a mod
 reads and sets any of it in `docs/modding/switches.md`.
 
@@ -33,7 +33,7 @@ gauges alike; a gauge is on while it is over 0.
 `mods/base/Power/PowerSystem.cs`, one for each ship whose file has `power`.
 
 By decision, every ship's systems go by one clock, `SystemClock`: ten ticks a second, every
-sixth step, always a tenth of a second long. Power, cooling and the torch tick in that order.
+sixth step, always a tenth of a second long. Power, cooling, the candles and the torch tick in that order.
 Nothing ticks early: the bus's queue turns a knob before the next step, and the systems see
 it at the next tick, a tenth of a second later at most. Only the lever, flight and the
 physics go by the step. A scenario's `settle` ends on a tick, so that its presses fall at the
@@ -69,7 +69,7 @@ Decided:
 - The banks begin full, there being no station to charge at. The torch's tap charges those
   that feed bus A, so with the tie shut all of them.
 - **Without avionics nothing flies**: the seat's controls and flight assist go through
-  them. She coasts and keeps her spin. A ship without `power`, such as the torchship,
+  them. She coasts and keeps her spin, and lit candles idle. A ship without `power`, such as the torchship,
   needs none.
 - The **tie** lets one side feed both buses. It is the quick way up, and nothing stands
   between the two sides then.
@@ -170,12 +170,70 @@ page says the same. Then:
   guard and a second sets it. Then it lights once, and wrecks the bell. It is the one mistake
   that costs more than time, and nothing mends it yet but a new game.
 
-## Decided, not built
+## The candles
 
-**The candles**, on the right panel's other tab, lit one at a time from bus B alone.
+`mods/base/Drive/CandleSystem.cs`, for a ship whose engine module has `candles` beside a
+torch: four small fusion engines to climb and land on, A to D around the tail. The torch and
+the candles share one `ShipTanks`. They tick before the torch, which writes the tanks'
+gauges, and answer the lever in every step. The formulas are from the author's notes, and
+figures are for all four; the times are for feel.
+
+The start, on the right panel's other tab, with a bank behind bus B and CANDLES on in the
+power panel:
+
+1. DOORS, the tail doors. 6 seconds.
+2. NEON to AUTO.
+3. FIELD, a check of the magnets, which are always charged. 3 seconds.
+4. HEAT, for each candle: idle density in 10 seconds, on the banks.
+5. LIGHT, for each: its fuel opens and it feeds itself. Too soon, the switch goes back to HEAT.
+6. LEVER to CANDLES.
+
+Then:
+
+- **A density from 0 to 1 is all there is to a candle**, and the lever sets it, from idle at
+  0.08 to full in 3 seconds. Jet power is 83.4 GW × density², thrust √(2 × jet power × neon a
+  second): 9.27 MN at 515 kg/s, 1.35 g at 700 t.
+- **They cannot burn lower than idle**, by decision. Lit, they always push, 0.025 g for all four,
+  and always take neon, 28 kg/s. That is the landing reserve in 19 minutes, and at full in 61
+  seconds, so the panel shows how long that lasts and how long the whole tank does. A plasma
+  under a density of 0.0515 would go out, which nothing here can bring about.
+- **HEAT costs 2.5 GJ for all four**, 1.85 to hold the plasma on the way and 0.64 to fill it, at
+  0.43 GW at the most. One side B bank lights all of them. Once lit they need no bus.
+- **A hot plasma is held with a tenth of the power**, by decision: from 0.37 GW down to 37 MW
+  over 5 seconds, against the notes' formula, which has no such curve. Four full banks hold all
+  four at HEAT for some 6 minutes.
+- **Heating stops while the banks can still light the torch**, by decision and with no
+  override, since lit candles charge nothing. It goes by the emptiest bank behind bus B, at
+  0.92 GJ, a third of two lights: the torch wants three banks at once, so two empty ones would
+  strand her with the other two full. The switch goes back to OFF, and the panel says BANKS LOW.
+  The price is that low banks light no candle for an emergency landing either.
+- **Four separate LIGHTs**, by decision, and the pilot's choice. The rule of one at a time came
+  of an older figure of 6 GW.
+- **The lever works opposite pairs**, by decision: one lit without the one across from it idles,
+  and the panel says NO PAIR. Two at full give 0.67 g at 700 t, so she hovers on a pair only
+  under some 470 t.
+- **One lever, and a knob for which engine it works.** The torch says ON CANDLES while it is
+  theirs. Handed back with the lever forward, the torch waits for that to come to zero, so that
+  nothing lights by surprise. The candles follow it at once.
+- **Neon is their coolant too.** Their heat never touches the lithium: 711 MW × density + 96 ×
+  density², which AUTO keeps under 2000 K. Under a density of 0.75 the cooling asks for more
+  neon than the thrust does, so they are hottest at part throttle, and cooler at full.
+- **Too little neon trips a candle** at 2200 K, and it is started again, by decision. MANUAL is
+  how to get there, or an empty tank. At 5 MJ/K each, a guess for feel, that is 5 seconds
+  from 2000 K at full without any, and 70 at idle.
+- **The doors are an interlock.** Shut, nothing heats, and they do not shut on a hot candle: the
+  switch springs back. No override: the torch's stays the one mistake that wrecks something.
+- **The D-He3 is not counted.** The whole tank of neon takes some 170 g of it.
+- Their nozzles glow, each by its own heat, through a glow at a marker (`docs/renderer.md`).
 
 ## Known gaps
 
+- Uneven candles do not turn her: that needs a balance point and an inertia, and so does
+  steering by their gimbals. One that idles alone pushes along the axis like the rest. Nor is
+  the 10° they are mounted outward taken off the thrust.
+- The tail doors are drawn open whatever DOORS says, since the engine moves no part of a model.
+- She cannot climb or land on the candles yet: nothing pulls on a flown ship.
+- The candles' heaters and the torch's lasers do not see each other's load on a bus's limit.
 - She begins with every tank full, though the notes spend 108 t of neon on the climb to where
   she is.
 - Stripping neon costs no thrust, which the notes put at 2% of the jet at 3 g and 9% at 6 g.

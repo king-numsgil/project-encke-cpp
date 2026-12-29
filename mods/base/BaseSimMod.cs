@@ -5,8 +5,8 @@ using Encke.Base.World;
 namespace Encke.Base;
 
 /// <summary>
-/// The game's rules: so far, what is in the world as it begins, a ship's power, cooling
-/// and torch, who flies it and what its engines do about it. With several players only
+/// The game's rules: so far, what is in the world as it begins, a ship's power, cooling,
+/// torch and candles, who flies it and what its engines do about it. With several players only
 /// the host runs this, for all of them.
 /// </summary>
 public sealed class BaseSimMod : ISimMod
@@ -52,18 +52,27 @@ public sealed class BaseSimMod : ISimMod
                 double seconds = SystemClock.StepsPerTick * step.Seconds;
                 flying.Power?.Tick(ship, seconds);
                 flying.Cooling?.Tick(ship, seconds);
+                flying.Candles?.Tick(ship, seconds);
                 flying.Torch?.Tick(ship, seconds);
             }
 
             // The seat's controls go through the avionics, and flight assist is
             // theirs. Without them nothing answers: the torch goes out, and she
-            // coasts. A ship without a power system has no such gauge, and always
-            // answers.
+            // coasts, but for candles, which idle. A ship without a power system has
+            // no such gauge, and always answers.
             bool dark = ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 };
             FlightControls controls = dark ? FlightControls.Centred(assist: false) : _helm.Controls(ship.Id);
             MainDrive? main = flying.Torch?.Step(ship, in controls, step.Seconds);
+            if (flying.Candles is { } candles && main is { } torch)
+            {
+                main = torch with { Acceleration = torch.Acceleration + candles.Step(ship, in controls, step.Seconds) / torch.Mass };
+            }
             if (dark)
             {
+                if (main is { Acceleration: > 0 } idling)
+                {
+                    ship.Fly(new Vec3(0, idling.Acceleration, 0), ship.Spin);
+                }
                 ship.ShowControls(0, boost: false, assist: false);
                 continue;
             }

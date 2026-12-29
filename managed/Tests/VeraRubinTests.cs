@@ -16,6 +16,7 @@ public abstract class VeraRubinTests
     private readonly PowerSystem _power;
     private readonly CoolingSystem _cooling;
     private readonly TorchSystem _torch;
+    private readonly CandleSystem _candles;
     private readonly SimShip _ship;
     private FlightControls _controls = FlightControls.Centred(assist: true);
     private ulong _step;
@@ -30,13 +31,18 @@ public abstract class VeraRubinTests
         _ship.Begin(new ShipStep { Ship = s_ship.Value });
         _power = new PowerSystem(Built.Power!);
         _cooling = new CoolingSystem(Built.Cooling!);
-        _torch = new TorchSystem(Built.Torch!, tanks?.Invoke(Built.Tanks!) ?? Built.Tanks!, Built.Plan.Mass);
+        var both = new ShipTanks(tanks?.Invoke(Built.Tanks!) ?? Built.Tanks!, Built.Plan.Mass);
+        _torch = new TorchSystem(Built.Torch!, both);
+        _candles = new CandleSystem(Built.Candles!, both);
     }
 
     protected BuiltShip Built { get; }
 
     /// <summary>What the torch gave over the last step.</summary>
     protected MainDrive Drive { get; private set; }
+
+    /// <summary>What the candles pushed with over the last step, in newtons.</summary>
+    protected double Candles { get; private set; }
 
     private static BuiltShip Build([CallerFilePath] string here = "")
     {
@@ -57,9 +63,11 @@ public abstract class VeraRubinTests
             {
                 _power.Tick(_ship, 0.1);
                 _cooling.Tick(_ship, 0.1);
+                _candles.Tick(_ship, 0.1);
                 _torch.Tick(_ship, 0.1);
             }
             Drive = _torch.Step(_ship, in _controls, 1.0 / 60);
+            Candles = _candles.Step(_ship, in _controls, 1.0 / 60);
         }
     }
 

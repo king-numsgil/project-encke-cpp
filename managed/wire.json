@@ -186,6 +186,8 @@
                 { "name": "material", "type": "utf8 const*", "doc": "The material's name in that model's file. Not terminated; read during the call." },
                 { "name": "material_length", "type": "i32", "doc": "In bytes." },
                 { "name": "model", "type": "i32", "doc": "Which of the ship's models it is in, by its place in the list." },
+                { "name": "marker", "type": "utf8 const*", "doc": "A node of that model that asks for another model there, whose copy has the material instead. As material." },
+                { "name": "marker_length", "type": "i32", "doc": "In bytes. 0 for a material of the model's own." },
                 { "name": "luminance", "type": "f32", "doc": "cd/m^2 at a strength of 1, which is at 1834 K." }
             ]
         },

@@ -176,7 +176,7 @@ public sealed unsafe class SimWorld
         }
         var modelNames = ship.Models.Select(m => (File: Put(m.File), Node: Put(m.Node ?? ""))).ToArray();
         var displayNames = screens.Select(d => (Name: Put(d.Name), Screen: Put(d.Screen))).ToArray();
-        var glowNames = glowPlans.Select(g => Put(g.Material)).ToArray();
+        var glowNames = glowPlans.Select(g => (Material: Put(g.Material), Marker: Put(g.Marker ?? ""))).ToArray();
 
         Viewpoint eye = View(ship.PilotEye);
         Viewpoint sensor = View(ship.Sensor);
@@ -225,9 +225,11 @@ public sealed unsafe class SimWorld
             {
                 glows[i] = new ShipGlow
                 {
-                    Material = names + glowNames[i].At,
-                    MaterialLength = glowNames[i].Length,
+                    Material = names + glowNames[i].Material.At,
+                    MaterialLength = glowNames[i].Material.Length,
                     Model = glowPlans[i].Model,
+                    Marker = names + glowNames[i].Marker.At,
+                    MarkerLength = glowNames[i].Marker.Length,
                     Luminance = (float)glowPlans[i].Luminance,
                 };
             }
@@ -396,6 +398,10 @@ public sealed unsafe class SimWorld
             if (glow.Model < 0 || glow.Model >= models.Count || models[glow.Model].On is not null || string.IsNullOrEmpty(glow.Material))
             {
                 throw new ArgumentException($"the glow of \"{glow.Material}\" must be a material of one of the ship's models that is not on another");
+            }
+            if (glow.Marker is "")
+            {
+                throw new ArgumentException($"the glow of \"{glow.Material}\" needs the name of its marker, or none");
             }
             if (!Positive(glow.Luminance))
             {

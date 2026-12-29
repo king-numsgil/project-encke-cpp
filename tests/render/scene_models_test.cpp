@@ -228,7 +228,7 @@ namespace encke
                            .collision = ModelSpawn::Collision::None,
                            .on        = nullopt,
                            .node      = {}}};
-        plan.glows     = {{.model = 0, .material = "Skin", .luminance = 700.0f}};
+        plan.glows     = {{.model = 0, .material = "Skin", .marker = {}, .luminance = 700.0f}};
 
         AssetManager assets;
         Scene        scene;
@@ -267,6 +267,54 @@ namespace encke
         REQUIRE(load_all(assets));
         REQUIRE(spawn_all(scene, assets));
         CHECK(scene.mistake.contains("Skni"));
+    }
+
+    TEST_CASE("what glows at a marker glows there alone", "[scene]")
+    {
+        Folder const folder;
+        folder.add("host", kHost, 3, "skin.png");
+        folder.add("seat", kTriangle, 1, "skin.png");
+
+        ShipPlan plan;
+        plan.id      = 1;
+        plan.players = true;
+        plan.mass    = 1.0;
+        plan.models  = {{.file      = folder.file("host"),
+                         .position  = f64vec3{0.0},
+                         .indoors   = false,
+                         .collision = ModelSpawn::Collision::None,
+                         .on        = nullopt,
+                         .node      = {}}};
+        plan.glows   = {{.model = 0, .material = "Skin", .marker = "Seat_B", .luminance = 700.0f},
+                        {.model = 0, .material = "Skin", .marker = "Seat_A", .luminance = 300.0f}};
+
+        AssetManager assets;
+        Scene        scene;
+        scene.add_ship(assets, plan);
+        assets.start();
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+        CHECK(scene.mistake.empty());
+
+        // Neither the host's own part, of the same material, nor the other copy.
+        vector<std::tuple<f64, u32, f32>> glowing;
+        for (auto const [entity, world, glow] : scene.registry.view<WorldTransform const, Glow const>().each())
+        {
+            glowing.emplace_back(world.position.x, glow.index, glow.luminance);
+        }
+        std::ranges::sort(glowing);
+        CHECK(glowing == vector<std::tuple<f64, u32, f32>>{{2.0, 1u, 300.0f}, {5.0, 0u, 700.0f}});
+
+        // A node that asks for no model is a mistake, and so is a material that one lacks.
+        for (auto const& [marker, material, complaint] : {std::tuple{"part", "Skin", "part"}, std::tuple{"Seat_A", "Skni", "Skni"}})
+        {
+            scene.begin_game();
+            plan.glows = {{.model = 0, .material = material, .marker = marker, .luminance = 1.0f}};
+            scene.add_ship(assets, plan);
+            REQUIRE(load_all(assets));
+            REQUIRE(spawn_all(scene, assets));
+            CHECK(scene.mistake.contains(complaint));
+        }
     }
 
     TEST_CASE("markers that lead back to their own model end", "[scene]")
