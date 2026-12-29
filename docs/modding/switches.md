@@ -21,7 +21,8 @@ knowing names, and your system can be worked from any panel.
 
 ## A knob
 
-Knobs are in the ship's file, under `knobs`, and gauges under `gauges`. This patch adds one
+Knobs are in the ship's file, under `knobs`, and gauges under `gauges`. A
+[module](patches.md) has the same two for its own. This patch adds one
 of each to the Vera Rubin, puts the knob on a panel, and gives another panel a tab, of which
 more below:
 
@@ -87,8 +88,9 @@ unit you say it has. Pages hear of it once the step is over.
 
 `SimShip.Turn` turns a knob from inside, as a breaker does that trips. The Vera Rubin's
 power, in `mods/base/Power`, is a larger system made the same way; `PowerNames` has its
-knobs and gauges, such as `power_draw`, in watts. `TorchNames`, in `mods/base/Drive`, has the
-torch's, such as `ship_mass`, in kilograms, and `CandleNames` the candles'.
+knobs and gauges, such as `power_draw`, in watts. In
+`mods/base/Drive`, `TorchNames` has the torch's, `CandleNames` the candles', and `TankNames`
+the tanks', such as `ship_mass`, in kilograms.
 
 ## Reading it on a page
 

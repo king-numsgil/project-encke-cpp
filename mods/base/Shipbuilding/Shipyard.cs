@@ -7,15 +7,25 @@ namespace Encke.Base.Shipbuilding;
 
 /// <summary>A ship put together from its files.</summary>
 /// <param name="Plan">For the engine.</param>
-/// <param name="Limits">What its engines can do, or null for one without.</param>
+/// <param name="Limits">What its thrusters can do, and a main drive that is not simulated, or null for one without.</param>
 /// <param name="Power">What its power system is like, or null for one without.</param>
 /// <param name="Cooling">What its cooling is like, or null for one without.</param>
 /// <param name="Torch">Its main drive, or null for one that is not simulated.</param>
-/// <param name="Tanks">What that burns. A ship with a torch has them.</param>
-/// <param name="Candles">Its landing engines, or null for one without. A ship with candles has a torch.</param>
+/// <param name="Tanks">What that and the candles burn, or null for a ship without either.</param>
+/// <param name="Candles">Its landing engines, or null for one without.</param>
 public sealed record BuiltShip(
     ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null,
-    CandlesFile? Candles = null);
+    CandlesFile? Candles = null)
+{
+    /// <summary>What the banks must keep between them to light the torch that is fitted, in joules, or 0 without one.</summary>
+    public double RelightReserve => Torch?.LightEnergy ?? 0;
+
+    /// <summary>
+    /// What heating the candles leaves in each bank, in joules: two lights of the torch,
+    /// over as many banks as lighting it takes at once. 0 without a torch.
+    /// </summary>
+    public double BankFloor => Torch is null || Power is null ? 0 : 2 * Torch.LightEnergy / Math.Ceiling(Torch.DriverPower / Power.Banks.MostOutput);
+}
 
 /// <summary>
 /// Puts ships together: a kind of ship, and the modules a loadout puts in its
@@ -24,6 +34,20 @@ public sealed record BuiltShip(
 /// <param name="mod">The game's mod, to read files with.</param>
 public sealed class Shipyard(ModContext mod)
 {
+    // What the modules bring, all together, as the slots are gone through.
+    private sealed class Fitted
+    {
+        public double Mass;
+        public (string Module, EnginesFile File)? Engines;
+        public (string Module, TorchFile File)? Torch;
+        public (string Module, CandlesFile File)? Candles;
+        public readonly List<string> Gauges = [];
+
+        // By the panel they go on.
+        public readonly List<(string Panel, string Page)> Pages = [];
+        public readonly List<(string Panel, string Knob)> PanelKnobs = [];
+    }
+
     /// <summary>Builds a ship.</summary>
     /// <param name="loadout">Its loadout, such as <c>base:torchship</c> for <c>loadouts/torchship.json</c>, which says what kind of ship it is.</param>
     /// <exception cref="InvalidDataException">A file does not read, or they do not fit together.</exception>
@@ -46,41 +70,15 @@ public sealed class Shipyard(ModContext mod)
             throw new InvalidDataException($"{shipName}: its mass must be over 0");
         }
 
-        double mass = ship.Mass;
-        EnginesFile? engines = null;
-        (string Module, TorchFile File)? torch = null;
-        (string Module, CandlesFile File)? candles = null;
         var models = new List<ShipModelPlan>();
         Dictionary<string, int> places = AddModels(shipName, ship.Models, default, models);
-        int Model(string what, string name) => places.TryGetValue(name, out int place)
-            ? place
-            : throw new InvalidDataException($"{shipName}: {what} is in \"{name}\", which is not one of its models: {string.Join(", ", places.Keys)}");
-        ShipDisplayPlan[] displays = [.. (ship.Displays ?? []).Select(d => new ShipDisplayPlan(
-            d.Key, Model($"the display \"{d.Key}\"", d.Value.Model), d.Value.Screen, d.Value.Width, d.Value.Height, d.Value.Page, d.Value.Knobs, d.Value.Power,
-            d.Value.Pages))];
-        ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
-        KnobPlan[] knobs = [.. (ship.Knobs ?? []).Select(k => new KnobPlan(k.Key, k.Value.Label, k.Value.Positions, k.Value.Start))];
-        ShipGlowPlan[] glows = [.. (ship.Glows ?? []).Select(g => new ShipGlowPlan(Model($"the glow \"{g.Key}\"", g.Value.Model), g.Value.Material, g.Value.Gauges, g.Value.Luminance, g.Value.Marker))];
-        try
-        {
-            if (ship.Power is not null)
-            {
-                PowerSystem.Check(ship.Power, knobs);
-            }
-            if (ship.Cooling is not null)
-            {
-                if (ship.Power is null)
-                {
-                    throw new InvalidDataException("its cooling needs power, and it has none");
-                }
-                CoolingSystem.Check(ship.Cooling, knobs);
-            }
-        }
-        catch (InvalidDataException e)
-        {
-            throw new InvalidDataException($"{shipName}: {e.Message}", e);
-        }
-        int? pilot = ship.PilotModel is null ? null : Model("the pilot", ship.PilotModel);
+        int Model(string what, string name) => PlaceOf(shipName, what, name, places);
+
+        List<KnobPlan> knobs = [.. (ship.Knobs ?? []).Select(k => PlanOf(k.Key, k.Value))];
+        List<ShipGlowPlan> glows = [.. (ship.Glows ?? []).Select(g => PlanOf(g.Value, Model($"the glow \"{g.Key}\"", g.Value.Model)))];
+
+        // Each module, in the order of the ship's slots.
+        var fitted = new Fitted { Mass = ship.Mass };
         foreach ((string slotName, SlotFile slot) in ship.Slots)
         {
             if (!fit.Modules.TryGetValue(slotName, out string? moduleId))
@@ -97,73 +95,39 @@ public sealed class Shipyard(ModContext mod)
             {
                 throw new InvalidDataException($"{moduleName}: its mass cannot be under 0");
             }
+            if (slot.Panel is not null && ship.Displays?.GetValueOrDefault(slot.Panel) is not { Knobs: not null })
+            {
+                throw new InvalidDataException($"{shipName}: the slot \"{slotName}\" has the panel \"{slot.Panel}\", which is not a display with knobs");
+            }
 
-            mass += module.Mass;
-            if (module.Models is { } parts)
+            fitted.Mass += module.Mass;
+            AddEngines(fitted, loadoutName, moduleName, module);
+            Dictionary<string, int> own = module.Models is { } parts ? AddModels(moduleName, parts, slot.At, models) : [];
+            AddKnobs(fitted, moduleName, module, slot, knobs);
+            fitted.Gauges.AddRange(module.Gauges ?? []);
+
+            // A module's glow is in a model of its own, or else in one of the ship's.
+            foreach ((string name, GlowFile glow) in module.Glows ?? [])
             {
-                AddModels(moduleName, parts, slot.At, models);
-            }
-            if (module.Flight is { } flight)
-            {
-                if (engines is not null)
-                {
-                    throw new InvalidDataException($"{loadoutName}: two modules have engines, and {moduleName} is the second");
-                }
-                if (!(flight.HalfTurnSeconds > 0))
-                {
-                    throw new InvalidDataException($"{moduleName}: half_turn_seconds must be over 0");
-                }
-                engines = flight;
-            }
-            if (module.Torch is not null)
-            {
-                if (module.Flight is not { DriveG: 0, BoostG: 0 })
-                {
-                    throw new InvalidDataException($"{moduleName}: a torch needs \"flight\" beside it, without drive_g and boost_g, since it says itself what it gives");
-                }
-                torch = (moduleName, module.Torch);
-            }
-            if (module.Candles is not null)
-            {
-                if (candles is not null)
-                {
-                    throw new InvalidDataException($"{loadoutName}: two modules have candles, and {moduleName} is the second");
-                }
-                candles = (moduleName, module.Candles);
+                glows.Add(PlanOf(glow, own.TryGetValue(glow.Model, out int place) ? place : PlaceOf(moduleName, $"the glow \"{name}\"", glow.Model, places)));
             }
         }
-        if (torch is { } fitted)
-        {
-            // Once the whole ship's mass is known.
-            try
-            {
-                TorchSystem.Check(fitted.File, ship.Tanks, ship.Power, mass, knobs);
-            }
-            catch (InvalidDataException e)
-            {
-                throw new InvalidDataException($"{shipName} with {fitted.Module}: {e.Message}", e);
-            }
-        }
-        if (candles is { } landing)
-        {
-            try
-            {
-                CandleSystem.Check(landing.File, torch?.File, knobs);
-            }
-            catch (InvalidDataException e)
-            {
-                throw new InvalidDataException($"{shipName} with {landing.Module}: {e.Message}", e);
-            }
-        }
+
+        CheckSystems(shipName, ship, fitted, knobs);
+
+        ShipDisplayPlan[] displays =
+            [.. (ship.Displays ?? []).Select(d => PlanOf(d.Key, d.Value, Model($"the display \"{d.Key}\"", d.Value.Model), fitted))];
+        ShipDomePlan[] domes = [.. (ship.Domes ?? []).Select(d => new ShipDomePlan(Model($"the dome \"{d.Key}\"", d.Value.Model), d.Value.Power))];
+        int? pilot = ship.PilotModel is null ? null : Model("the pilot", ship.PilotModel);
         ShipLightPlan[] lights = ship.Lights is null ? [] : [.. ship.Lights.Values];
         string[] gauges =
         [
-            .. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. torch is null ? [] : TorchNames.Gauges,
-            .. candles is null ? [] : CandleNames.Gauges, .. ship.Gauges ?? [],
+            .. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. ship.Tanks is null ? [] : TankNames.Gauges,
+            .. fitted.Torch is null ? [] : TorchNames.Gauges, .. fitted.Candles is null ? [] : CandleNames.Gauges, .. ship.Gauges ?? [], .. fitted.Gauges,
         ];
         return new BuiltShip(
-            new ShipPlan(mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
-            engines?.For(mass), ship.Power, ship.Cooling, torch?.File, ship.Tanks, candles?.File);
+            new ShipPlan(fitted.Mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
+            fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File);
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>
@@ -178,6 +142,102 @@ public sealed class Shipyard(ModContext mod)
         return colon > 0 && colon < id.Length - 1
             ? $"{id[..colon]}:{folder}/{id[(colon + 1)..]}.json"
             : throw new InvalidDataException($"\"{id}\" in {folder} is not an id such as base:torchship");
+    }
+
+    private static int PlaceOf(string file, string what, string model, Dictionary<string, int> places) => places.TryGetValue(model, out int place)
+        ? place
+        : throw new InvalidDataException($"{file}: {what} is in \"{model}\", which is not one of its models: {string.Join(", ", places.Keys)}");
+
+    private static KnobPlan PlanOf(string name, KnobFile knob) => new(name, knob.Label, knob.Positions, knob.Start);
+
+    private static ShipGlowPlan PlanOf(GlowFile glow, int model) => new(model, glow.Material, glow.Gauges, glow.Luminance, glow.Marker);
+
+    // A display, with what the modules bring to it: their tabs first, in the order of the
+    // slots, so that one another mod patches in does not become the first.
+    private static ShipDisplayPlan PlanOf(string name, DisplayFile display, int model, Fitted fitted)
+    {
+        string[] pages = [.. fitted.Pages.Where(p => p.Panel == name).Select(p => p.Page), .. display.Pages ?? []];
+        string[]? knobs = display.Knobs is null ? null : [.. display.Knobs, .. fitted.PanelKnobs.Where(k => k.Panel == name).Select(k => k.Knob)];
+        // A panel whose tabs are all to come from modules is blank if none brings any.
+        return new ShipDisplayPlan(name, model, display.Screen, display.Width, display.Height, display.Page ?? pages.FirstOrDefault(), knobs, display.Power,
+            pages.Length > 0 ? pages : null);
+    }
+
+    // There is one of each on a ship.
+    private static void AddEngines(Fitted fitted, string loadoutName, string moduleName, ModuleFile module)
+    {
+        (string, T)? One<T>((string, T)? before, T? file, string what) where T : class =>
+            file is null ? before
+            : before is null ? (moduleName, file)
+            : throw new InvalidDataException($"{loadoutName}: two modules have {what}, and {moduleName} is the second");
+        fitted.Engines = One(fitted.Engines, module.Flight, "engines");
+        fitted.Torch = One(fitted.Torch, module.Torch, "a torch");
+        fitted.Candles = One(fitted.Candles, module.Candles, "candles");
+        if (module.Flight is { HalfTurnSeconds: not > 0 })
+        {
+            throw new InvalidDataException($"{moduleName}: half_turn_seconds must be over 0");
+        }
+    }
+
+    private static void AddKnobs(Fitted fitted, string moduleName, ModuleFile module, SlotFile slot, List<KnobPlan> knobs)
+    {
+        foreach ((string name, KnobFile knob) in module.Knobs ?? [])
+        {
+            if (knobs.Any(k => k.Name == name))
+            {
+                throw new InvalidDataException($"{moduleName}: the ship has a knob \"{name}\" already, its own or another module's");
+            }
+            knobs.Add(PlanOf(name, knob));
+            if (slot.Panel is not null)
+            {
+                fitted.PanelKnobs.Add((slot.Panel, name));
+            }
+        }
+        foreach (string page in module.Pages ?? [])
+        {
+            fitted.Pages.Add((slot.Panel ?? throw new InvalidDataException($"{moduleName}: its slot has no panel for the page \"{page}\""), page));
+        }
+    }
+
+    // Once the whole ship is known. Each mistake names the file it is in: a system's are
+    // the ship's, and an engine's its module's.
+    private static void CheckSystems(string shipName, ShipFile ship, Fitted fitted, List<KnobPlan> knobs)
+    {
+        void In(string file, Action check)
+        {
+            try
+            {
+                check();
+            }
+            catch (InvalidDataException e)
+            {
+                throw new InvalidDataException($"{file}: {e.Message}", e);
+            }
+        }
+        if (ship.Power is { } power)
+        {
+            In(shipName, () => PowerSystem.Check(power, knobs));
+        }
+        if (ship.Cooling is { } cooling)
+        {
+            In(shipName, () => CoolingSystem.Check(cooling, ship.Power, knobs));
+        }
+        if (ship.Tanks is { } tanks)
+        {
+            In(shipName, () => ShipTanks.Check(tanks, fitted.Mass));
+        }
+        if (fitted.Torch is { } torch)
+        {
+            if (fitted.Engines is { File: not { DriveG: 0, BoostG: 0 } } engines)
+            {
+                throw new InvalidDataException($"{engines.Module}: beside the torch of {torch.Module} it must be without drive_g and boost_g, since that says itself what it gives");
+            }
+            In($"{shipName} with {torch.Module}", () => TorchSystem.Check(torch.File, ship.Tanks, ship.Power, knobs));
+        }
+        if (fitted.Candles is { } candles)
+        {
+            In($"{shipName} with {candles.Module}", () => CandleSystem.Check(candles.File, ship.Tanks, ship.Power, knobs));
+        }
     }
 
     // The models of the file `from`, whose mod's own files they name, `at` a

@@ -48,6 +48,7 @@ public sealed class CandleSystem
 
     private readonly CandlesFile _file;
     private readonly ShipTanks _tanks;
+    private readonly double _bankFloor;
     private readonly Candle[] _candles = [.. CandleNames.Candle.Select(_ => new Candle())];
 
     // 0 to 1.
@@ -70,18 +71,21 @@ public sealed class CandleSystem
     /// <summary>Cold ones, as the game begins.</summary>
     /// <param name="file">What they are like, checked by <see cref="Check"/>.</param>
     /// <param name="tanks">What they burn from, the same as the torch.</param>
-    public CandleSystem(CandlesFile file, ShipTanks tanks)
+    /// <param name="bankFloor">What heating them leaves in every bank behind bus B, in joules, so that the torch can be lit again.</param>
+    public CandleSystem(CandlesFile file, ShipTanks tanks, double bankFloor)
     {
         _file = file;
         _tanks = tanks;
+        _bankFloor = bankFloor;
     }
 
     /// <summary>Whether a ship's files make sense: the numbers, and the knobs it has to have.</summary>
     /// <param name="file">Its candles.</param>
-    /// <param name="torch">Its torch, or null for none.</param>
+    /// <param name="tanks">Its tanks, or null for none.</param>
+    /// <param name="power">Its power, or null for none.</param>
     /// <param name="knobs">All of its knobs.</param>
     /// <exception cref="InvalidDataException">They do not.</exception>
-    public static void Check(CandlesFile file, TorchFile? torch, IReadOnlyList<KnobPlan> knobs)
+    public static void Check(CandlesFile file, TanksFile? tanks, PowerFile? power, IReadOnlyList<KnobPlan> knobs)
     {
         void Require(bool fine, string what)
         {
@@ -90,12 +94,14 @@ public sealed class CandleSystem
                 throw new InvalidDataException($"its candles make no sense: {what}");
             }
         }
-        // Which brings the power and the tanks.
-        Require(torch is not null, "they need a torch beside them, whose tanks they burn from");
+        if (tanks is null || power is null)
+        {
+            throw new InvalidDataException("its candles need power and tanks");
+        }
         Require(file.JetPower > 0 && file.FullFlow > 0, "their jet_power and full_flow must be over 0");
         Require(file.Idle is > 0 and < 1, "their idle must be between 0 and 1");
         Require(file.HeaterPower >= 0 && file.FillEnergy >= 0, "their heater_power and fill_energy cannot be under 0");
-        Require(file.HoldShare is >= 0 and <= 1 && file.BankReserve >= 0, "their hold_share must be 0 to 1, and their bank_reserve not under 0");
+        Require(file.HoldShare is >= 0 and <= 1, "their hold_share must be 0 to 1");
         Require(file.ThrottleSeconds > 0 && file.HeatSeconds > 0 && file.SettleSeconds > 0 && file.DoorSeconds > 0 && file.FieldSeconds > 0,
             "their times must be over 0");
         CandleHeatFile heat = file.Heat;
@@ -182,9 +188,8 @@ public sealed class CandleSystem
 
     /// <summary>
     /// Goes on by a tick of the <see cref="SystemClock"/>, after the ship's
-    /// <see cref="PowerSystem"/> and before its <see cref="TorchSystem"/>, which says what
-    /// is left in the tanks: the neon burned since the last, the doors, the magnets, and
-    /// each candle's start and heat.
+    /// <see cref="PowerSystem"/> and before its <see cref="TorchSystem"/>: the neon burned
+    /// since the last, the doors, the magnets, and each candle's start and heat.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
     /// <param name="seconds">How long the tick is.</param>
@@ -241,7 +246,7 @@ public sealed class CandleSystem
         candle.Tripped ? CandleHold.Overheat
         : candle.Stage == CandleStage.Lit ? _field < 1 ? CandleHold.Field : CandleHold.None
         : !powered ? CandleHold.Power
-        : Read(ship, PowerNames.CandleBank) <= _file.BankReserve ? CandleHold.Banks
+        : Read(ship, PowerNames.CandleBank) <= _bankFloor ? CandleHold.Banks
         : _doors < 1 ? CandleHold.Doors
         : !_neon.IsOn ? CandleHold.Neon
         : _tanks.Neon <= 0 ? CandleHold.Empty

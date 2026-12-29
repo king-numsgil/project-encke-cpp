@@ -1,0 +1,71 @@
+// The Vera Rubin's main drive, and all that goes with it: a ship with another torch in
+// the slot has that one's switches, page and figures instead.
+{
+    "name": "Vera Rubin torch",
+    "fits": "vera_rubin_torch",
+
+    // Counted in the ship's.
+    "mass": 0,
+
+    // Kilograms, metres, joules, watts and seconds.
+    "torch": {
+        // It bursts "rate" pellets a second with the lever full, and "boost_rate" while
+        // boosted. "exhaust" is how fast they leave without neon. The thrust is
+        // rate x pellet x exhaust x the root of (1 + neon to one of pellets): 1.4 MN
+        // at 10 a second without any, 2.9 at 3.2 to one, and 20.6 at 208.
+        "pellet": 0.00816,
+        "exhaust": 1.745e7,
+        "rate": 10,
+        "boost_rate": 15,
+
+        // What the lasers take for each pulse, so 2.76 GW at 10 a second, which is what
+        // the banks must be able to give for it to light. The first "light_pulses" are
+        // on them: half a second, and 1.38 GJ. "usable" and "lasts" on the power panel
+        // count what the banks hold over that, and heating the candles leaves them twice as
+        // much.
+        "pulse_energy": 2.76e8,
+        "light_pulses": 5,
+
+        // Then the tap drives the lasers from the plasma, and gives the ship this much
+        // more for each pulse: 100 MW at 10 a second.
+        "tap_spare": 1.0e7,
+
+        // With doping on AUTO, the full lever gives this many g, and goes on giving it as
+        // she gets lighter and needs less neon for it: 22 to one of pellets at 700 t.
+        "auto_g": 1.0,
+
+        // Each takes "seconds" to be ready, and loses that over "cool_seconds" without
+        // its "power". Without a field the plasma would touch the bell.
+        "field": { "seconds": 5, "cool_seconds": 1, "power": 5.0e5 },
+        "drivers": { "seconds": 10, "cool_seconds": 60, "power": 1.0e6 },
+
+        // The heat that each pulse leaves behind, with "steady_heat" on top while it
+        // burns. What the ship's cooling does not take stays in it, and at "most_held" it
+        // trips: in 3 seconds from full thrust with no pump running, and in 14 with one
+        // loop on both its pumps.
+        "heat": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7, "most_held": 2.0e9 }
+    },
+
+    // Its switches, which it has to have all of, with these positions. "torch_power" is its
+    // breaker on bus A, on the power panel. "doping" is neon in the exhaust, which starts on
+    // AUTO, as a selector may: that takes what gives "auto_g". The numbers of "doping_ratio"
+    // are for MANUAL, in kilograms of neon to one of pellets, and are the module's to choose.
+    "knobs": {
+        "torch_power":        { "label": "TORCH",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "nozzle_field":       { "label": "FIELD",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "pellet_feed":        { "label": "PELLETS",    "positions": ["OFF", "ON"], "start": "OFF" },
+        "drivers":            { "label": "DRIVERS",    "positions": ["OFF", "WARM"], "start": "OFF" },
+        "ignite":             { "label": "IGNITE",     "positions": ["OFF", "ON"], "start": "OFF" },
+        "tap":                { "label": "TAP",        "positions": ["OFF", "ON"], "start": "OFF" },
+        "field_override":     { "label": "OVERRIDE",   "positions": ["GUARD", "OPEN", "OVERRIDE"], "start": "GUARD" },
+        "doping":             { "label": "DOPING",     "positions": ["OFF", "AUTO", "MANUAL"], "start": "AUTO" },
+        "doping_ratio": {
+            "label": "RATIO",
+            "positions": ["1", "2", "5", "10", "20", "30", "50", "75", "100", "150", "200", "300", "400", "600", "800"],
+            "start": "50"
+        }
+    },
+
+    // For the panel that its slot says.
+    "pages": ["base:torch_panel"]
+}

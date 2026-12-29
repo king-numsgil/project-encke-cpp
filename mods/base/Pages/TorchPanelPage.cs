@@ -50,8 +50,8 @@ internal sealed class TorchPanelPage : IDisplayPage
         Sequence(canvas, in ship);
         Status(canvas, in ship);
         Neon(canvas, in ship);
-        Tank(canvas, in ship, 0, "NEON", TorchNames.Neon, TorchNames.NeonFull, TorchNames.NeonReserve);
-        Tank(canvas, in ship, 1, "PELLETS", TorchNames.Pellets, TorchNames.PelletsFull, null);
+        Tank(canvas, in ship, 0, "NEON", TankNames.Neon, TankNames.NeonFull, TankNames.NeonReserve);
+        Tank(canvas, in ship, 1, "PELLETS", TankNames.Pellets, TankNames.PelletsFull, null);
         Totals(canvas, in ship);
     }
 
@@ -62,7 +62,7 @@ internal sealed class TorchPanelPage : IDisplayPage
         double field = PowerFormat.Read(in ship, TorchNames.FieldUp);
         double warm = PowerFormat.Read(in ship, TorchNames.DriversWarm);
         double tap = PowerFormat.Read(in ship, PowerNames.TorchTap);
-        bool pellets = PowerFormat.Read(in ship, TorchNames.Pellets) > 0;
+        bool pellets = PowerFormat.Read(in ship, TankNames.Pellets) > 0;
         bool feeds = pellets && ship.Knob(TorchNames.Feed) is { IsOn: true };
         bool armed = ship.Knob(TorchNames.Ignite) is { IsOn: true };
 
@@ -207,7 +207,7 @@ internal sealed class TorchPanelPage : IDisplayPage
     {
         canvas.Line(Left, Foot - 6, canvas.Width - Left, Foot - 6, 2, Style.Dim);
         canvas.Text(Left, Foot + 6, "SHIP", Label, Style.Dim);
-        canvas.Text(Left, Foot + 32, $"{PowerFormat.Read(in ship, TorchNames.ShipMass) / 1000:F1} t", Figure, Style.Text);
+        canvas.Text(Left, Foot + 32, $"{PowerFormat.Read(in ship, TankNames.ShipMass) / 1000:F1} t", Figure, Style.Text);
 
         // At the rate it burns at, or the full lever's.
         canvas.Text(Steps, Foot + 6, TorchFormat.StageOf(in ship) == TorchStage.Lit ? "TANKS LAST" : "TANKS LAST, FULL LEVER", Label, Style.Dim);

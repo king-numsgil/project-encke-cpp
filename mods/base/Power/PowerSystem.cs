@@ -58,14 +58,20 @@ public sealed class PowerSystem
     private Knob _battery = null!;
     private Knob _tie = null!;
     private Knob _reset = null!;
-    private Knob _torch = null!;
-    private Knob _candles = null!;
+
+    // Null on a ship without that engine.
+    private Knob? _torch;
+    private Knob? _candles;
+
+    private readonly double _reserve;
 
     /// <summary>A power system as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
-    public PowerSystem(PowerFile file)
+    /// <param name="reserve">What the banks must keep between them, in joules, to light the torch again: <see cref="PowerNames.Usable"/> is what is over it.</param>
+    public PowerSystem(PowerFile file, double reserve)
     {
         _file = file;
+        _reserve = reserve;
         _cells = file.Cells.Charge;
         _banks = [.. file.Banks.Charge.Select((charge, i) => new Bank { Bus = i % PowerNames.Buses, Charge = charge, Leads = file.Leads.Warm })];
         _buses = [.. Enumerable.Range(0, PowerNames.Buses).Select(_ => new Bus())];
@@ -77,7 +83,7 @@ public sealed class PowerSystem
     /// <exception cref="InvalidDataException">It does not.</exception>
     public static void Check(PowerFile file, IReadOnlyList<KnobPlan> knobs)
     {
-        (CellsFile cells, BanksFile banks, LeadsFile leads, LoadsFile loads, double relight) = file;
+        (CellsFile cells, BanksFile banks, LeadsFile leads, LoadsFile loads) = file;
         void Require(bool fine, string what)
         {
             if (!fine)
@@ -93,7 +99,7 @@ public sealed class PowerSystem
         Require(banks.Charge.Length == PowerNames.Banks && banks.Charge.All(c => c >= 0 && c <= banks.Capacity), $"the banks' charge is {PowerNames.Banks} numbers, none over their capacity");
         Require(leads.Cold > 0 && leads.Cold < leads.Ready && leads.Ready < leads.Warm, "the leads' cold, ready and warm must rise in that order");
         Require(leads.CoolSeconds > 0 && leads.WarmSeconds > 0 && leads.Chiller >= 0, "the leads need times over 0, and a chiller that is not under 0");
-        Require(loads.Essential >= 0 && loads.House >= 0 && loads.Avionics >= 0 && relight >= 0, "no load is under 0, and nor is the reserve");
+        Require(loads.Essential >= 0 && loads.House >= 0 && loads.Avionics >= 0, "no load is under 0");
 
         foreach ((string name, string[] positions) in PowerNames.Knobs)
         {
@@ -109,8 +115,8 @@ public sealed class PowerSystem
         _battery = Named(PowerNames.Battery);
         _tie = Named(PowerNames.Tie);
         _reset = Named(PowerNames.Reset);
-        _torch = Named(PowerNames.Torch);
-        _candles = Named(PowerNames.Candles);
+        _torch = ship.Knob(PowerNames.Torch);
+        _candles = ship.Knob(PowerNames.Candles);
         for (int i = 0; i < _banks.Length; ++i)
         {
             _banks[i].Knob = Named(PowerNames.Bank[i]);
@@ -232,10 +238,10 @@ public sealed class PowerSystem
     }
 
     // The torch asks more than the cells ever give, so its breaker does not take from them.
-    private bool TorchHasPower => _torch.IsOn && _buses[0].Supply == Supply.Banks;
+    private bool TorchHasPower => _torch is { IsOn: true } &&_buses[0].Supply == Supply.Banks;
 
     // Nor do the candles', on the other bus.
-    private bool CandlesHavePower => _candles.IsOn && _buses[1].Supply == Supply.Banks;
+    private bool CandlesHavePower => _candles is { IsOn: true } &&_buses[1].Supply == Supply.Banks;
 
     // Each bus's load. Returns what the cells give of it.
     private double AddLoads(SimShip ship)
@@ -386,7 +392,7 @@ public sealed class PowerSystem
         ship.SetGauge(PowerNames.TorchBanks, behindTorch);
         ship.SetGauge(PowerNames.CandleFeed, CandlesHavePower ? LimitOf(1) : 0);
         ship.SetGauge(PowerNames.CandleBank, CandlesHavePower ? behindCandles : 0);
-        double usable = Math.Max(0, charge - _file.RelightReserve);
+        double usable = Math.Max(0, charge - _reserve);
         ship.SetGauge(PowerNames.BankCapacity, _file.Banks.Capacity);
         ship.SetGauge(PowerNames.CellsCharge, _cells / _file.Cells.Capacity);
         ship.SetGauge(PowerNames.Draw, load + _banks.Length * _file.Banks.Cryocooler);

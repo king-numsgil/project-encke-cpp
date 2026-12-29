@@ -156,6 +156,6 @@ public static class PowerNames
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
         (Battery, ["OFF", "ON"]), (Tie, ["OPEN", "SHUT"]), (Reset, ["OFF", "RESET"]),
-        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Append(Torch).Append(Candles).Select(n => (n, new[] { "OFF", "ON" })),
+        .. Bank.Select(n => (n, new[] { "OFF", "PRE", "ON" })), .. Bus.Concat(Avionics).Select(n => (n, new[] { "OFF", "ON" })),
     ];
 }

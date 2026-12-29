@@ -2,6 +2,8 @@
 {
     "ship": "base:vera_rubin",
     "modules": {
-        "engines": "base:vera_rubin_engines"
+        "torch": "base:vera_rubin_torch",
+        "candles": "base:vera_rubin_candles",
+        "rcs": "base:vera_rubin_rcs"
     }
 }

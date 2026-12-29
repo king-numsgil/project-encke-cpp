@@ -1,4 +1,5 @@
 using Encke.Base.Drive;
+using Encke.Base.Shipbuilding;
 
 namespace Encke.Tests;
 
@@ -175,8 +176,7 @@ public class CandleTests : VeraRubinTests
         Prepare();
         Light("abcd");
         Run(1);
-        double mass = Drive.Mass;
-        Assert.InRange(Candles / mass / G, 0.0245, 0.0255);
+        Assert.InRange(Drive.Acceleration / G, 0.0245, 0.0255);
         Assert.InRange(Read("candle_flow_now"), 28, 28.5);
         // 19 minutes of the reserve, and not quite three hours of the tank.
         Assert.InRange(Read("candle_reserve_lasts") / 60, 18, 19);
@@ -185,13 +185,13 @@ public class CandleTests : VeraRubinTests
         // The lever is the torch's until it is handed over.
         Lever(1);
         Run(4);
-        Assert.InRange(Candles / Drive.Mass / G, 0.0245, 0.0255);
+        Assert.InRange(Drive.Acceleration / G, 0.0245, 0.0255);
         Press("engine_lever", "CANDLES");
         Run(1.3);
         Assert.InRange(Read("candle_a_density"), 0.5, 0.58);
         Run(2);
         Assert.Equal(1, Read("candle_a_density"), 1e-9);
-        Assert.InRange(Candles, 9.26e6, 9.28e6);
+        Assert.InRange(Thrust, 9.26e6, 9.28e6);
         Assert.Equal(515, Read("candle_flow_now"), 1e-9);
         Assert.InRange(Read("candle_reserve_lasts"), 61, 61.5);
         Assert.Equal(Read("candle_full_g"), Read("candle_g"), 1e-3);
@@ -220,7 +220,7 @@ public class CandleTests : VeraRubinTests
         Assert.Equal((1, 0, 1, 0), (Read("candle_a_paired"), Read("candle_b_paired"), Read("candle_c_paired"), Read("candle_d_paired")));
         Assert.Equal(1, Read("candle_c_density"), 1e-9);
         Assert.Equal(0.08, Read("candle_b_density"), 1e-9);
-        Assert.InRange(Candles / Drive.Mass / G, 0.67, 0.69);
+        Assert.InRange(Drive.Acceleration / G, 0.67, 0.69);
 
         // One lost idles the other.
         Press("candle_a", "OFF");
@@ -250,7 +250,7 @@ public class CandleTests : VeraRubinTests
         Lever(0);
         Run(3);
         Press("candle_neon", "OFF");
-        Assert.Equal(0, Candles);
+        Assert.Equal(0, Thrust);
         Run(60);
         Assert.Equal(CandleStage.Lit, Stage('a'));
         Run(20);
@@ -342,14 +342,24 @@ public class CandleTests : VeraRubinTests
     {
         CandlesFile file = Built.Candles!;
         IReadOnlyList<KnobPlan> all = Built.Plan.Knobs!;
-        void Refused(CandlesFile with, TorchFile? torch, IReadOnlyList<KnobPlan> knobs, string complaint) =>
-            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CandleSystem.Check(with, torch, knobs)).Message);
-        CandleSystem.Check(file, Built.Torch, all);
-        Refused(file, null, all, "need a torch beside them");
-        Refused(file with { Idle = 1 }, Built.Torch, all, "idle must be between");
-        Refused(file with { Heat = file.Heat with { Trip = 1900 } }, Built.Torch, all, "trip must be over its hold");
-        Refused(file, Built.Torch, [.. all.Where(k => k.Name != "candle_c")], "a knob \"candle_c\" with the positions OFF, HEAT, LIGHT");
-        Refused(file, Built.Torch, [.. all.Select(k => k.Name == "candle_flow" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
+        void Refused(CandlesFile with, TanksFile? tanks, IReadOnlyList<KnobPlan> knobs, string complaint) =>
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CandleSystem.Check(with, tanks, Built.Power, knobs)).Message);
+        CandleSystem.Check(file, Built.Tanks, Built.Power, all);
+        Refused(file, null, all, "need power and tanks");
+        Refused(file with { Idle = 1 }, Built.Tanks, all, "idle must be between");
+        Refused(file with { Heat = file.Heat with { Trip = 1900 } }, Built.Tanks, all, "trip must be over its hold");
+        Refused(file, Built.Tanks, [.. all.Where(k => k.Name != "candle_c")], "a knob \"candle_c\" with the positions OFF, HEAT, LIGHT");
+        Refused(file, Built.Tanks, [.. all.Select(k => k.Name == "candle_flow" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
+    }
+
+    [Fact]
+    public void WhatTheyLeaveInTheBanksComesOfTheTorchThatIsFitted()
+    {
+        // Two lights of 1.38 GJ, over the three banks that give 2.76 GW.
+        Assert.Equal((1.38e9, 9.2e8), (Built.RelightReserve, Built.BankFloor));
+        Assert.Equal((0, 0), ((Built with { Torch = null }).RelightReserve, (Built with { Torch = null }).BankFloor));
+        BuiltShip smaller = Built with { Torch = Built.Torch! with { PulseEnergy = 1.5e8 } };
+        Assert.Equal((7.5e8, 7.5e8), (smaller.RelightReserve, smaller.BankFloor));
     }
 }
 
@@ -375,7 +385,7 @@ public class EmptyCandleTests() : VeraRubinTests(t => t with { Neon = t.Neon wit
         }
         Assert.Equal(Read("candle_tank_lasts"), Read("candle_reserve_lasts"));
         Run(60);
-        Assert.Equal((0, 0, 0), (Read("tank_neon"), Candles, Read("candle_flow_now")));
+        Assert.Equal((0, 0, 0), (Read("tank_neon"), Thrust, Read("candle_flow_now")));
         Run(700);
         Assert.Equal((double)CandleStage.Out, Read("candle_a_stage"));
         Press("candle_a", "HEAT");

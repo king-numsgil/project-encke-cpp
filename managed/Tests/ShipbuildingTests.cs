@@ -222,6 +222,51 @@ public sealed class ShipbuildingTests : IDisposable
     }
 
     [Theory]
+    [InlineData("\"panel\": \"p\"", "k", "\"m\"", null)]
+    [InlineData("\"panel\": \"p\"", "own", "\"m\"", "tug:modules/lamp.json: the ship has a knob \"own\" already")]
+    [InlineData("\"panel\": \"p\"", "k", "\"gone\"", "tug:modules/lamp.json: the glow \"g\" is in \"gone\"")]
+    [InlineData("\"panel\": \"q\"", "k", "\"m\"", "the panel \"q\", which is not a display with knobs")]
+    [InlineData("\"panel\": \"r\"", "k", "\"m\"", "the panel \"r\", which is not a display with knobs")]
+    [InlineData(null, "k", "\"m\"", "its slot has no panel for the page \"tug:lamp\"")]
+    public void AModuleBringsItsKnobsGaugesGlowsAndPages(string? panel, string knob, string model, string? complaint)
+    {
+        Put("m.gltf", "");
+        // "m" is the ship's, and "bulb" the module's own.
+        Put("ships/tug.json", $$"""
+            { "name": "Tug", "mass": 100, "luminance": 1, "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" } },
+              "slots": { "lamp": { "fits": "lamp", "at": [0, 0, 0]{{(panel is null ? "" : ", " + panel)}} } },
+              "knobs": { "own": { "label": "OWN", "positions": ["OFF", "ON"], "start": "OFF" } },
+              "displays": { "p": { "model": "m", "screen": "s", "width": 1, "height": 1, "knobs": ["own"], "pages": ["tug:other"] },
+                            "r": { "model": "m", "screen": "s", "width": 1, "height": 1 } } }
+            """);
+        Put("modules/lamp.json", $$"""
+            { "name": "Lamp", "fits": "lamp", "mass": 1, "models": { "bulb": { "file": "m.gltf", "indoors": false, "collider": "none" } },
+              "knobs": { "{{knob}}": { "label": "K", "positions": ["OFF", "ON"], "start": "ON" } }, "gauges": ["heat"], "pages": ["tug:lamp"],
+              "glows": { "g": { "model": {{model}}, "material": "M", "gauges": ["heat"], "luminance": 5 },
+                         "h": { "model": "bulb", "material": "M", "gauges": ["heat"], "luminance": 5 } } }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": { "lamp": "tug:lamp" } }""");
+        ShipPlan Build() => new Shipyard(Game(BaseFolder())).Build("tug:tug").Plan;
+
+        if (complaint is null)
+        {
+            ShipPlan plan = Build();
+            new SimWorld("space").AddShip(plan, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))));
+            Assert.Equal(["own", "k"], plan.Knobs!.Select(k => k.Name));
+            Assert.Equal(["own", "k"], plan.Displays![0].Knobs!);
+
+            // Its page is the first tab, and what the panel starts with.
+            Assert.Equal(["tug:lamp", "tug:other"], plan.Displays[0].Pages!);
+            Assert.Equal("tug:lamp", plan.Displays[0].Page);
+            Assert.Equal([0, 1], plan.Glows!.Select(g => g.Model));
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(Build).Message);
+        }
+    }
+
+    [Theory]
     [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10 }""", "its torch needs power and tanks")]
     [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10, "drive_g": 3, "boost_g": 6 }""", "without drive_g and boost_g")]
     public void ATorchNeedsWhatItBurnsAndSaysItselfWhatItGives(string flight, string complaint)
@@ -234,7 +279,8 @@ public sealed class ShipbuildingTests : IDisposable
         Put("modules/drive.json", $$"""
             { "name": "Drive", "fits": "drive", "mass": 0, "flight": {{flight}},
               "torch": { "pellet": 1, "exhaust": 1, "rate": 1, "boost_rate": 1, "pulse_energy": 1, "light_pulses": 1, "tap_spare": 1, "auto_g": 1,
-                         "field": { "seconds": 1, "cool_seconds": 1, "power": 1 }, "drivers": { "seconds": 1, "cool_seconds": 1, "power": 1 } } }
+                         "field": { "seconds": 1, "cool_seconds": 1, "power": 1 }, "drivers": { "seconds": 1, "cool_seconds": 1, "power": 1 },
+                         "heat": { "pulse_heat": 1, "steady_heat": 0, "most_held": 1 } } }
             """);
         Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": { "engines": "tug:drive" } }""");
         string message = Assert.Throws<InvalidDataException>(() => new Shipyard(Game(BaseFolder())).Build("tug:tug")).Message;

@@ -5,17 +5,10 @@ namespace Encke.Base.Cooling;
 // power in watts, temperature in kelvin and time in seconds.
 
 /// <summary>What cools a ship's torch: two loops of lithium, two pumps on each, and the hull that they heat.</summary>
-/// <param name="Torch">The heat to be rid of.</param>
 /// <param name="Lithium">What is in a loop.</param>
 /// <param name="Pumps">The four pumps, all alike.</param>
-/// <param name="Hull">What radiates it.</param>
-public sealed record CoolingFile(TorchHeatFile Torch, LithiumFile Lithium, PumpsFile Pumps, HullFile Hull);
-
-/// <summary>What the torch leaves in the ship while it burns.</summary>
-/// <param name="PulseHeat">What each pulse leaves behind.</param>
-/// <param name="SteadyHeat">What comes on top while it burns at all, in watts.</param>
-/// <param name="MostHeld">What it can hold of what the loops do not take away, before it trips.</param>
-public sealed record TorchHeatFile(double PulseHeat, double SteadyHeat, double MostHeld);
+/// <param name="Hull">What radiates the heat.</param>
+public sealed record CoolingFile(LithiumFile Lithium, PumpsFile Pumps, HullFile Hull);
 
 /// <summary>The lithium of one loop, and the heater that melts it.</summary>
 /// <param name="Cold">What it cools down to, and starts at.</param>

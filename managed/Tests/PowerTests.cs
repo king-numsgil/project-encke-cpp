@@ -35,7 +35,7 @@ public class PowerTests
         signals.Add(s_ship, plan.Knobs!, plan.Gauges!, [], []);
         var ship = new SimShip { Knobs = signals.Knobs, Gauges = signals.Gauges };
         ship.Begin(new ShipStep { Ship = s_ship.Value });
-        return (new PowerSystem(file), ship);
+        return (new PowerSystem(file, reserve: 1.38e9), ship);
     }
 
     private void Turn(string knob, string position) => _ship.Turn(_ship.Knob(knob)!, position);

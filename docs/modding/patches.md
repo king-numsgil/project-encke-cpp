@@ -32,7 +32,7 @@ Every `.json` file in a mod's `patches` folder is one. This is
 
 ```json
 {
-    "target": "base:modules/vera_rubin_engines.json",
+    "target": "base:modules/vera_rubin_torch.json",
     "changes": [
         { "op": "replace", "path": "/torch/auto_g", "value": 1.5 }
     ]
@@ -76,7 +76,7 @@ So a ship takes three kinds of file:
 | Folder | What it has |
 | --- | --- |
 | `ships/` | A kind of ship: the hull and its decks, its mass, where its pilot sits, its displays, and the **slots** it has for modules. |
-| `modules/` | A **module**, which goes in a slot: its mass, its models if it is to be seen, its engines if it has any. |
+| `modules/` | A **module**, which goes in a slot: its mass, its models if it is to be seen, its engines if it has any, and the switches, gauges, glows and pages that go with it. |
 | `loadouts/` | A ship as it is equipped: its kind, and a module for each slot. |
 
 The keys are explained in the game's own files:
@@ -100,6 +100,12 @@ other engines, so it needs only two files: those engines, and a loadout with the
 A module fits a slot when both say the same thing in `fits`. The torchship has one
 slot so far. What a slot takes is up to the hull: a mod can make one with a
 **mission deck**, a slot for modules that each bring the models of a whole deck.
+
+A module brings everything that comes and goes with it, in the same words as a ship's file:
+`knobs`, `gauges`, `glows` and `pages`. The slot's `panel` names the ship's panel that its
+switches go on, and that gets a tab for each of its pages.
+[`modules/vera_rubin_candles.json`](../../mods/base/modules/vera_rubin_candles.json) has some
+of each. [Switches, gauges, and pages to touch](switches.md) is about what they are.
 
 A mod's own ship can borrow another's models. `base:` before a file takes it from
 the game's mod; without it, the file is the mod's own.

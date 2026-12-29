@@ -1,0 +1,63 @@
+using Encke.Base.Cooling;
+using Encke.Base.Drive;
+using Encke.Base.Flight;
+using Encke.Base.Power;
+using Encke.Base.Shipbuilding;
+
+namespace Encke.Base.World;
+
+/// <summary>A ship that flies, as the rules have it: what is fitted to her, running.</summary>
+public sealed class FlyingShip
+{
+    private readonly PowerSystem? _power;
+    private readonly CoolingSystem? _cooling;
+    private readonly ShipTanks? _tanks;
+    private readonly CandleSystem? _candles;
+    private readonly TorchSystem? _torch;
+
+    /// <summary>Her systems as the game begins, cold and dark.</summary>
+    /// <param name="built">What she is made of, by a <see cref="Shipyard"/>.</param>
+    public FlyingShip(BuiltShip built)
+    {
+        Limits = built.Limits ?? throw new ArgumentException("a ship without engines does not fly", nameof(built));
+        _power = built.Power is null ? null : new PowerSystem(built.Power, built.RelightReserve);
+        _cooling = built.Cooling is null ? null : new CoolingSystem(built.Cooling, built.Torch?.Heat);
+
+        // One set of tanks, which both engines burn from. Neither is fitted without.
+        _tanks = built.Tanks is null ? null : new ShipTanks(built.Tanks, built.Plan.Mass);
+        _candles = built.Candles is null ? null : new CandleSystem(built.Candles, _tanks!, built.BankFloor);
+        _torch = built.Torch is null ? null : new TorchSystem(built.Torch, _tanks!);
+    }
+
+    /// <summary>What her thrusters can do, and a main drive that is not simulated.</summary>
+    public FlightLimits Limits { get; }
+
+    /// <summary>Goes on by a tick of the <see cref="SystemClock"/>: every system, in the order that they feed each other.</summary>
+    /// <param name="ship">The same ship every time.</param>
+    /// <param name="seconds">How long the tick is.</param>
+    public void Tick(SimShip ship, double seconds)
+    {
+        _power?.Tick(ship, seconds);
+        _cooling?.Tick(ship, seconds);
+        _candles?.Tick(ship, seconds);
+        _torch?.Tick(ship, seconds);
+        _tanks?.Tell(ship);
+    }
+
+    /// <summary>Has her engines answer the lever, every step, and after <see cref="Tick"/> in one that has a tick.</summary>
+    /// <param name="ship">The same ship every time.</param>
+    /// <param name="controls">What the pilot asks: centred while nothing carries it to the engines.</param>
+    /// <param name="seconds">How long the step is.</param>
+    /// <returns>What the torch and the candles give together, or null for a ship with neither, whose main drive is in <see cref="Limits"/>.</returns>
+    public MainDrive? Step(SimShip ship, in FlightControls controls, double seconds)
+    {
+        MainDrive? main = _torch?.Step(ship, in controls, seconds);
+        if (_candles is null)
+        {
+            return main;
+        }
+        double newtons = _candles.Step(ship, in controls, seconds);
+        double mass = _tanks!.Mass;
+        return new MainDrive((main?.Acceleration ?? 0) + newtons / mass, mass);
+    }
+}

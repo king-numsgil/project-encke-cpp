@@ -1,7 +1,7 @@
 namespace Encke.Base.Drive;
 
 // How a torch is written in its module's file, under "torch", and the tanks it burns
-// from in the ship's, under "tanks". modules/vera_rubin_engines.json and
+// from in the ship's, under "tanks". modules/vera_rubin_torch.json and
 // ships/vera_rubin.json say what each key is for. Mass is in kilograms, energy in
 // joules, power in watts and time in seconds.
 
@@ -16,9 +16,10 @@ namespace Encke.Base.Drive;
 /// <param name="AutoG">What doping on <c>AUTO</c> holds the full lever at, in g, whatever the ship weighs.</param>
 /// <param name="Field">The nozzle's magnetic field.</param>
 /// <param name="Drivers">The lasers that burst the pellets.</param>
+/// <param name="Heat">What it leaves in the ship while it burns.</param>
 public sealed record TorchFile(
     double Pellet, double Exhaust, double Rate, double BoostRate, double PulseEnergy, int LightPulses, double TapSpare,
-    double AutoG, WarmUpFile Field, WarmUpFile Drivers)
+    double AutoG, WarmUpFile Field, WarmUpFile Drivers, TorchHeatFile Heat)
 {
     /// <summary>What lighting it takes from the banks, in joules.</summary>
     public double LightEnergy => LightPulses * PulseEnergy;
@@ -51,6 +52,12 @@ public sealed record TorchFile(
 /// <param name="CoolSeconds">How long until all of it is lost again without power.</param>
 /// <param name="Power">What it draws while it is on.</param>
 public sealed record WarmUpFile(double Seconds, double CoolSeconds, double Power);
+
+/// <summary>What a torch leaves in the ship while it burns.</summary>
+/// <param name="PulseHeat">What each pulse leaves behind.</param>
+/// <param name="SteadyHeat">What comes on top while it burns at all, in watts.</param>
+/// <param name="MostHeld">What it can hold of what the ship's cooling does not take away, before it trips.</param>
+public sealed record TorchHeatFile(double PulseHeat, double SteadyHeat, double MostHeld);
 
 /// <summary>What a torch burns.</summary>
 /// <param name="Neon">What thickens the exhaust. The candles burn it too.</param>

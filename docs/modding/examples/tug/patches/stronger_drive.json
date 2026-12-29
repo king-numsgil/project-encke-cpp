@@ -1,6 +1,6 @@
 // The game's own torch gives 1.5 g with its neon on AUTO, instead of 1.
 {
-    "target": "base:modules/vera_rubin_engines.json",
+    "target": "base:modules/vera_rubin_torch.json",
     "changes": [
         { "op": "replace", "path": "/torch/auto_g", "value": 1.5 }
     ]

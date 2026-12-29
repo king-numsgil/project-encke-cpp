@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
-using Encke.Base.Cooling;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
 using Encke.Base.Power;
 using Encke.Base.Shipbuilding;
+using Encke.Base.World;
 using Encke.Wire;
 
 namespace Encke.Tests;
@@ -13,10 +13,7 @@ public abstract class VeraRubinTests
 {
     private static readonly ShipId s_ship = new(1);
 
-    private readonly PowerSystem _power;
-    private readonly CoolingSystem _cooling;
-    private readonly TorchSystem _torch;
-    private readonly CandleSystem _candles;
+    private readonly FlyingShip _systems;
     private readonly SimShip _ship;
     private FlightControls _controls = FlightControls.Centred(assist: true);
     private ulong _step;
@@ -25,24 +22,21 @@ public abstract class VeraRubinTests
     protected VeraRubinTests(Func<TanksFile, TanksFile>? tanks = null)
     {
         Built = Build();
+        Built = Built with { Tanks = tanks?.Invoke(Built.Tanks!) ?? Built.Tanks };
         var signals = new ShipSignals();
         signals.Add(s_ship, Built.Plan.Knobs!, Built.Plan.Gauges!, [], [], Built.Plan.Glows);
         _ship = new SimShip { Knobs = signals.Knobs, Gauges = signals.Gauges };
         _ship.Begin(new ShipStep { Ship = s_ship.Value });
-        _power = new PowerSystem(Built.Power!);
-        _cooling = new CoolingSystem(Built.Cooling!);
-        var both = new ShipTanks(tanks?.Invoke(Built.Tanks!) ?? Built.Tanks!, Built.Plan.Mass);
-        _torch = new TorchSystem(Built.Torch!, both);
-        _candles = new CandleSystem(Built.Candles!, both);
+        _systems = new FlyingShip(Built);
     }
 
     protected BuiltShip Built { get; }
 
-    /// <summary>What the torch gave over the last step.</summary>
+    /// <summary>What the torch and the candles gave over the last step.</summary>
     protected MainDrive Drive { get; private set; }
 
-    /// <summary>What the candles pushed with over the last step, in newtons.</summary>
-    protected double Candles { get; private set; }
+    /// <summary>What that pushes with, in newtons.</summary>
+    protected double Thrust => Drive.Acceleration * Drive.Mass;
 
     private static BuiltShip Build([CallerFilePath] string here = "")
     {
@@ -61,13 +55,9 @@ public abstract class VeraRubinTests
         {
             if (SystemClock.Ticks(_step++))
             {
-                _power.Tick(_ship, 0.1);
-                _cooling.Tick(_ship, 0.1);
-                _candles.Tick(_ship, 0.1);
-                _torch.Tick(_ship, 0.1);
+                _systems.Tick(_ship, 0.1);
             }
-            Drive = _torch.Step(_ship, in _controls, 1.0 / 60);
-            Candles = _candles.Step(_ship, in _controls, 1.0 / 60);
+            Drive = _systems.Step(_ship, in _controls, 1.0 / 60)!.Value;
         }
     }
 

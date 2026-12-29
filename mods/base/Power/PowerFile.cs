@@ -9,8 +9,7 @@ namespace Encke.Base.Power;
 /// <param name="Banks">The superconducting rings that store her energy.</param>
 /// <param name="Leads">What joins a ring to its bus.</param>
 /// <param name="Loads">What the buses feed.</param>
-/// <param name="RelightReserve">What the banks must keep between them to light the torch again.</param>
-public sealed record PowerFile(CellsFile Cells, BanksFile Banks, LeadsFile Leads, LoadsFile Loads, double RelightReserve);
+public sealed record PowerFile(CellsFile Cells, BanksFile Banks, LeadsFile Leads, LoadsFile Loads);
 
 /// <summary>The emergency battery.</summary>
 /// <param name="Capacity">What it holds.</param>

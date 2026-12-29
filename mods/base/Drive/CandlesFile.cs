@@ -1,7 +1,7 @@
 namespace Encke.Base.Drive;
 
 // How a ship's candles are written in their module's file, under "candles".
-// modules/vera_rubin_engines.json says what each key is for. Every figure is for all
+// modules/vera_rubin_candles.json says what each key is for. Every figure is for all
 // four together, and one candle has a quarter of it. Mass is in kilograms, energy in
 // joules, power in watts, temperature in kelvin and time in seconds. A candle's density
 // is its plasma's, 0 to 1, and most else follows from it.
@@ -16,13 +16,12 @@ namespace Encke.Base.Drive;
 /// <param name="HeatSeconds">How long the heaters take to idle density.</param>
 /// <param name="HoldShare">What part of the heaters' power still holds a plasma that is hot and waits, 0 to 1.</param>
 /// <param name="SettleSeconds">How long it takes to come down to that.</param>
-/// <param name="BankReserve">What heating them leaves in every bank behind bus B, so that the torch can be lit again.</param>
 /// <param name="DoorSeconds">How long the tail doors take.</param>
 /// <param name="FieldSeconds">How long the check of the magnets takes.</param>
 /// <param name="Heat">What heats their structure, and cools it.</param>
 public sealed record CandlesFile(
     double JetPower, double FullFlow, double Idle, double ThrottleSeconds, double HeaterPower, double FillEnergy, double HeatSeconds,
-    double HoldShare, double SettleSeconds, double BankReserve, double DoorSeconds, double FieldSeconds, CandleHeatFile Heat)
+    double HoldShare, double SettleSeconds, double DoorSeconds, double FieldSeconds, CandleHeatFile Heat)
 {
     /// <summary>What holding all four at idle draws, in watts, while they are hot and not lit.</summary>
     /// <param name="settled">How far it has come down, 0 to 1.</param>

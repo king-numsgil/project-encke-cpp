@@ -28,6 +28,22 @@ declares it (`ShipPlan.Gauges`), the simulation half sets it (`SimShip.SetGauge`
 its unit is whatever the system says. `power` of a display or a dome names knobs and
 gauges alike; a gauge is on while it is over 0.
 
+## What is the hull's, and what a module's
+
+A ship's file has what nobody swaps: power, cooling and tanks, and the knobs those need.
+The Vera Rubin has three slots, for the torch, the candles and the RCS, and each module
+brings all that goes with it: its figures, knobs, gauges, glows, and its page, which becomes
+a tab of the panel that the slot names. `Shipyard` puts them together, and `FlyingShip`
+runs them.
+
+- **A figure that depends on a module is in the module, or worked out from it.** The torch's
+  file has its heat. What the banks must keep is `BuiltShip.RelightReserve` and `BankFloor`,
+  from the torch that is fitted: one light between them, and in each, while the candles are
+  heated, its part of two.
+- The lever's selector is the hull's, since it is about both engines.
+- Every slot has to be filled. Candles do without a torch, but not without power and tanks.
+- Slots for the banks and the pumps were left for later.
+
 ## Power
 
 `mods/base/Power/PowerSystem.cs`, one for each ship whose file has `power`.
@@ -42,8 +58,8 @@ same place between two of them on every run, which captures rely on.
 The Vera Rubin has no reactor apart from her torch, so with that out she lives on her
 **banks**: four superconducting rings of 5 GJ. Banks 1 and 3 are on bus A and 2 and 4 on
 bus B, which splits the two in Engineering that share a vent. The **cells** are a small
-battery to start by. The figures are in `ships/vera_rubin.json`; those for the banks,
-the relight reserve and the 200 kW she draws are from the author's notes.
+battery to start by. The figures are in `ships/vera_rubin.json`; those for the banks and
+the 200 kW she draws are from the author's notes.
 
 The start, in the order of the panel, left to right:
 
@@ -126,10 +142,9 @@ Decided:
 
 ## The torch
 
-`mods/base/Drive/TorchSystem.cs`, for a ship whose engine module has `torch`. The ship needs
+`mods/base/Drive/TorchSystem.cs`, for a ship with a module that has `torch`. The ship needs
 `power` and `tanks`, and is stepped last: it answers the lever in every step, and the rest
-goes by the ticks. The module is where it is, since a torch is what an owner may swap; the
-tanks are the hull's. The formulas and most figures are from the author's notes: energy per
+goes by the ticks. The formulas and most figures are from the author's notes: energy per
 pulse, pellet, exhaust speed, tanks and the relight's cost. The warm-up times and the tap's
 100 MW were chosen with them for the game.
 
@@ -172,10 +187,10 @@ page says the same. Then:
 
 ## The candles
 
-`mods/base/Drive/CandleSystem.cs`, for a ship whose engine module has `candles` beside a
-torch: four small fusion engines to climb and land on, A to D around the tail. The torch and
-the candles share one `ShipTanks`. They tick before the torch, which writes the tanks'
-gauges, and answer the lever in every step. The formulas are from the author's notes, and
+`mods/base/Drive/CandleSystem.cs`, for a ship with a module that has `candles`: four small
+fusion engines to climb and land on, A to D around the tail. The torch and
+the candles share one `ShipTanks`. They tick before the torch, and answer the lever in every
+step. The formulas are from the author's notes, and
 figures are for all four; the times are for feel.
 
 The start, on the right panel's other tab, with a bank behind bus B and CANDLES on in the

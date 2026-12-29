@@ -1,0 +1,86 @@
+// The Vera Rubin's candles: four small fusion engines around the torch, to climb and land
+// on, with their switches, their page and the glow of their nozzles.
+{
+    "name": "Vera Rubin candles",
+    "fits": "vera_rubin_candles",
+
+    // Counted in the ship's.
+    "mass": 0,
+
+    // Every figure is for all four, and one has a quarter of it. Kilograms, joules,
+    // watts, kelvin and seconds. Their plasma's density, 0 to 1, is what the lever sets,
+    // and most else follows from it. They burn next to no fuel, 18 g a minute at full,
+    // which is not counted.
+    "candles": {
+        // What goes into the exhaust, 80% of 104.3 GW of fusion, and the neon a second
+        // that goes with it: both at full density, and less with its square. The thrust
+        // is the root of 2 x power x neon: 9.27 MN, or 1.35 g at 700 t.
+        "jet_power": 8.34e10,
+        "full_flow": 515,
+
+        // The density they are lit at and never go under, and how long the lever takes
+        // them from there to full. At idle all four push with 0.025 g and take 28 kg of
+        // neon a second.
+        "idle": 0.08,
+        "throttle_seconds": 3,
+
+        // Lighting them, from the banks: the heaters hold a density with their power times
+        // it, and "fill_energy" goes into the plasma on the way. 2.5 GJ for all four, over
+        // "heat_seconds", and 0.43 GW at the most. Hot and not lit, that comes down over
+        // "settle_seconds" to "hold_share" of the 0.37 GW they were held with: 37 MW.
+        // Lit, nothing.
+        "heater_power": 4.63e9,
+        "fill_energy": 6.4e8,
+        "heat_seconds": 10,
+        "hold_share": 0.1,
+        "settle_seconds": 5,
+
+        // The tail doors under them, and the check of their magnets.
+        "door_seconds": 6,
+        "field_seconds": 3,
+
+        // What the plasma leaves in their structure: "by_density" times the density, and
+        // "by_square" times its square on top. A kilogram of neon takes "neon_takes" of it
+        // out at "hold", and less from a cooler one. With the neon on AUTO they stay under
+        // "hold". At "trip" one goes out: without neon, 5 seconds after "hold" at full
+        // density, and 70 at idle. "cool_seconds" is how long one that is out takes to
+        // lose all but 1/e of its heat.
+        "heat": {
+            "by_density": 7.11e8, "by_square": 9.6e7, "neon_takes": 2.031e6,
+            "hold": 2000, "trip": 2200, "heat_capacity": 2.0e7, "cool_seconds": 600
+        }
+    },
+
+    // Their switches, which they have to have all of, with these positions. "candle_power"
+    // is their breaker on bus B, on the power panel. LIGHT is refused until HEAT has brought
+    // a candle to idle, and goes back to that. The numbers of "candle_flow" are for MANUAL,
+    // in kilograms of neon a second for all four, and are the module's to choose: under what
+    // cools them, they get too hot and go out.
+    "knobs": {
+        "candle_power":       { "label": "CANDLES",    "positions": ["OFF", "ON"], "start": "OFF" },
+        "candle_doors":       { "label": "DOORS",      "positions": ["SHUT", "OPEN"], "start": "SHUT" },
+        "candle_neon":        { "label": "NEON",       "positions": ["OFF", "AUTO", "MANUAL"], "start": "OFF" },
+        "candle_flow": {
+            "label": "FLOW",
+            "positions": ["10", "20", "50", "100", "200", "300", "400", "515", "700", "1000"],
+            "start": "515"
+        },
+        "candle_field":       { "label": "FIELD",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "candle_a":           { "label": "CANDLE A",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
+        "candle_b":           { "label": "CANDLE B",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
+        "candle_c":           { "label": "CANDLE C",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" },
+        "candle_d":           { "label": "CANDLE D",   "positions": ["OFF", "HEAT", "LIGHT"], "start": "OFF" }
+    },
+
+    // As "glows" in ships/vera_rubin.json says. The models are the ship's, whose hot bay
+    // has a marker where each candle goes.
+    "glows": {
+        "nozzle_a": { "model": "hotbay", "marker": "Candle_A", "material": "VR_Nozzle", "gauges": ["candle_a_kelvin"], "luminance": 10000 },
+        "nozzle_b": { "model": "hotbay", "marker": "Candle_B", "material": "VR_Nozzle", "gauges": ["candle_b_kelvin"], "luminance": 10000 },
+        "nozzle_c": { "model": "hotbay", "marker": "Candle_C", "material": "VR_Nozzle", "gauges": ["candle_c_kelvin"], "luminance": 10000 },
+        "nozzle_d": { "model": "hotbay", "marker": "Candle_D", "material": "VR_Nozzle", "gauges": ["candle_d_kelvin"], "luminance": 10000 }
+    },
+
+    // For the panel that their slot says.
+    "pages": ["base:candle_panel"]
+}

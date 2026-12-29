@@ -182,8 +182,8 @@ has the way there and back.
 
 In `mods/base/Flight`, `PilotInput` turns actions into commands, `Helm` says who
 may use the controls, and `FlightController` is the controller, a pure function
-with its own test. Limits are the ship's engine module's
-(`mods/base/modules/vera_rubin_engines.json`), over the mass of the whole ship, but for
+with its own test. Limits are those of the module with `flight`
+(`mods/base/modules/vera_rubin_rcs.json`), over the mass of the whole ship, but for
 `flight.max_speed` in `physics.json`, which is Jolt's.
 
 - The pilot's directions are those of the view domes, lying back for a burn:
@@ -195,11 +195,11 @@ with its own test. Limits are the ship's engine module's
   torque. Drift is never cancelled in either.
 - The torch pushes ahead only, and is simulated (`docs/ship-systems.md`): it gives
   1 g with the lever full and its neon on AUTO, half as much again while `boost` is
-  held, and up to some 6 g by hand. `TorchSystem` hands the
-  controller what it gives over a step and what the ship weighs, a `MainDrive`, to which
-  the candles add theirs. Lit candles push at idle whatever the lever does, astern or
+  held, and up to some 6 g by hand. `FlyingShip` hands the
+  controller what the torch and the candles give over a step and what the ship weighs, a
+  `MainDrive`. Lit candles push at idle whatever the lever does, astern or
   without avionics too. A
-  ship without a torch has `drive_g` and `boost_g` in its engine module, and asks
+  ship without a torch has `drive_g` and `boost_g` in that module, and asks
   for nothing. Without avionics nothing answers the controls. Below the lever's
   centre the RCS pushes astern, at a fraction of that. The RCS is sized for
   a 15 s flip, a 130 kN station at each end; roll is given the same angular

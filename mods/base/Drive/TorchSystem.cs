@@ -79,10 +79,9 @@ public sealed class TorchSystem
     /// <param name="file">Its torch.</param>
     /// <param name="tanks">Its tanks, or null for none.</param>
     /// <param name="power">Its power, or null for none.</param>
-    /// <param name="mass">The whole ship's, in kilograms.</param>
     /// <param name="knobs">All of its knobs.</param>
     /// <exception cref="InvalidDataException">They do not.</exception>
-    public static void Check(TorchFile file, TanksFile? tanks, PowerFile? power, double mass, IReadOnlyList<KnobPlan> knobs)
+    public static void Check(TorchFile file, TanksFile? tanks, PowerFile? power, IReadOnlyList<KnobPlan> knobs)
     {
         void Require(bool fine, string what)
         {
@@ -99,17 +98,12 @@ public sealed class TorchSystem
         Require(file.Rate > 0 && file.BoostRate >= file.Rate, "its rate must be over 0, and its boost_rate no less");
         Require(file.PulseEnergy > 0 && file.LightPulses > 0 && file.TapSpare >= 0, "its pulse_energy and light_pulses must be over 0, and its tap_spare not under it");
         Require(file.AutoG >= 0, "its auto_g cannot be under 0");
-        Require(power.RelightReserve >= file.LightEnergy, "the power's relight_reserve must be enough to light it");
+        Require(file.Heat.PulseHeat > 0 && file.Heat.SteadyHeat >= 0 && file.Heat.MostHeld > 0,
+            "its heat's pulse_heat and most_held must be over 0, and its steady_heat not under it");
         foreach (WarmUpFile part in (WarmUpFile[])[file.Field, file.Drivers])
         {
             Require(part.Seconds > 0 && part.CoolSeconds > 0 && part.Power >= 0, "its field and its drivers need times over 0, and a power that is not under 0");
         }
-        foreach (TankFile tank in (TankFile[])[tanks.Neon, tanks.Pellets])
-        {
-            Require(tank.Capacity > 0 && tank.Contents >= 0 && tank.Contents <= tank.Capacity && tank.Reserve >= 0 && tank.Reserve <= tank.Capacity,
-                "a tank cannot hold its contents or its reserve");
-        }
-        Require(tanks.Neon.Contents + tanks.Pellets.Contents < mass, "what is in the tanks weighs more than the ship");
 
         foreach ((string name, string[] positions) in TorchNames.Knobs)
         {
@@ -268,12 +262,6 @@ public sealed class TorchSystem
         ship.SetGauge(TorchNames.FullG, _file.Thrust(_file.Rate, _ratio) / _tanks.Mass / StandardGravity);
         ship.SetGauge(TorchNames.Lasts, Math.Min(_tanks.Pellets / flow, _ratio > 0 ? _tanks.NeonOverReserve / (flow * _ratio) : double.MaxValue));
         ship.SetGauge(TorchNames.Lights, Math.Floor(Read(ship, PowerNames.TorchBanks) / _file.LightEnergy));
-        ship.SetGauge(TorchNames.ShipMass, _tanks.Mass);
-        ship.SetGauge(TorchNames.Neon, _tanks.Neon);
-        ship.SetGauge(TorchNames.NeonFull, _tanks.File.Neon.Capacity);
-        ship.SetGauge(TorchNames.NeonReserve, _tanks.File.Neon.Reserve);
-        ship.SetGauge(TorchNames.Pellets, _tanks.Pellets);
-        ship.SetGauge(TorchNames.PelletsFull, _tanks.File.Pellets.Capacity);
         ship.SetGauge(PowerNames.TorchStart, _file.DriverPower);
     }
 

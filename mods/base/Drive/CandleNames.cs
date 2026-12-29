@@ -127,10 +127,10 @@ public static class CandleNames
         .. Stage, .. Hold, .. Paired, .. Density, .. Kelvin,
     ];
 
-    /// <summary>What each knob must be able to do, in order. <see cref="Flow"/> has numbers of the ship's own.</summary>
+    /// <summary>What each knob must be able to do, in order. <see cref="Flow"/> has numbers of the module's own.</summary>
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
-        (Lever, ["TORCH", "CANDLES"]), (Doors, ["SHUT", "OPEN"]), (Neon, ["OFF", "AUTO", "MANUAL"]), (Field, ["OFF", "ON"]),
+        (Power.PowerNames.Candles, ["OFF", "ON"]), (Lever, ["TORCH", "CANDLES"]), (Doors, ["SHUT", "OPEN"]), (Neon, ["OFF", "AUTO", "MANUAL"]), (Field, ["OFF", "ON"]),
         .. Candle.Select(n => (n, new[] { "OFF", "HEAT", "LIGHT" })),
     ];
 }

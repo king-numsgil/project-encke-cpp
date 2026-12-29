@@ -1,3 +1,4 @@
+using Encke.Base.Drive;
 using Encke.Base.Power;
 
 namespace Encke.Base.Cooling;
@@ -47,6 +48,7 @@ public sealed class CoolingSystem
     }
 
     private readonly CoolingFile _file;
+    private readonly TorchHeatFile? _torch;
     private readonly Loop[] _loops;
     private readonly Pump[] _pumps;
 
@@ -60,20 +62,27 @@ public sealed class CoolingSystem
 
     /// <summary>A cold one, as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
-    public CoolingSystem(CoolingFile file)
+    /// <param name="torch">The heat to be rid of, or null on a ship without a torch.</param>
+    public CoolingSystem(CoolingFile file, TorchHeatFile? torch)
     {
         _file = file;
+        _torch = torch;
         _loops = [.. CoolingNames.Heater.Select(_ => new Loop { Lithium = file.Lithium.Cold, Hull = file.Lithium.Cold })];
         _pumps = [.. CoolingNames.Pump.Select(_ => new Pump())];
     }
 
     /// <summary>Whether a ship's file makes sense: the numbers, and the knobs it has to have.</summary>
     /// <param name="file">Its cooling.</param>
+    /// <param name="power">Its power, or null for none.</param>
     /// <param name="knobs">All of its knobs.</param>
     /// <exception cref="InvalidDataException">It does not.</exception>
-    public static void Check(CoolingFile file, IReadOnlyList<KnobPlan> knobs)
+    public static void Check(CoolingFile file, PowerFile? power, IReadOnlyList<KnobPlan> knobs)
     {
-        (TorchHeatFile torch, LithiumFile lithium, PumpsFile pumps, HullFile hull) = file;
+        if (power is null)
+        {
+            throw new InvalidDataException("its cooling needs power, and it has none");
+        }
+        (LithiumFile lithium, PumpsFile pumps, HullFile hull) = file;
         void Require(bool fine, string what)
         {
             if (!fine)
@@ -81,8 +90,6 @@ public sealed class CoolingSystem
                 throw new InvalidDataException($"its cooling makes no sense: {what}");
             }
         }
-        Require(torch.PulseHeat > 0 && torch.SteadyHeat >= 0 && torch.MostHeld > 0,
-            "the torch's pulse_heat and most_held must be over 0, and its steady_heat not under it");
         Require(lithium.Cold > 0 && lithium.Cold < lithium.Melts && lithium.Melts < lithium.Hot, "the lithium's cold, melts and hot must rise in that order");
         Require(lithium.Heater > 0 && lithium.HeatCapacity > 0 && lithium.CoolSeconds > 0, "the lithium's heater, heat_capacity and cool_seconds must be over 0");
         Require(pumps.One > 0 && pumps.Two >= pumps.One, "one pump must carry something, and two no less");
@@ -187,19 +194,18 @@ public sealed class CoolingSystem
     // staying in the torch.
     private void CarryHeat(SimShip ship, double seconds)
     {
-        TorchHeatFile torch = _file.Torch;
         bool burns = ship.Gauge(PowerNames.TorchLit)!.Value > 0;
         double rate = ship.Gauge(PowerNames.TorchRate)!.Value;
-        _held += (burns ? rate * torch.PulseHeat + torch.SteadyHeat : 0) * seconds;
+        _held += (burns && _torch is not null ? rate * _torch.PulseHeat + _torch.SteadyHeat : 0) * seconds;
 
         double asked = _held / seconds;
         double first = Math.Min(asked / 2, _loops[0].Most);
         _loops[1].Carries = Math.Min(asked - first, _loops[1].Most);
         _loops[0].Carries = Math.Min(asked - _loops[1].Carries, _loops[0].Most);
         _held = Math.Max(0, _held - (_loops[0].Carries + _loops[1].Carries) * seconds);
-        if (_held >= torch.MostHeld)
+        if (_torch is not null && _held >= _torch.MostHeld)
         {
-            _held = torch.MostHeld;
+            _held = _torch.MostHeld;
             _torchTripped = true;
         }
 
@@ -263,8 +269,11 @@ public sealed class CoolingSystem
         }
         ship.SetGauge(CoolingNames.HullLimit, _file.Hull.Limit);
         ship.SetGauge(CoolingNames.HullDanger, _file.Hull.Danger);
-        ship.SetGauge(CoolingNames.CooledRate, Math.Max(0, (most - _file.Torch.SteadyHeat) / _file.Torch.PulseHeat));
-        ship.SetGauge(CoolingNames.TorchHeat, _held / _file.Torch.MostHeld);
-        ship.SetGauge(CoolingNames.TorchTrip, _torchTripped ? 1 : 0);
+        if (_torch is not null)
+        {
+            ship.SetGauge(CoolingNames.CooledRate, Math.Max(0, (most - _torch.SteadyHeat) / _torch.PulseHeat));
+            ship.SetGauge(CoolingNames.TorchHeat, _held / _torch.MostHeld);
+            ship.SetGauge(CoolingNames.TorchTrip, _torchTripped ? 1 : 0);
+        }
     }
 }

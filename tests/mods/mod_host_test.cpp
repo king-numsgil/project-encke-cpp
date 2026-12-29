@@ -675,7 +675,7 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "game"));
         CHECK(std::ranges::any_of(g_lines, [](Line const& line) {
-            return line.text == "mods: tug patches base:modules/vera_rubin_engines.json: replace /torch/auto_g";
+            return line.text == "mods: tug patches base:modules/vera_rubin_torch.json: replace /torch/auto_g";
         }));
         REQUIRE(Flown::begin(host));
         REQUIRE(g_ships.size() == 2);

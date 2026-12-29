@@ -120,34 +120,13 @@ public static class TorchNames
     /// <summary>How many times the banks behind it could light it.</summary>
     public const string Lights = "torch_lights";
 
-    /// <summary>What the ship weighs now, in kilograms.</summary>
-    public const string ShipMass = "ship_mass";
-
-    /// <summary>The neon aboard, in kilograms.</summary>
-    public const string Neon = "tank_neon";
-
-    /// <summary>What its tank holds, in kilograms.</summary>
-    public const string NeonFull = "tank_neon_full";
-
-    /// <summary>What the torch leaves of it, in kilograms.</summary>
-    public const string NeonReserve = "tank_neon_reserve";
-
-    /// <summary>The pellets aboard, in kilograms.</summary>
-    public const string Pellets = "tank_pellets";
-
-    /// <summary>What their tanks hold, in kilograms.</summary>
-    public const string PelletsFull = "tank_pellets_full";
-
     /// <summary>Every gauge, for the ship's plan.</summary>
-    public static IReadOnlyList<string> Gauges { get; } =
-    [
-        Stage, Hold, FieldUp, DriversWarm, Ratio, FullG, Lasts, Lights, ShipMass, Neon, NeonFull, NeonReserve, Pellets, PelletsFull,
-    ];
+    public static IReadOnlyList<string> Gauges { get; } = [Stage, Hold, FieldUp, DriversWarm, Ratio, FullG, Lasts, Lights];
 
-    /// <summary>What each knob must be able to do, in order. <see cref="DopingRatio"/> has numbers of the ship's own.</summary>
+    /// <summary>What each knob must be able to do, in order. <see cref="DopingRatio"/> has numbers of the module's own.</summary>
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
-        (Field, ["OFF", "ON"]), (Feed, ["OFF", "ON"]), (Drivers, ["OFF", "WARM"]), (Ignite, ["OFF", "ON"]), (Tap, ["OFF", "ON"]),
+        (Power.PowerNames.Torch, ["OFF", "ON"]), (Field, ["OFF", "ON"]), (Feed, ["OFF", "ON"]), (Drivers, ["OFF", "WARM"]), (Ignite, ["OFF", "ON"]), (Tap, ["OFF", "ON"]),
         (Override, ["GUARD", "OPEN", "OVERRIDE"]), (Doping, ["OFF", "AUTO", "MANUAL"]),
     ];
 }

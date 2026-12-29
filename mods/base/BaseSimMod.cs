@@ -46,14 +46,9 @@ public sealed class BaseSimMod : ISimMod
             {
                 continue;
             }
-            // The systems, in the order that they feed each other.
             if (SystemClock.Ticks(step.Number))
             {
-                double seconds = SystemClock.StepsPerTick * step.Seconds;
-                flying.Power?.Tick(ship, seconds);
-                flying.Cooling?.Tick(ship, seconds);
-                flying.Candles?.Tick(ship, seconds);
-                flying.Torch?.Tick(ship, seconds);
+                flying.Tick(ship, SystemClock.StepsPerTick * step.Seconds);
             }
 
             // The seat's controls go through the avionics, and flight assist is
@@ -62,11 +57,7 @@ public sealed class BaseSimMod : ISimMod
             // no such gauge, and always answers.
             bool dark = ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 };
             FlightControls controls = dark ? FlightControls.Centred(assist: false) : _helm.Controls(ship.Id);
-            MainDrive? main = flying.Torch?.Step(ship, in controls, step.Seconds);
-            if (flying.Candles is { } candles && main is { } torch)
-            {
-                main = torch with { Acceleration = torch.Acceleration + candles.Step(ship, in controls, step.Seconds) / torch.Mass };
-            }
+            MainDrive? main = flying.Step(ship, in controls, step.Seconds);
             if (dark)
             {
                 if (main is { Acceleration: > 0 } idling)

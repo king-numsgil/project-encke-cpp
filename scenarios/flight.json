@@ -64,7 +64,7 @@
         { "op": "capture", "file": "outside.png" },
 
         // The turns are timed for the ship's half_turn_seconds, 15 in
-        // mods/base/modules/vera_rubin_engines.json. If that changes, their
+        // mods/base/modules/vera_rubin_rcs.json. If that changes, their
         // frames change in proportion, and each ends where it did.
 
         // Nose up for a second and a half, let go and stopped by the assist,

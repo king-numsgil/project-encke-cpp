@@ -224,7 +224,7 @@ public class CoolingTests : VeraRubinTests
         CoolingFile file = Built.Cooling!;
         IReadOnlyList<KnobPlan> knobs = Built.Plan.Knobs!;
         void Refused(CoolingFile with, IReadOnlyList<KnobPlan> on, string complaint) =>
-            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CoolingSystem.Check(with, on)).Message);
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CoolingSystem.Check(with, Built.Power, on)).Message);
         Refused(file with { Pumps = file.Pumps with { Two = 1 } }, knobs, "two no less");
         Refused(file with { Hull = file.Hull with { Danger = 1900 } }, knobs, "the hull's danger");
         Refused(file, [.. knobs.Where(k => k.Name != "loop_2")], "a knob \"loop_2\" with the positions OFF, HEAT");

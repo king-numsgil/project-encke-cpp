@@ -253,14 +253,19 @@ public class TorchTests : VeraRubinTests
         TorchFile file = Built.Torch!;
         TanksFile tanks = Built.Tanks!;
         void Refused(TorchFile with, TanksFile? burns, IReadOnlyList<KnobPlan> knobs, string complaint) =>
-            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => TorchSystem.Check(with, burns, Built.Power, 700000, knobs)).Message);
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => TorchSystem.Check(with, burns, Built.Power, knobs)).Message);
         IReadOnlyList<KnobPlan> all = Built.Plan.Knobs!;
-        TorchSystem.Check(file, tanks, Built.Power, 700000, all);
+        TorchSystem.Check(file, tanks, Built.Power, all);
         Refused(file, null, all, "needs power and tanks");
-        Refused(file with { LightPulses = 6 }, tanks, all, "relight_reserve");
-        Refused(file, tanks with { Neon = tanks.Neon with { Contents = 3e5 } }, all, "cannot hold its contents");
+        Refused(file with { Heat = file.Heat with { MostHeld = 0 } }, tanks, all, "most_held must be over 0");
         Refused(file, tanks, [.. all.Where(k => k.Name != "tap")], "a knob \"tap\" with the positions OFF, ON");
         Refused(file, tanks, [.. all.Select(k => k.Name == "doping_ratio" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
+
+        ShipTanks.Check(tanks, 700000);
+        void RefusedTanks(TanksFile with, double mass, string complaint) =>
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => ShipTanks.Check(with, mass)).Message);
+        RefusedTanks(tanks with { Neon = tanks.Neon with { Contents = 3e5 } }, 700000, "cannot hold its contents");
+        RefusedTanks(tanks, 300000, "weighs more than the ship");
     }
 }
 

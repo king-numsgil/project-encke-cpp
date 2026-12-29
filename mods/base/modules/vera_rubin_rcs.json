@@ -1,0 +1,17 @@
+// The Vera Rubin's thrusters. modules/torchship_engines.json says what the keys of
+// "flight" are for. There is no "drive_g" and "boost_g", since her torch and her candles
+// are simulated, and give what comes of what they burn.
+{
+    "name": "Vera Rubin thrusters",
+    "fits": "vera_rubin_rcs",
+
+    // Counted in the ship's.
+    "mass": 0,
+
+    "flight": {
+        // The torchship's 50 kN for 270 t, at 700 t.
+        "rcs_station_newtons": 130000.0,
+
+        "half_turn_seconds": 15.0
+    }
+}
