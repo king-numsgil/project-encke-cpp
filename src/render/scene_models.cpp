@@ -270,13 +270,13 @@ namespace encke
                 continue;
             }
             // What glows there glows there alone, by the marker's name.
-            vector<ModelSpawn::HotMaterial> glows;
+            vector<ModelSpawn::HotMaterial> hot;
             for (size_t glow = 0; glow < spawn.glows.size(); ++glow)
             {
                 if (!node.name.empty() && spawn.glows[glow].marker == node.name)
                 {
-                    glows.push_back(spawn.glows[glow]);
-                    glows.back().marker.clear();
+                    hot.push_back(spawn.glows[glow]);
+                    hot.back().marker.clear();
                     glowing[glow] = 1;
                 }
             }
@@ -297,7 +297,7 @@ namespace encke
                                                     .order = order_under(spawn.order, kFirstModelChild + index),
                                                     .displays         = {},
                                                     .dome             = nullopt,
-                                                    .glows            = std::move(glows),
+                                                    .glows            = std::move(hot),
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });
