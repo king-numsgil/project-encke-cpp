@@ -280,8 +280,25 @@ The order is decided. Each ends on something that can be checked.
    - the candles: their start from side B, a lever that works them or the torch, and the
      neon that is both their thrust and their coolant.
 
-   Left, to be planned next:
-   - ports, stats that come of the modules fitted, and how another mod may fly a ship.
+   Left, planned and decided on 2026-12-29, in this order:
+   - **Modules that carry their own parts.** The Vera Rubin's one engine slot becomes three,
+     for the torch, the candles and the RCS. A module brings its knobs, gauges, glows and
+     panel pages, and every figure that depends on it: the torch's heat, and what the banks
+     must keep to light it. The hull keeps power, cooling and tanks; slots for banks and
+     pumps were considered and left for later. Every slot still has to be filled.
+   - **Ports**, for power, heat and propellant: a module's file declares what it takes from
+     the ship or gives her, and the ship's systems add up what is declared, knowing nobody
+     by name. The game's own engines use the same ones. Data needs none, having the bus.
+     Ports joined by connections that can be cut were left for damage and repair.
+   - **Controls that other mods may work.** A call before the step, in every mod, where the
+     game puts what the pilot asks and later mods may change it. So an autopilot is held to
+     what a pilot can do, fuel and heat included. Adding a push of one's own, or replacing
+     the flight code, was turned down.
+   - **Two example mods** to prove it: a small reactor on bus B, and an autopilot that holds
+     prograde and lets go when the pilot moves the stick.
+
+   There is no compatibility layer for patches of the files that are split: the API is
+   unstable until a second ship is built on it.
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
    since adding them later means going back over every system.
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be
