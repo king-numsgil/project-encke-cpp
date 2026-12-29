@@ -40,7 +40,7 @@ Which displays a ship has, and the page each starts with, is in the ship's file,
 such as [`ships/vera_rubin.json`](../../mods/base/ships/vera_rubin.json):
 
 ```json
-"pilot_mfd_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:drive", "power": ["avionics_live", "pilot_mfd_power"] }
+"pilot_mfd_left": { "model": "pilot_seat", "screen": "seat_left", "width": 0.19, "height": 0.2, "page": "base:power", "power": ["avionics_live", "pilot_mfd_power"] }
 ```
 
 `power` is explained in [Switches](switches.md).

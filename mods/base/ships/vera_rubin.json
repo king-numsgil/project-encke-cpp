@@ -252,9 +252,9 @@
     // starts the ship, and the right one her engines. The copilot's two, the same
     // screens of the other seat, are blank so far, and not listed.
     "displays": {
-        "pilot_mfd_left":     { "model": "pilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:drive",   "power": ["avionics_live", "pilot_mfd_power"] },
+        "pilot_mfd_left":     { "model": "pilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:power",   "power": ["avionics_live", "pilot_mfd_power"] },
         "pilot_mfd_centre":   { "model": "pilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:flight",  "power": ["avionics_live", "pilot_mfd_power"] },
-        "pilot_mfd_right":    { "model": "pilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:power",   "power": ["avionics_live", "pilot_mfd_power"] },
+        "pilot_mfd_right":    { "model": "pilot_seat", "screen": "seat_right",  "width": 0.19, "height": 0.2, "page": "base:drive",   "power": ["avionics_live", "pilot_mfd_power"] },
 
         "copilot_mfd_left":   { "model": "copilot_seat", "screen": "seat_left",   "width": 0.19, "height": 0.2, "page": "base:flight",  "power": ["avionics_live", "copilot_mfd_power"] },
         "copilot_mfd_centre": { "model": "copilot_seat", "screen": "seat_centre", "width": 0.3,  "height": 0.2, "page": "base:drive",   "power": ["avionics_live", "copilot_mfd_power"] },
