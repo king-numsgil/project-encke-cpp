@@ -9,24 +9,23 @@ namespace Encke.Base.World;
 /// <summary>A ship that flies, as the rules have it: what is fitted to her, running.</summary>
 public sealed class FlyingShip
 {
+    private readonly ShipTanks? _tanks;
     private readonly PowerSystem? _power;
     private readonly CoolingSystem? _cooling;
-    private readonly ShipTanks? _tanks;
     private readonly CandleSystem? _candles;
     private readonly TorchSystem? _torch;
+    private bool _ticked;
 
     /// <summary>Her systems as the game begins, cold and dark.</summary>
     /// <param name="built">What she is made of, by a <see cref="Shipyard"/>.</param>
     public FlyingShip(BuiltShip built)
     {
         Limits = built.Limits ?? throw new ArgumentException("a ship without engines does not fly", nameof(built));
-        _power = built.Power is null ? null : new PowerSystem(built.Power, built.RelightReserve);
-        _cooling = built.Cooling is null ? null : new CoolingSystem(built.Cooling, built.Torch?.Heat);
-
-        // One set of tanks, which both engines burn from. Neither is fitted without.
-        _tanks = built.Tanks is null ? null : new ShipTanks(built.Tanks, built.Plan.Mass);
-        _candles = built.Candles is null ? null : new CandleSystem(built.Candles, _tanks!, built.BankFloor);
-        _torch = built.Torch is null ? null : new TorchSystem(built.Torch, _tanks!);
+        _tanks = built.Tanks is null ? null : new ShipTanks(built.Tanks, built.Plan.Mass, built.Ports.Propellant);
+        _power = built.Power is null ? null : new PowerSystem(built.Power, built.Ports.Power, built.RelightReserve);
+        _cooling = built.Cooling is null ? null : new CoolingSystem(built.Cooling, built.Ports.Heat);
+        _candles = built.Candles is null ? null : new CandleSystem(built.Candles, built.BankFloor);
+        _torch = built.Torch is null ? null : new TorchSystem(built.Torch);
     }
 
     /// <summary>What her thrusters can do, and a main drive that is not simulated.</summary>
@@ -37,11 +36,12 @@ public sealed class FlyingShip
     /// <param name="seconds">How long the tick is.</param>
     public void Tick(SimShip ship, double seconds)
     {
+        _ticked = true;
+        _tanks?.Tick(ship);
         _power?.Tick(ship, seconds);
         _cooling?.Tick(ship, seconds);
         _candles?.Tick(ship, seconds);
         _torch?.Tick(ship, seconds);
-        _tanks?.Tell(ship);
     }
 
     /// <summary>Has her engines answer the lever, every step, and after <see cref="Tick"/> in one that has a tick.</summary>
@@ -51,6 +51,11 @@ public sealed class FlyingShip
     /// <returns>What the torch and the candles give together, or null for a ship with neither, whose main drive is in <see cref="Limits"/>.</returns>
     public MainDrive? Step(SimShip ship, in FlightControls controls, double seconds)
     {
+        if (!_ticked)
+        {
+            // She may appear between two ticks, and the engines go by what she weighs.
+            _tanks?.Tell(ship);
+        }
         MainDrive? main = _torch?.Step(ship, in controls, seconds);
         if (_candles is null)
         {

@@ -7,6 +7,17 @@
     // Counted in the ship's.
     "mass": 0,
 
+    // As in modules/vera_rubin_torch.json. Their heat goes out with the neon and never into
+    // the ship, and the tank's reserve is theirs to land on.
+    "ports": {
+        "power": {
+            "candle": { "bus": "b", "breaker": "candle_power" }
+        },
+        "propellant": {
+            "candle_neon": { "tank": "neon", "reserve": true }
+        }
+    },
+
     // Every figure is for all four, and one has a quarter of it. Kilograms, joules,
     // watts, kelvin and seconds. Their plasma's density, 0 to 1, is what the lever sets,
     // and most else follows from it. They burn next to no fuel, 18 g a minute at full,

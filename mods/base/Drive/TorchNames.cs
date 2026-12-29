@@ -1,3 +1,5 @@
+using Encke.Base.Ports;
+
 namespace Encke.Base.Drive;
 
 /// <summary>What the torch is doing, as its gauge has it.</summary>
@@ -63,12 +65,26 @@ public enum TorchHold
 }
 
 /// <summary>
-/// The knobs that a ship with a torch has, and the gauges that its
-/// <see cref="TorchSystem"/> sets, but for those that the other systems read, which are
-/// among <see cref="Power.PowerNames"/>.
+/// The knobs that a ship with a torch has, the gauges that its
+/// <see cref="TorchSystem"/> sets, and the ports that it is connected by.
 /// </summary>
 public static class TorchNames
 {
+    /// <summary>Its port to a bus, <c>torch</c>: the drivers draw on it, and the tap gives.</summary>
+    public static readonly PowerGauges PowerPort = new("torch");
+
+    /// <summary>Its port into the cooling, <c>torch</c>.</summary>
+    public static readonly HeatGauges HeatPort = new("torch");
+
+    /// <summary>Its port from the neon tank, <c>torch_neon</c>.</summary>
+    public static readonly PropellantGauges NeonPort = new("torch_neon");
+
+    /// <summary>Its port from the pellets' tanks, <c>torch_pellets</c>.</summary>
+    public static readonly PropellantGauges PelletsPort = new("torch_pellets");
+
+    /// <summary>The knob that the Vera Rubin's torch has for the breaker of its <see cref="PowerPort"/>, which the power panel shows.</summary>
+    public const string Breaker = "torch_power";
+
     /// <summary>The knob for the nozzle's field, which keeps the plasma off the bell.</summary>
     public const string Field = "nozzle_field";
 
@@ -120,13 +136,26 @@ public static class TorchNames
     /// <summary>How many times the banks behind it could light it.</summary>
     public const string Lights = "torch_lights";
 
-    /// <summary>Every gauge, for the ship's plan.</summary>
-    public static IReadOnlyList<string> Gauges { get; } = [Stage, Hold, FieldUp, DriversWarm, Ratio, FullG, Lasts, Lights];
+    /// <summary>What its bus must be able to give for it to light, in watts.</summary>
+    public const string StartPower = "torch_start";
+
+    /// <summary>1 while it burns, or 0.</summary>
+    public const string Lit = "torch_lit";
+
+    /// <summary>The pulses a second that it burns at.</summary>
+    public const string Rate = "torch_rate";
+
+    /// <summary>The pulses a second that the ship's cooling could keep up with, by the pumps that run.</summary>
+    public const string CooledRate = "torch_cooled_rate";
+
+    /// <summary>Every gauge, for the ship's plan, but for those of its ports.</summary>
+    public static IReadOnlyList<string> Gauges { get; } =
+        [Stage, Hold, FieldUp, DriversWarm, Ratio, FullG, Lasts, Lights, StartPower, Lit, Rate, CooledRate];
 
     /// <summary>What each knob must be able to do, in order. <see cref="DopingRatio"/> has numbers of the module's own.</summary>
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
-        (Power.PowerNames.Torch, ["OFF", "ON"]), (Field, ["OFF", "ON"]), (Feed, ["OFF", "ON"]), (Drivers, ["OFF", "WARM"]), (Ignite, ["OFF", "ON"]), (Tap, ["OFF", "ON"]),
+        (Field, ["OFF", "ON"]), (Feed, ["OFF", "ON"]), (Drivers, ["OFF", "WARM"]), (Ignite, ["OFF", "ON"]), (Tap, ["OFF", "ON"]),
         (Override, ["GUARD", "OPEN", "OVERRIDE"]), (Doping, ["OFF", "AUTO", "MANUAL"]),
     ];
 }

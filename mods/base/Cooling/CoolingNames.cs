@@ -1,3 +1,5 @@
+using Encke.Base.Ports;
+
 namespace Encke.Base.Cooling;
 
 /// <summary>
@@ -21,7 +23,7 @@ public static class CoolingNames
     /// <summary>A knob for each pump.</summary>
     public static readonly string[] Pump = ["pump_1", "pump_2", "pump_3", "pump_4"];
 
-    /// <summary>The knob that clears every trip, the torch's too, and springs back.</summary>
+    /// <summary>The knob that clears every trip, those of the heat ports too, and springs back.</summary>
     public const string Reset = "cooling_reset";
 
     /// <summary>How hot each loop's lithium is, in kelvin.</summary>
@@ -30,7 +32,7 @@ public static class CoolingNames
     /// <summary>1 while each loop's lithium is molten, or 0.</summary>
     public static readonly string[] Molten = ["loop_1_molten", "loop_2_molten"];
 
-    /// <summary>The heat that each loop takes from the torch to the hull, in watts.</summary>
+    /// <summary>The heat that each loop takes to the hull, in watts.</summary>
     public static readonly string[] Carries = ["loop_1_carries", "loop_2_carries"];
 
     /// <summary>The most that each could with the pumps that run, in watts.</summary>
@@ -51,19 +53,13 @@ public static class CoolingNames
     /// <summary>What the hull is in danger over, in kelvin.</summary>
     public const string HullDanger = "hull_danger";
 
-    /// <summary>The pulses a second that the loops could keep up with, by the pumps that run.</summary>
-    public const string CooledRate = "torch_cooled_rate";
+    /// <summary>The ports by which the cooling itself draws, one on each bus: <c>cooling_a</c> and <c>cooling_b</c>.</summary>
+    public static readonly PowerGauges[] PowerPort = [new("cooling_a"), new("cooling_b")];
 
-    /// <summary>How much heat the torch holds that the loops have not taken, 0 to 1. At 1 it trips.</summary>
-    public const string TorchHeat = "torch_heat";
-
-    /// <summary>1 once the torch tripped on that, until RESET, or 0.</summary>
-    public const string TorchTrip = "torch_trip";
-
-    /// <summary>Every gauge, for the ship's plan.</summary>
+    /// <summary>Every gauge, for the ship's plan. Those of what puts heat into it are the <see cref="HeatGauges"/> of each port.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        HullLimit, HullDanger, CooledRate, TorchHeat, TorchTrip,
+        HullLimit, HullDanger,
         .. Lithium, .. Molten, .. Carries, .. Most, .. PumpDraw, .. PumpTrip, .. Hull,
     ];
 

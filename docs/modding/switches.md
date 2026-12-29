@@ -92,6 +92,42 @@ knobs and gauges, such as `power_draw`, in watts. In
 `mods/base/Drive`, `TorchNames` has the torch's, `CandleNames` the candles', and `TankNames`
 the tanks', such as `ship_mass`, in kilograms.
 
+## Power, cooling and propellant
+
+A module's file says under `ports` what it takes from the ship and gives her. This is from the
+Vera Rubin's torch, [`modules/vera_rubin_torch.json`](../../mods/base/modules/vera_rubin_torch.json):
+
+```json
+"ports": {
+    "power":      { "torch": { "bus": "a", "breaker": "torch_power" } },
+    "heat":       { "torch": { "most_held": 2.0e9 } },
+    "propellant": { "torch_neon": { "tank": "neon" }, "torch_pellets": { "tank": "pellets" } }
+}
+```
+
+Each port gets gauges, called after it. Your system sets some, and the ship sets the others
+ten times a second. All mods share a ship's ports, so begin yours with your mod's id.
+
+| Port | You set | The ship sets |
+| --- | --- | --- |
+| `power` | `_draw` and `_gives`, in watts | `_feed`: the most the bus can give, in watts, or 0 while you have no power. `_banks` and `_emptiest`: the joules behind it, in all banks and in the emptiest |
+| `heat` | `_makes`, in watts | `_cooled`: the most watts the cooling could take. `_heat`: how much of `most_held` you still hold, 0 to 1. `_trip`: 1 once that was all of it, until the pilot resets the cooling |
+| `propellant` | `_used`: every kilogram since the game began, which only grows | `_left`: the kilograms you may still take |
+
+So a lamp of 2 kW sets `lamp_draw` to 2000 and shines while `lamp_feed` is over 0. Nothing stops
+a system that ignores `_feed`, `_trip` or `_left`: that is yours to do.
+
+- `bus` is `a` or `b`. `breaker` is a knob, which has to be on for the port to have power; without
+  one it always has, while a bank feeds the bus. With `"cells": true` the emergency battery feeds
+  it too, which browns out over 5 kW.
+- What you give a bus carries its load and charges the banks on it. With none on, it is lost.
+- With `"reserve": true`, a propellant port may take what the tank keeps for landing on.
+- A ship without power, cooling or tanks cannot have a module with a port to them, and the game
+  stops and says so.
+
+`PowerGauges`, `HeatGauges` and `PropellantGauges`, in `mods/base/Ports`, have these names for a
+mod that uses the game's code. Make one once and keep it, since making it makes strings.
+
 ## Reading it on a page
 
 A page asks the ship it draws for, by name:

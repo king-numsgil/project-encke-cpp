@@ -1,26 +1,45 @@
+using Encke.Base.Ports;
+
 namespace Encke.Base.Drive;
 
-/// <summary>What is in a ship's tanks, and so what she weighs. The torch and the candles burn from the same ones.</summary>
-/// <param name="file">What they hold as the game begins.</param>
-/// <param name="mass">The whole ship's as the game begins, in kilograms, what is in the tanks included.</param>
-public sealed class ShipTanks(TanksFile file, double mass)
+/// <summary>
+/// What is in a ship's tanks, and so what she weighs. Everything that burns does it from
+/// these, through ports.
+/// </summary>
+public sealed class ShipTanks
 {
-    private readonly double _dryMass = mass - file.Neon.Contents - file.Pellets.Contents;
+    private sealed class Port(string name, PropellantPortFile file)
+    {
+        public PropellantPortFile File { get; } = file;
+        public PropellantGauges Gauges { get; } = new(name);
 
-    /// <summary>What they are like.</summary>
-    public TanksFile File { get; } = file;
+        // What its gauge said when it was last looked at.
+        public double Seen;
+    }
 
-    /// <summary>The neon aboard, in kilograms.</summary>
-    public double Neon { get; private set; } = file.Neon.Contents;
+    private readonly TanksFile _file;
+    private readonly Port[] _ports;
+    private readonly double _dryMass;
 
-    /// <summary>The pellets aboard, in kilograms.</summary>
-    public double Pellets { get; private set; } = file.Pellets.Contents;
+    // In kilograms.
+    private double _neon;
+    private double _pellets;
+
+    /// <summary>Tanks as the game begins.</summary>
+    /// <param name="file">What they hold, checked by <see cref="Check"/>.</param>
+    /// <param name="mass">The whole ship's as the game begins, in kilograms, what is in the tanks included.</param>
+    /// <param name="ports">What takes from them, by name.</param>
+    public ShipTanks(TanksFile file, double mass, IEnumerable<KeyValuePair<string, PropellantPortFile>> ports)
+    {
+        _file = file;
+        _ports = [.. ports.Select(p => new Port(p.Key, p.Value))];
+        _neon = file.Neon.Contents;
+        _pellets = file.Pellets.Contents;
+        _dryMass = mass - _neon - _pellets;
+    }
 
     /// <summary>What the ship weighs now, in kilograms.</summary>
-    public double Mass => _dryMass + Neon + Pellets;
-
-    /// <summary>The neon that the torch may still take, in kilograms: all but what the candles land on.</summary>
-    public double NeonOverReserve => Math.Max(0, Neon - File.Neon.Reserve);
+    public double Mass => _dryMass + _neon + _pellets;
 
     /// <summary>Whether a ship's file makes sense.</summary>
     /// <param name="file">Its tanks.</param>
@@ -41,23 +60,47 @@ public sealed class ShipTanks(TanksFile file, double mass)
         }
     }
 
-    /// <summary>Sets the gauges, once all that burns has taken its part.</summary>
-    /// <param name="ship">The ship they are in.</param>
+    /// <summary>Goes on by a tick of the <see cref="Power.SystemClock"/>, before all that burns: takes out what that has used since the last.</summary>
+    /// <param name="ship">The same ship every time.</param>
+    public void Tick(SimShip ship)
+    {
+        foreach (Port port in _ports)
+        {
+            double used = ship.Gauge(port.Gauges.Used)!.Value;
+            double takes = Math.Min(Math.Max(0, used - port.Seen), LeftFor(port));
+            port.Seen = used;
+            if (port.File.Tank == Tank.Neon)
+            {
+                _neon -= takes;
+            }
+            else
+            {
+                _pellets -= takes;
+            }
+        }
+        Tell(ship);
+    }
+
+    /// <summary>Sets the gauges to how the tanks are.</summary>
+    /// <param name="ship">The same ship every time.</param>
     public void Tell(SimShip ship)
     {
         ship.SetGauge(TankNames.ShipMass, Mass);
-        ship.SetGauge(TankNames.Neon, Neon);
-        ship.SetGauge(TankNames.NeonFull, File.Neon.Capacity);
-        ship.SetGauge(TankNames.NeonReserve, File.Neon.Reserve);
-        ship.SetGauge(TankNames.Pellets, Pellets);
-        ship.SetGauge(TankNames.PelletsFull, File.Pellets.Capacity);
+        ship.SetGauge(TankNames.Neon, _neon);
+        ship.SetGauge(TankNames.NeonFull, _file.Neon.Capacity);
+        ship.SetGauge(TankNames.NeonReserve, _file.Neon.Reserve);
+        ship.SetGauge(TankNames.Pellets, _pellets);
+        ship.SetGauge(TankNames.PelletsFull, _file.Pellets.Capacity);
+        foreach (Port port in _ports)
+        {
+            ship.SetGauge(port.Gauges.Left, LeftFor(port));
+        }
     }
 
-    /// <summary>Takes neon out, down to an empty tank.</summary>
-    /// <param name="kilograms">How much, not under 0.</param>
-    public void TakeNeon(double kilograms) => Neon -= Math.Min(kilograms, Neon);
-
-    /// <summary>Takes pellets out, down to empty tanks.</summary>
-    /// <param name="kilograms">How much, not under 0.</param>
-    public void TakePellets(double kilograms) => Pellets -= Math.Min(kilograms, Pellets);
+    // What a port may still take: all of the tank, or what is over its reserve.
+    private double LeftFor(Port port)
+    {
+        (double contents, TankFile tank) = port.File.Tank == Tank.Neon ? (_neon, _file.Neon) : (_pellets, _file.Pellets);
+        return port.File.Reserve ? contents : Math.Max(0, contents - tank.Reserve);
+    }
 }

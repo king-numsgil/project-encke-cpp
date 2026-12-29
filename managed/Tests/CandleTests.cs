@@ -1,4 +1,5 @@
 using Encke.Base.Drive;
+using Encke.Base.Ports;
 using Encke.Base.Shipbuilding;
 
 namespace Encke.Tests;
@@ -342,14 +343,14 @@ public class CandleTests : VeraRubinTests
     {
         CandlesFile file = Built.Candles!;
         IReadOnlyList<KnobPlan> all = Built.Plan.Knobs!;
-        void Refused(CandlesFile with, TanksFile? tanks, IReadOnlyList<KnobPlan> knobs, string complaint) =>
-            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CandleSystem.Check(with, tanks, Built.Power, knobs)).Message);
-        CandleSystem.Check(file, Built.Tanks, Built.Power, all);
-        Refused(file, null, all, "need power and tanks");
-        Refused(file with { Idle = 1 }, Built.Tanks, all, "idle must be between");
-        Refused(file with { Heat = file.Heat with { Trip = 1900 } }, Built.Tanks, all, "trip must be over its hold");
-        Refused(file, Built.Tanks, [.. all.Where(k => k.Name != "candle_c")], "a knob \"candle_c\" with the positions OFF, HEAT, LIGHT");
-        Refused(file, Built.Tanks, [.. all.Select(k => k.Name == "candle_flow" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
+        void Refused(CandlesFile with, ShipPorts ports, IReadOnlyList<KnobPlan> knobs, string complaint) =>
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => CandleSystem.Check(with, ports, knobs)).Message);
+        CandleSystem.Check(file, Built.Ports, all);
+        Refused(file, new ShipPorts(), all, "a port \"candle\" for power");
+        Refused(file with { Idle = 1 }, Built.Ports, all, "idle must be between");
+        Refused(file with { Heat = file.Heat with { Trip = 1900 } }, Built.Ports, all, "trip must be over its hold");
+        Refused(file, Built.Ports, [.. all.Where(k => k.Name != "candle_c")], "a knob \"candle_c\" with the positions OFF, HEAT, LIGHT");
+        Refused(file, Built.Ports, [.. all.Select(k => k.Name == "candle_flow" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
     }
 
     [Fact]

@@ -1,12 +1,14 @@
 using Encke.Base.Cooling;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
+using Encke.Base.Ports;
 using Encke.Base.Power;
 
 namespace Encke.Base.Shipbuilding;
 
 /// <summary>A ship put together from its files.</summary>
 /// <param name="Plan">For the engine.</param>
+/// <param name="Ports">What connects her modules and her systems.</param>
 /// <param name="Limits">What its thrusters can do, and a main drive that is not simulated, or null for one without.</param>
 /// <param name="Power">What its power system is like, or null for one without.</param>
 /// <param name="Cooling">What its cooling is like, or null for one without.</param>
@@ -14,7 +16,7 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Tanks">What that and the candles burn, or null for a ship without either.</param>
 /// <param name="Candles">Its landing engines, or null for one without.</param>
 public sealed record BuiltShip(
-    ShipPlan Plan, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null,
+    ShipPlan Plan, ShipPorts Ports, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null,
     CandlesFile? Candles = null)
 {
     /// <summary>What the banks must keep between them to light the torch that is fitted, in joules, or 0 without one.</summary>
@@ -42,6 +44,7 @@ public sealed class Shipyard(ModContext mod)
         public (string Module, TorchFile File)? Torch;
         public (string Module, CandlesFile File)? Candles;
         public readonly List<string> Gauges = [];
+        public readonly ShipPorts Ports = new();
 
         // By the panel they go on.
         public readonly List<(string Panel, string Page)> Pages = [];
@@ -79,6 +82,11 @@ public sealed class Shipyard(ModContext mod)
 
         // Each module, in the order of the ship's slots.
         var fitted = new Fitted { Mass = ship.Mass };
+        if (ship.Cooling is not null)
+        {
+            // The hull's own, before any module's.
+            CoolingSystem.AddPorts(fitted.Ports);
+        }
         foreach ((string slotName, SlotFile slot) in ship.Slots)
         {
             if (!fit.Modules.TryGetValue(slotName, out string? moduleId))
@@ -104,6 +112,7 @@ public sealed class Shipyard(ModContext mod)
             AddEngines(fitted, loadoutName, moduleName, module);
             Dictionary<string, int> own = module.Models is { } parts ? AddModels(moduleName, parts, slot.At, models) : [];
             AddKnobs(fitted, moduleName, module, slot, knobs);
+            AddPorts(fitted.Ports, moduleName, module.Ports, ship, knobs);
             fitted.Gauges.AddRange(module.Gauges ?? []);
 
             // A module's glow is in a model of its own, or else in one of the ship's.
@@ -123,11 +132,12 @@ public sealed class Shipyard(ModContext mod)
         string[] gauges =
         [
             .. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. ship.Tanks is null ? [] : TankNames.Gauges,
-            .. fitted.Torch is null ? [] : TorchNames.Gauges, .. fitted.Candles is null ? [] : CandleNames.Gauges, .. ship.Gauges ?? [], .. fitted.Gauges,
+            .. fitted.Torch is null ? [] : TorchNames.Gauges, .. fitted.Candles is null ? [] : CandleNames.Gauges, .. fitted.Ports.Gauges,
+            .. ship.Gauges ?? [], .. fitted.Gauges,
         ];
         return new BuiltShip(
             new ShipPlan(fitted.Mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
-            fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File);
+            fitted.Ports, fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File);
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>
@@ -199,6 +209,41 @@ public sealed class Shipyard(ModContext mod)
         }
     }
 
+    // Each needs the ship's system at its other end.
+    private static void AddPorts(ShipPorts all, string moduleName, PortsFile? ports, ShipFile ship, List<KnobPlan> knobs)
+    {
+        void Add<T>(string kind, OrderedDictionary<string, T>? from, OrderedDictionary<string, T> to, bool there, Action<string, T>? check = null)
+        {
+            foreach ((string name, T port) in from ?? [])
+            {
+                if (!there)
+                {
+                    throw new InvalidDataException($"{moduleName}: its port \"{name}\" needs {kind}, and the ship has none");
+                }
+                check?.Invoke(name, port);
+                if (!to.TryAdd(name, port))
+                {
+                    throw new InvalidDataException($"{moduleName}: the ship has a port \"{name}\" for {kind} already, her own or another module's");
+                }
+            }
+        }
+        Add("power", ports?.Power, all.Power, ship.Power is not null, (name, port) =>
+        {
+            if (port.Breaker is not null && !knobs.Any(k => k.Name == port.Breaker))
+            {
+                throw new InvalidDataException($"{moduleName}: the breaker of its port \"{name}\" is \"{port.Breaker}\", and there is no such knob");
+            }
+        });
+        Add("cooling", ports?.Heat, all.Heat, ship.Cooling is not null, (name, port) =>
+        {
+            if (!(port.MostHeld > 0))
+            {
+                throw new InvalidDataException($"{moduleName}: the most_held of its port \"{name}\" must be over 0");
+            }
+        });
+        Add("tanks", ports?.Propellant, all.Propellant, ship.Tanks is not null);
+    }
+
     // Once the whole ship is known. Each mistake names the file it is in: a system's are
     // the ship's, and an engine's its module's.
     private static void CheckSystems(string shipName, ShipFile ship, Fitted fitted, List<KnobPlan> knobs)
@@ -232,11 +277,11 @@ public sealed class Shipyard(ModContext mod)
             {
                 throw new InvalidDataException($"{engines.Module}: beside the torch of {torch.Module} it must be without drive_g and boost_g, since that says itself what it gives");
             }
-            In($"{shipName} with {torch.Module}", () => TorchSystem.Check(torch.File, ship.Tanks, ship.Power, knobs));
+            In($"{shipName} with {torch.Module}", () => TorchSystem.Check(torch.File, fitted.Ports, knobs));
         }
         if (fitted.Candles is { } candles)
         {
-            In($"{shipName} with {candles.Module}", () => CandleSystem.Check(candles.File, ship.Tanks, ship.Power, knobs));
+            In($"{shipName} with {candles.Module}", () => CandleSystem.Check(candles.File, fitted.Ports, knobs));
         }
     }
 

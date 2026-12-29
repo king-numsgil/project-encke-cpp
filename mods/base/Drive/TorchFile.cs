@@ -56,8 +56,7 @@ public sealed record WarmUpFile(double Seconds, double CoolSeconds, double Power
 /// <summary>What a torch leaves in the ship while it burns.</summary>
 /// <param name="PulseHeat">What each pulse leaves behind.</param>
 /// <param name="SteadyHeat">What comes on top while it burns at all, in watts.</param>
-/// <param name="MostHeld">What it can hold of what the ship's cooling does not take away, before it trips.</param>
-public sealed record TorchHeatFile(double PulseHeat, double SteadyHeat, double MostHeld);
+public sealed record TorchHeatFile(double PulseHeat, double SteadyHeat);
 
 /// <summary>What a torch burns.</summary>
 /// <param name="Neon">What thickens the exhaust. The candles burn it too.</param>
@@ -67,5 +66,5 @@ public sealed record TanksFile(TankFile Neon, TankFile Pellets);
 /// <summary>One tank, or some that drain as one.</summary>
 /// <param name="Capacity">What it holds when full.</param>
 /// <param name="Contents">What is in it as the game begins, which the ship's mass counts.</param>
-/// <param name="Reserve">What the torch leaves in it, for the candles to land on.</param>
+/// <param name="Reserve">What only a port with <c>reserve</c> may take. The torch leaves it for the candles to land on.</param>
 public sealed record TankFile(double Capacity, double Contents, double Reserve = 0);

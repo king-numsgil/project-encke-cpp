@@ -41,15 +41,45 @@ runs them.
   from the torch that is fitted: one light between them, and in each, while the candles are
   heated, its part of two.
 - The lever's selector is the hull's, since it is about both engines.
-- Every slot has to be filled. Candles do without a torch, but not without power and tanks.
+- Every slot has to be filled. Candles do without a torch, but not without power and tanks,
+  and a torch not without cooling either.
 - Slots for the banks and the pumps were left for later.
+
+## Ports
+
+What a module takes from the ship or gives her goes through **ports**, which its file
+declares under `ports` (`mods/base/Ports`). The ship's systems add up what is declared and
+know no module by name. The torch, the candles and the cooling's own pumps have no other
+way, so a mod's module can do whatever they do.
+
+| Kind | At the other end | The module says | The ship answers |
+| --- | --- | --- | --- |
+| `power` | a bus | `_draw`, `_gives`, in watts | `_feed`, the bus's limit or 0; `_banks` and `_emptiest`, the charge behind it |
+| `heat` | the lithium loops | `_makes`, in watts | `_cooled`, what the loops could take; `_heat`, what it still holds, 0 to 1; `_trip` |
+| `propellant` | a tank | `_used`, in kilograms since the game began | `_left` |
+
+- **A port is a few gauges on the bus**, called after it: the power port `torch` has
+  `torch_draw`. So it needs no API of its own, and any page can show it.
+- **A power port** names its bus, and a knob as its breaker if it wants one. Only one with
+  `cells` can be fed by the battery; the pumps and heaters are the two so far. What a port gives
+  goes through the banks on its bus, and counts for nothing while there are none.
+- **A heat port** says what its module can hold. Heat that the loops do not take stays there,
+  shared out by what each holds, and at the most it trips until the cooling's RESET. The module
+  has to stop by itself.
+- **A propellant port** leaves what the tank keeps for landing, unless it has `reserve`. It
+  counts up what it has used, instead of saying it per tick, so that no order of mods and
+  ticks can lose or double any.
+- They are gone through in the order of the ship's slots, her own first, which keeps sums the
+  same to the last digit on every run.
+- Data needs no port: that is the bus. Ports joined by connections that can be cut were left
+  for damage and repair.
 
 ## Power
 
 `mods/base/Power/PowerSystem.cs`, one for each ship whose file has `power`.
 
 By decision, every ship's systems go by one clock, `SystemClock`: ten ticks a second, every
-sixth step, always a tenth of a second long. Power, cooling, the candles and the torch tick in that order.
+sixth step, always a tenth of a second long. The tanks, power, cooling, the candles and the torch tick in that order.
 Nothing ticks early: the bus's queue turns a knob before the next step, and the systems see
 it at the next tick, a tenth of a second later at most. Only the lever, flight and the
 physics go by the step. A scenario's `settle` ends on a tick, so that its presses fall at the
@@ -104,9 +134,8 @@ nothing.
 ## Cooling
 
 `mods/base/Cooling/CoolingSystem.cs`, for a ship whose file has `cooling`, stepped after her
-power. What it draws goes on the bus as
-`bus_a_cooling` and `bus_b_cooling`, which the power system adds to each bus's load, and what
-the torch burns at comes from there too.
+power. It draws by two ports of its own, `cooling_a` and `cooling_b`, and what heats it comes
+in by the heat ports.
 
 The torch's heat goes into two loops of lithium, and by those into the hull, which radiates
 it. Pumps 1 and 2 are on loop 1 and 3 and 4 on loop 2, the odd ones on bus A and the even
@@ -142,8 +171,8 @@ Decided:
 
 ## The torch
 
-`mods/base/Drive/TorchSystem.cs`, for a ship with a module that has `torch`. The ship needs
-`power` and `tanks`, and is stepped last: it answers the lever in every step, and the rest
+`mods/base/Drive/TorchSystem.cs`, for a ship with a module that has `torch`, and ports
+of every kind. It is stepped last: it answers the lever in every step, and the rest
 goes by the ticks. The formulas and most figures are from the author's notes: energy per
 pulse, pellet, exhaust speed, tanks and the relight's cost. The warm-up times and the tap's
 100 MW were chosen with them for the game.
@@ -188,9 +217,8 @@ page says the same. Then:
 ## The candles
 
 `mods/base/Drive/CandleSystem.cs`, for a ship with a module that has `candles`: four small
-fusion engines to climb and land on, A to D around the tail. The torch and
-the candles share one `ShipTanks`. They tick before the torch, and answer the lever in every
-step. The formulas are from the author's notes, and
+fusion engines to climb and land on, A to D around the tail. They tick
+before the torch, and answer the lever in every step. The formulas are from the author's notes, and
 figures are for all four; the times are for feel.
 
 The start, on the right panel's other tab, with a bank behind bus B and CANDLES on in the
@@ -248,7 +276,11 @@ Then:
   the 10° they are mounted outward taken off the thrust.
 - The tail doors are drawn open whatever DOORS says, since the engine moves no part of a model.
 - She cannot climb or land on the candles yet: nothing pulls on a flown ship.
-- The candles' heaters and the torch's lasers do not see each other's load on a bus's limit.
+- Ports do not see each other's load on a bus's limit: the candles' heaters and the torch's
+  lasers can together ask for more than it gives.
+- The power panel has two places a bus for breakers, all four taken. A module of a mod's shows
+  its breaker on a page of its own. Nor does RESET on the cooling panel light for the trip of any
+  heat port but the torch's.
 - She begins with every tank full, though the notes spend 108 t of neon on the climb to where
   she is.
 - Stripping neon costs no thrust, which the notes put at 2% of the jet at 3 g and 9% at 6 g.
@@ -258,7 +290,7 @@ Then:
 - The coils' own temperature, quenches, dumping a ring and venting are not simulated. The
   panel shows only the leads'.
 - With all four pumps on and the torch out but warm, the banks last an hour or two, not a day.
-- The heat is the torch's alone: the ship's own, the Sun's and what comes up off a planet
+- The heat is that of the ports alone: the ship's own, the Sun's and what comes up off a planet
   are left out. A hull over its limit suffers nothing.
 - The pumps and the pipes modelled in Engineering and the hot bay show none of this.
 - `house` and `avionics` are loads and nothing more: a dark bus B costs the ship nothing

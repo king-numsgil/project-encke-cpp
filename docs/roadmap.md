@@ -285,11 +285,12 @@ The order is decided. Each ends on something that can be checked.
      for the torch, the candles and the RCS. A module brings its knobs, gauges, glows and
      panel pages, and every figure that depends on it: the torch's heat, and what the banks
      must keep to light it. The hull keeps power, cooling and tanks; slots for banks and
-     pumps were considered and left for later. Every slot still has to be filled.
+     pumps were considered and left for later. Every slot still has to be filled. *Built.*
    - **Ports**, for power, heat and propellant: a module's file declares what it takes from
      the ship or gives her, and the ship's systems add up what is declared, knowing nobody
      by name. The game's own engines use the same ones. Data needs none, having the bus.
-     Ports joined by connections that can be cut were left for damage and repair.
+     Ports joined by connections that can be cut were left for damage and repair. *Built;
+     see `docs/ship-systems.md`.*
    - **Controls that other mods may work.** A call before the step, in every mod, where the
      game puts what the pilot asks and later mods may change it. So an autopilot is held to
      what a pilot can do, fuel and heat included. Adding a push of one's own, or replacing

@@ -38,7 +38,7 @@ internal static class PowerFormat
     public static string Watts(double watts) =>
         watts < 999500 ? $"{watts / 1000:F0} kW" : watts < 9.995e8 ? $"{watts / 1e6:F1} MW" : $"{watts / 1e9:F2} GW";
 
-    /// <summary>Writes how long the banks last, or that the torch's tap carries the ship.</summary>
+    /// <summary>Writes how long the banks last, or that the torch's tap, or another source, carries the ship.</summary>
     /// <param name="canvas">What to draw on.</param>
     /// <param name="x">Where <paramref name="align"/> puts it.</param>
     /// <param name="y">The top of the line.</param>
@@ -48,7 +48,7 @@ internal static class PowerFormat
     public static void Lasts(DisplayCanvas canvas, float x, float y, in ShipInstruments ship, float height, TextAlign align)
     {
         double lasts = Read(in ship, PowerNames.Lasts);
-        if (lasts <= 0 && Read(in ship, PowerNames.TorchTap) > 0)
+        if (lasts <= 0 && Read(in ship, PowerNames.Given) > 0)
         {
             canvas.Text(x, y, "ON TAP", height, Style.Good, align);
         }

@@ -267,7 +267,7 @@ public sealed class ShipbuildingTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10 }""", "its torch needs power and tanks")]
+    [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10 }""", "it needs a port \"torch\" for power, and one for heat")]
     [InlineData("""{ "rcs_station_newtons": 100, "half_turn_seconds": 10, "drive_g": 3, "boost_g": 6 }""", "without drive_g and boost_g")]
     public void ATorchNeedsWhatItBurnsAndSaysItselfWhatItGives(string flight, string complaint)
     {
@@ -280,7 +280,7 @@ public sealed class ShipbuildingTests : IDisposable
             { "name": "Drive", "fits": "drive", "mass": 0, "flight": {{flight}},
               "torch": { "pellet": 1, "exhaust": 1, "rate": 1, "boost_rate": 1, "pulse_energy": 1, "light_pulses": 1, "tap_spare": 1, "auto_g": 1,
                          "field": { "seconds": 1, "cool_seconds": 1, "power": 1 }, "drivers": { "seconds": 1, "cool_seconds": 1, "power": 1 },
-                         "heat": { "pulse_heat": 1, "steady_heat": 0, "most_held": 1 } } }
+                         "heat": { "pulse_heat": 1, "steady_heat": 0 } } }
             """);
         Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": { "engines": "tug:drive" } }""");
         string message = Assert.Throws<InvalidDataException>(() => new Shipyard(Game(BaseFolder())).Build("tug:tug")).Message;

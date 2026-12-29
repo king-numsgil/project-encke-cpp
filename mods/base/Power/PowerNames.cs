@@ -60,12 +60,6 @@ public static class PowerNames
     /// <summary>A knob for each side's avionics.</summary>
     public static readonly string[] Avionics = ["avionics_a", "avionics_b"];
 
-    /// <summary>The knob that connects the torch's drivers to bus A.</summary>
-    public const string Torch = "torch_power";
-
-    /// <summary>The knob that connects the candles to bus B.</summary>
-    public const string Candles = "candle_power";
-
     /// <summary>What is in the cells, 0 to 1.</summary>
     public const string CellsCharge = "cells_charge";
 
@@ -105,51 +99,14 @@ public static class PowerNames
     /// <summary>The most each bus can give at once, in watts, from whatever feeds it.</summary>
     public static readonly string[] BusLimit = ["bus_a_limit", "bus_b_limit"];
 
-    /// <summary>
-    /// What the cooling takes from each bus, in watts, which
-    /// <see cref="Cooling.CoolingSystem"/> sets, and leaves at 0 on a ship without one.
-    /// </summary>
-    public static readonly string[] BusCooling = ["bus_a_cooling", "bus_b_cooling"];
+    /// <summary>What every port gives the buses together, in watts, such as the torch's tap.</summary>
+    public const string Given = "power_given";
 
-    /// <summary>What the torch has on bus A, in watts: the bus's limit while its breaker is shut and banks feed that, or 0.</summary>
-    public const string TorchFeed = "torch_feed";
-
-    /// <summary>What is in the banks that do, all together, in joules, or 0.</summary>
-    public const string TorchBanks = "torch_banks";
-
-    // The rest of the torch's are set by Drive.TorchSystem, for the power and the
-    // cooling to go by, and stay 0 on a ship without one.
-
-    /// <summary>What <see cref="TorchFeed"/> must be for the torch to light, in watts.</summary>
-    public const string TorchStart = "torch_start";
-
-    /// <summary>1 while the torch burns, or 0.</summary>
-    public const string TorchLit = "torch_lit";
-
-    /// <summary>The pulses a second that it burns at.</summary>
-    public const string TorchRate = "torch_rate";
-
-    /// <summary>What it takes from bus A, in watts.</summary>
-    public const string TorchDraw = "torch_draw";
-
-    /// <summary>What its tap gives bus A, in watts, over what its own drivers take.</summary>
-    public const string TorchTap = "torch_tap";
-
-    /// <summary>What the candles have on bus B, in watts: the bus's limit while their breaker is shut and banks feed that, or 0.</summary>
-    public const string CandleFeed = "candle_feed";
-
-    /// <summary>What is in the emptiest of the banks that do, in joules, or 0.</summary>
-    public const string CandleBank = "candle_bank";
-
-    /// <summary>What they take from it, in watts, which <see cref="Drive.CandleSystem"/> sets, and leaves at 0 on a ship without any.</summary>
-    public const string CandleDraw = "candle_draw";
-
-    /// <summary>Every gauge, for the ship's plan.</summary>
+    /// <summary>Every gauge, for the ship's plan. Those of what is connected to the buses are the <see cref="Ports.PowerGauges"/> of each port.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, TorchFeed, TorchBanks, TorchStart, TorchLit, TorchRate, TorchDraw, TorchTap,
-        CandleFeed, CandleBank, CandleDraw,
-        .. BusLimit, .. BusCooling, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
+        CellsCharge, Draw, Usable, Lasts, AvionicsLive, BankCapacity, Given,
+        .. BusLimit, .. BankCharge, .. BankLeads, .. BankReady, .. BankTrip, .. BusSupply, .. BusTrip,
     ];
 
     /// <summary>What each knob must be able to do, in order.</summary>

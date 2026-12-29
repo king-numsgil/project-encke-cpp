@@ -18,7 +18,7 @@ public class PowerTests
     {
         BuiltShip built = Build();
         _file = built.Power!;
-        (_power, _ship) = Start(_file, built.Plan);
+        (_power, _ship) = Start(_file, built);
     }
 
     private static BuiltShip Build([CallerFilePath] string here = "")
@@ -29,13 +29,13 @@ public class PowerTests
         return new Shipyard(new ModContext("base", "Encke", new Version(0, 1, 0), folder, files)).Build("base:vera_rubin");
     }
 
-    private static (PowerSystem Power, SimShip Ship) Start(PowerFile file, ShipPlan plan)
+    private static (PowerSystem Power, SimShip Ship) Start(PowerFile file, BuiltShip built)
     {
         var signals = new ShipSignals();
-        signals.Add(s_ship, plan.Knobs!, plan.Gauges!, [], []);
+        signals.Add(s_ship, built.Plan.Knobs!, built.Plan.Gauges!, [], []);
         var ship = new SimShip { Knobs = signals.Knobs, Gauges = signals.Gauges };
         ship.Begin(new ShipStep { Ship = s_ship.Value });
-        return (new PowerSystem(file, reserve: 1.38e9), ship);
+        return (new PowerSystem(file, built.Ports.Power, built.RelightReserve), ship);
     }
 
     private void Turn(string knob, string position) => _ship.Turn(_ship.Knob(knob)!, position);
@@ -221,7 +221,7 @@ public class PowerTests
     {
         BuiltShip built = Build();
         PowerFile low = _file with { Banks = _file.Banks with { Charge = [4.999e9, 1e9, 1e9, 1e9] } };
-        (PowerSystem power, SimShip ship) = Start(low, built.Plan);
+        (PowerSystem power, SimShip ship) = Start(low, built);
         void Go(string knob, string position, double seconds)
         {
             ship.Turn(ship.Knob(knob)!, position);
@@ -239,7 +239,7 @@ public class PowerTests
         Go("bank_3", "ON", 0.1);
         Go("torch_power", "ON", 0.1);
         double before = Charge(3);
-        ship.SetGauge("torch_tap", 1e8);
+        ship.SetGauge("torch_gives", 1e8);
         Go("bus_b", "ON", 10);
 
         // The first is soon full, and stays so, and the other gets the rest. Those on
@@ -280,7 +280,7 @@ public class PowerTests
     {
         BuiltShip built = Build();
         PowerFile nearly = _file with { Banks = _file.Banks with { Charge = [1.2e6, 5e9, 5e9, 5e9] } };
-        (PowerSystem power, SimShip ship) = Start(nearly, built.Plan);
+        (PowerSystem power, SimShip ship) = Start(nearly, built);
         void Go(string knob, string position, int ticks)
         {
             ship.Turn(ship.Knob(knob)!, position);

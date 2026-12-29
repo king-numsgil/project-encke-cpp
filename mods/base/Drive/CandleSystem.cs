@@ -1,4 +1,5 @@
 using Encke.Base.Flight;
+using Encke.Base.Ports;
 using Encke.Base.Power;
 
 namespace Encke.Base.Drive;
@@ -47,7 +48,6 @@ public sealed class CandleSystem
     }
 
     private readonly CandlesFile _file;
-    private readonly ShipTanks _tanks;
     private readonly double _bankFloor;
     private readonly Candle[] _candles = [.. CandleNames.Candle.Select(_ => new Candle())];
 
@@ -55,12 +55,15 @@ public sealed class CandleSystem
     private double _doors;
     private double _field;
 
-    // Since the last tick, in kilograms, and over the last step, in newtons.
-    private double _burned;
+    // The neon since the game began, in kilograms, and the push over the last step, in
+    // newtons.
+    private double _used;
     private double _thrust;
 
-    // Whether it has its knobs, which the first step or tick finds.
+    // Whether it has its knobs and gauges, which the first step or tick finds.
     private bool _found;
+    private Gauge _mass = null!;
+    private Gauge _left = null!;
     private Knob _lever = null!;
     private Knob _doorsKnob = null!;
     private Knob _neon = null!;
@@ -70,22 +73,19 @@ public sealed class CandleSystem
 
     /// <summary>Cold ones, as the game begins.</summary>
     /// <param name="file">What they are like, checked by <see cref="Check"/>.</param>
-    /// <param name="tanks">What they burn from, the same as the torch.</param>
-    /// <param name="bankFloor">What heating them leaves in every bank behind bus B, in joules, so that the torch can be lit again.</param>
-    public CandleSystem(CandlesFile file, ShipTanks tanks, double bankFloor)
+    /// <param name="bankFloor">What heating them leaves in every bank behind their bus, in joules, so that the torch can be lit again.</param>
+    public CandleSystem(CandlesFile file, double bankFloor)
     {
         _file = file;
-        _tanks = tanks;
         _bankFloor = bankFloor;
     }
 
-    /// <summary>Whether a ship's files make sense: the numbers, and the knobs it has to have.</summary>
+    /// <summary>Whether a ship's files make sense: the numbers, and the ports and knobs it has to have.</summary>
     /// <param name="file">Its candles.</param>
-    /// <param name="tanks">Its tanks, or null for none.</param>
-    /// <param name="power">Its power, or null for none.</param>
+    /// <param name="ports">All of its ports.</param>
     /// <param name="knobs">All of its knobs.</param>
     /// <exception cref="InvalidDataException">They do not.</exception>
-    public static void Check(CandlesFile file, TanksFile? tanks, PowerFile? power, IReadOnlyList<KnobPlan> knobs)
+    public static void Check(CandlesFile file, ShipPorts ports, IReadOnlyList<KnobPlan> knobs)
     {
         void Require(bool fine, string what)
         {
@@ -94,10 +94,8 @@ public sealed class CandleSystem
                 throw new InvalidDataException($"its candles make no sense: {what}");
             }
         }
-        if (tanks is null || power is null)
-        {
-            throw new InvalidDataException("its candles need power and tanks");
-        }
+        Require(ports.Power.ContainsKey("candle"), "they need a port \"candle\" for power");
+        Require(ports.Propellant.GetValueOrDefault("candle_neon") is { Tank: Tank.Neon }, "they need a propellant port \"candle_neon\" from the neon tank");
         Require(file.JetPower > 0 && file.FullFlow > 0, "their jet_power and full_flow must be over 0");
         Require(file.Idle is > 0 and < 1, "their idle must be between 0 and 1");
         Require(file.HeaterPower >= 0 && file.FillEnergy >= 0, "their heater_power and fill_energy cannot be under 0");
@@ -142,13 +140,14 @@ public sealed class CandleSystem
             }
             // The neon answers at once, where the plasma takes its time.
             double flow = FlowAt(candle.Density);
-            _burned += flow / _candles.Length * seconds;
+            _used += flow / _candles.Length * seconds;
             _thrust += candle.Stage == CandleStage.Lit ? _file.Thrust(candle.Density, flow) / _candles.Length : 0;
         }
+        ship.SetGauge(CandleNames.NeonPort.Used, _used);
         return _thrust;
     }
 
-    // Its knobs, the first time.
+    // Its knobs, and the gauges it reads most, the first time.
     private void Find(SimShip ship)
     {
         if (_found)
@@ -169,6 +168,8 @@ public sealed class CandleSystem
         {
             _candles[i].Knob = Named(CandleNames.Candle[i]);
         }
+        _mass = ship.Gauge(TankNames.ShipMass)!;
+        _left = ship.Gauge(CandleNames.NeonPort.Left)!;
     }
 
     private static double Read(SimShip ship, string gauge) => ship.Gauge(gauge)?.Value ?? 0;
@@ -179,7 +180,7 @@ public sealed class CandleSystem
 
     // The neon at some density, in kilograms a second, as if all four were at it. One
     // without plasma takes none.
-    private double FlowAt(double density) => density <= 0 || _tanks.Neon <= 0 ? 0 : _neon.Position switch
+    private double FlowAt(double density) => density <= 0 || _left.Value <= 0 ? 0 : _neon.Position switch
     {
         "AUTO" => _file.AutoFlow(density),
         "MANUAL" => _flows[_flow.Index],
@@ -188,18 +189,15 @@ public sealed class CandleSystem
 
     /// <summary>
     /// Goes on by a tick of the <see cref="SystemClock"/>, after the ship's
-    /// <see cref="PowerSystem"/> and before its <see cref="TorchSystem"/>: the neon burned
-    /// since the last, the doors, the magnets, and each candle's start and heat.
+    /// <see cref="ShipTanks"/> and its <see cref="PowerSystem"/>: the doors, the magnets, and
+    /// each candle's start and heat.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
     /// <param name="seconds">How long the tick is.</param>
     public void Tick(SimShip ship, double seconds)
     {
         Find(ship);
-        _tanks.TakeNeon(_burned);
-        _burned = 0;
-
-        bool powered = Read(ship, PowerNames.CandleFeed) > 0;
+        bool powered = Read(ship, CandleNames.PowerPort.Feed) > 0;
         MoveDoors(ship, powered, seconds);
         // Only the check takes power. What it found holds until the magnets are let go.
         _field = !_fieldKnob.IsOn ? 0 : powered ? Whole(_field + seconds / _file.FieldSeconds) : _field;
@@ -216,7 +214,7 @@ public sealed class CandleSystem
                 _ => 0,
             };
         }
-        ship.SetGauge(PowerNames.CandleDraw, draw / _candles.Length);
+        ship.SetGauge(CandleNames.PowerPort.Draw, draw / _candles.Length);
         SetGauges(ship);
     }
 
@@ -246,10 +244,10 @@ public sealed class CandleSystem
         candle.Tripped ? CandleHold.Overheat
         : candle.Stage == CandleStage.Lit ? _field < 1 ? CandleHold.Field : CandleHold.None
         : !powered ? CandleHold.Power
-        : Read(ship, PowerNames.CandleBank) <= _bankFloor ? CandleHold.Banks
+        : Read(ship, CandleNames.PowerPort.Emptiest) <= _bankFloor ? CandleHold.Banks
         : _doors < 1 ? CandleHold.Doors
         : !_neon.IsOn ? CandleHold.Neon
-        : _tanks.Neon <= 0 ? CandleHold.Empty
+        : _left.Value <= 0 ? CandleHold.Empty
         : _field < 1 ? CandleHold.Field
         : CandleHold.None;
 
@@ -341,7 +339,7 @@ public sealed class CandleSystem
             ship.SetGauge(CandleNames.Density[i], candle.Density);
             ship.SetGauge(CandleNames.Kelvin[i], candle.Kelvin);
         }
-        double weight = _tanks.Mass * StandardGravity;
+        double weight = _mass.Value * StandardGravity;
         double share = paired > 0 ? (double)paired / _candles.Length : 1;
         ship.SetGauge(CandleNames.DoorsOpen, _doors);
         ship.SetGauge(CandleNames.FieldChecked, _field);
@@ -350,7 +348,7 @@ public sealed class CandleSystem
         ship.SetGauge(CandleNames.FlowNow, flow);
         ship.SetGauge(CandleNames.ThrustG, _thrust / weight);
         ship.SetGauge(CandleNames.FullG, _file.Thrust(1, FlowAt(1)) * share / weight);
-        ship.SetGauge(CandleNames.TankLasts, flow > 0 ? _tanks.Neon / flow : 0);
-        ship.SetGauge(CandleNames.ReserveLasts, flow > 0 ? Math.Min(_tanks.Neon, _tanks.File.Neon.Reserve) / flow : 0);
+        ship.SetGauge(CandleNames.TankLasts, flow > 0 ? _left.Value / flow : 0);
+        ship.SetGauge(CandleNames.ReserveLasts, flow > 0 ? Math.Min(_left.Value, Read(ship, TankNames.NeonReserve)) / flow : 0);
     }
 }

@@ -1,5 +1,4 @@
 using Encke.Base.Drive;
-using Encke.Base.Power;
 
 namespace Encke.Base.Pages;
 
@@ -61,7 +60,7 @@ internal sealed class TorchPanelPage : IDisplayPage
         bool lit = stage == TorchStage.Lit;
         double field = PowerFormat.Read(in ship, TorchNames.FieldUp);
         double warm = PowerFormat.Read(in ship, TorchNames.DriversWarm);
-        double tap = PowerFormat.Read(in ship, PowerNames.TorchTap);
+        double tap = PowerFormat.Read(in ship, TorchNames.PowerPort.Gives);
         bool pellets = PowerFormat.Read(in ship, TankNames.Pellets) > 0;
         bool feeds = pellets && ship.Knob(TorchNames.Feed) is { IsOn: true };
         bool armed = ship.Knob(TorchNames.Ignite) is { IsOn: true };
@@ -148,7 +147,7 @@ internal sealed class TorchPanelPage : IDisplayPage
             : hold != TorchHold.None || stage == TorchStage.Lighting ? Style.Warning
             : Style.Good;
         canvas.Text(Column(1), Guard + 8, status, 40, colour);
-        double rate = PowerFormat.Read(in ship, PowerNames.TorchRate);
+        double rate = PowerFormat.Read(in ship, TorchNames.Rate);
         canvas.Text(Right, Guard - 4, "PULSES", Label, Style.Dim);
         canvas.Text(Right, Guard + 20, $"{rate:F1} Hz", Figure, Style.Text);
         canvas.Line(Left, Doping - 10, canvas.Width - Left, Doping - 10, 2, Style.Dim);

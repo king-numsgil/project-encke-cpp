@@ -1,3 +1,5 @@
+using Encke.Base.Ports;
+
 namespace Encke.Base.Drive;
 
 /// <summary>What a candle is doing, as its gauge has it.</summary>
@@ -45,12 +47,20 @@ public enum CandleHold
 }
 
 /// <summary>
-/// The knobs that a ship with candles has, and the gauges that its
-/// <see cref="CandleSystem"/> sets, but for what the power goes by, which is among
-/// <see cref="Power.PowerNames"/>.
+/// The knobs that a ship with candles has, the gauges that its
+/// <see cref="CandleSystem"/> sets, and the ports that they are connected by.
 /// </summary>
 public static class CandleNames
 {
+    /// <summary>Their port to a bus, <c>candle</c>.</summary>
+    public static readonly PowerGauges PowerPort = new("candle");
+
+    /// <summary>Their port from the neon tank, <c>candle_neon</c>.</summary>
+    public static readonly PropellantGauges NeonPort = new("candle_neon");
+
+    /// <summary>The knob that the Vera Rubin's candles have for the breaker of their <see cref="PowerPort"/>, which the power panel shows.</summary>
+    public const string Breaker = "candle_power";
+
     /// <summary>
     /// How many there are, A to D around the ship. Each is across from the one two
     /// after it, or two before.
@@ -130,7 +140,7 @@ public static class CandleNames
     /// <summary>What each knob must be able to do, in order. <see cref="Flow"/> has numbers of the module's own.</summary>
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>
     [
-        (Power.PowerNames.Candles, ["OFF", "ON"]), (Lever, ["TORCH", "CANDLES"]), (Doors, ["SHUT", "OPEN"]), (Neon, ["OFF", "AUTO", "MANUAL"]), (Field, ["OFF", "ON"]),
+        (Lever, ["TORCH", "CANDLES"]), (Doors, ["SHUT", "OPEN"]), (Neon, ["OFF", "AUTO", "MANUAL"]), (Field, ["OFF", "ON"]),
         .. Candle.Select(n => (n, new[] { "OFF", "HEAT", "LIGHT" })),
     ];
 }

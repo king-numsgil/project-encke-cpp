@@ -105,7 +105,8 @@ A module brings everything that comes and goes with it, in the same words as a s
 `knobs`, `gauges`, `glows` and `pages`. The slot's `panel` names the ship's panel that its
 switches go on, and that gets a tab for each of its pages.
 [`modules/vera_rubin_candles.json`](../../mods/base/modules/vera_rubin_candles.json) has some
-of each. [Switches, gauges, and pages to touch](switches.md) is about what they are.
+of each. [Switches, gauges, and pages to touch](switches.md) is about what they are, and about
+`ports`, by which a module has power, cooling and propellant of the ship.
 
 A mod's own ship can borrow another's models. `base:` before a file takes it from
 the game's mod; without it, the file is the mod's own.

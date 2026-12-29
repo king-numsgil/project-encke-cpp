@@ -1,3 +1,4 @@
+using Encke.Base.Drive;
 using Encke.Base.Power;
 
 namespace Encke.Base.Pages;
@@ -61,7 +62,7 @@ internal sealed class PowerPanelPage : IDisplayPage
         {
             Load(canvas, SideB, avionicsB, SupplyOf(in ship, 1));
         }
-        if (ship.Knob(PowerNames.Candles) is { } candles)
+        if (ship.Knob(CandleNames.Breaker) is { } candles)
         {
             // They ask more than the cells ever give.
             Supply supply = SupplyOf(in ship, 1);
@@ -201,16 +202,16 @@ internal sealed class PowerPanelPage : IDisplayPage
     // what the tap gives back.
     private static void TorchLoad(DisplayCanvas canvas, in ShipInstruments ship, float y)
     {
-        if (ship.Knob(PowerNames.Torch) is not { } knob)
+        if (ship.Knob(TorchNames.Breaker) is not { } knob)
         {
             return;
         }
-        double start = PowerFormat.Read(in ship, PowerNames.TorchStart);
+        double start = PowerFormat.Read(in ship, TorchNames.StartPower);
         double limit = PowerFormat.Read(in ship, PowerNames.BusLimit[0]);
-        bool fine = limit >= start || PowerFormat.Read(in ship, PowerNames.TorchLit) > 0;
+        bool fine = limit >= start || PowerFormat.Read(in ship, TorchNames.Lit) > 0;
         canvas.Line(LoadRail, y + ButtonHeight / 2, LoadButtons, y + ButtonHeight / 2, Line, PowerFormat.ColourOf(SupplyOf(in ship, 0)));
         KnobButton.Toggle(canvas, LoadButtons, y, LoadWidth, ButtonHeight, Edge, 21, knob, fine ? Style.Good : Style.Warning);
-        double tap = PowerFormat.Read(in ship, PowerNames.TorchTap);
+        double tap = PowerFormat.Read(in ship, TorchNames.PowerPort.Gives);
         if (tap > 0)
         {
             canvas.Text(LoadButtons, y + ButtonHeight + 5, $"TAP {tap / 1e6:F0} MW", Label, Style.Good);

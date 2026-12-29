@@ -1,4 +1,5 @@
 using Encke.Base.Drive;
+using Encke.Base.Ports;
 
 namespace Encke.Tests;
 
@@ -101,7 +102,7 @@ public class TorchTests : VeraRubinTests
         Lever(1);
         Run(1);
         double before = Banks;
-        Assert.Equal(1e8, Read("torch_tap"));
+        Assert.Equal((1e8, 1e8), (Read("torch_gives"), Read("power_given")));
         Run(10);
         // But for the pumps, and what else she draws.
         Assert.InRange(Banks - before, 0.94e9, 1e9);
@@ -252,14 +253,16 @@ public class TorchTests : VeraRubinTests
     {
         TorchFile file = Built.Torch!;
         TanksFile tanks = Built.Tanks!;
-        void Refused(TorchFile with, TanksFile? burns, IReadOnlyList<KnobPlan> knobs, string complaint) =>
-            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => TorchSystem.Check(with, burns, Built.Power, knobs)).Message);
+        ShipPorts ports = Built.Ports;
+        void Refused(TorchFile with, ShipPorts by, IReadOnlyList<KnobPlan> knobs, string complaint) =>
+            Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => TorchSystem.Check(with, by, knobs)).Message);
         IReadOnlyList<KnobPlan> all = Built.Plan.Knobs!;
-        TorchSystem.Check(file, tanks, Built.Power, all);
-        Refused(file, null, all, "needs power and tanks");
-        Refused(file with { Heat = file.Heat with { MostHeld = 0 } }, tanks, all, "most_held must be over 0");
-        Refused(file, tanks, [.. all.Where(k => k.Name != "tap")], "a knob \"tap\" with the positions OFF, ON");
-        Refused(file, tanks, [.. all.Select(k => k.Name == "doping_ratio" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
+        TorchSystem.Check(file, ports, all);
+        Refused(file, new ShipPorts(), all, "a port \"torch\" for power, and one for heat");
+        Refused(file, new ShipPorts { Power = { ["torch"] = ports.Power["torch"] }, Heat = { ["torch"] = ports.Heat["torch"] } }, all, "the propellant ports");
+        Refused(file with { Heat = file.Heat with { PulseHeat = 0 } }, ports, all, "pulse_heat must be over 0");
+        Refused(file, ports, [.. all.Where(k => k.Name != "tap")], "a knob \"tap\" with the positions OFF, ON");
+        Refused(file, ports, [.. all.Select(k => k.Name == "doping_ratio" ? k with { Positions = ["1", "much"] } : k)], "whose positions are numbers");
 
         ShipTanks.Check(tanks, 700000);
         void RefusedTanks(TanksFile with, double mass, string complaint) =>

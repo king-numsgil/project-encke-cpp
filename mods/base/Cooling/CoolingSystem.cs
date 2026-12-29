@@ -1,12 +1,12 @@
-using Encke.Base.Drive;
+using Encke.Base.Ports;
 using Encke.Base.Power;
 
 namespace Encke.Base.Cooling;
 
 /// <summary>
-/// The cooling of one ship: two loops of lithium that take the torch's heat to the hull,
-/// which radiates it. It reads the ship's knobs, sets its gauges, and turns a pump off
-/// itself when it trips.
+/// The cooling of one ship: two loops of lithium that take the torch's heat, and that of
+/// whatever else has a port here, to the hull, which radiates it. It reads the ship's
+/// knobs, sets its gauges, and turns a pump off itself when it trips.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -16,7 +16,7 @@ namespace Encke.Base.Cooling;
 /// </para>
 /// <para>
 /// One pump on each loop is enough for the torch's cruise, and both for its boost. What
-/// the loops cannot carry stays in the torch, which trips once it holds too much. What
+/// the loops cannot carry stays where it was made, which trips once it holds too much. What
 /// they do carry heats the hull until that radiates as much, so the hull takes its time.
 /// </para>
 /// <para>
@@ -47,14 +47,20 @@ public sealed class CoolingSystem
         public double Draw;
     }
 
+    // Something that makes heat, and what it holds of that, in joules.
+    private sealed class Port(string name, HeatPortFile file)
+    {
+        public HeatGauges Gauges { get; } = new(name);
+        public double MostHeld { get; } = file.MostHeld;
+        public double Makes;
+        public double Held;
+        public bool Tripped;
+    }
+
     private readonly CoolingFile _file;
-    private readonly TorchHeatFile? _torch;
     private readonly Loop[] _loops;
     private readonly Pump[] _pumps;
-
-    // What the torch holds, in joules.
-    private double _held;
-    private bool _torchTripped;
+    private readonly Port[] _ports;
 
     // Whether it has its knobs, which the first tick finds.
     private bool _found;
@@ -62,13 +68,21 @@ public sealed class CoolingSystem
 
     /// <summary>A cold one, as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
-    /// <param name="torch">The heat to be rid of, or null on a ship without a torch.</param>
-    public CoolingSystem(CoolingFile file, TorchHeatFile? torch)
+    /// <param name="ports">What puts its heat into it, by name.</param>
+    public CoolingSystem(CoolingFile file, IEnumerable<KeyValuePair<string, HeatPortFile>> ports)
     {
         _file = file;
-        _torch = torch;
+        _ports = [.. ports.Select(p => new Port(p.Key, p.Value))];
         _loops = [.. CoolingNames.Heater.Select(_ => new Loop { Lithium = file.Lithium.Cold, Hull = file.Lithium.Cold })];
         _pumps = [.. CoolingNames.Pump.Select(_ => new Pump())];
+    }
+
+    /// <summary>Adds what the heaters and the pumps draw by, a port on each bus. The cells may feed them, and are soon too weak for it.</summary>
+    /// <param name="ports">The ship's.</param>
+    public static void AddPorts(ShipPorts ports)
+    {
+        ports.Power.Add("cooling_a", new PowerPortFile(PowerBus.A, Cells: true));
+        ports.Power.Add("cooling_b", new PowerPortFile(PowerBus.B, Cells: true));
     }
 
     /// <summary>Whether a ship's file makes sense: the numbers, and the knobs it has to have.</summary>
@@ -118,7 +132,7 @@ public sealed class CoolingSystem
         }
     }
 
-    private static bool Live(SimShip ship, int bus) => ship.Gauge(PowerNames.BusSupply[bus])!.Value > 0;
+    private static bool Live(SimShip ship, int bus) => ship.Gauge(CoolingNames.PowerPort[bus].Feed)!.Value > 0;
 
     /// <summary>Goes on by a tick of the <see cref="SystemClock"/>, after the ship's <see cref="PowerSystem"/>.</summary>
     /// <param name="ship">The same ship every time, one with power.</param>
@@ -136,7 +150,10 @@ public sealed class CoolingSystem
             {
                 pump.Tripped = false;
             }
-            _torchTripped = false;
+            foreach (Port port in _ports)
+            {
+                port.Tripped = false;
+            }
             ship.Turn(_reset, "OFF");
         }
 
@@ -154,7 +171,7 @@ public sealed class CoolingSystem
         }
         for (int i = 0; i < draw.Length; ++i)
         {
-            ship.SetGauge(PowerNames.BusCooling[i], draw[i]);
+            ship.SetGauge(CoolingNames.PowerPort[i].Draw, draw[i]);
         }
         SetGauges(ship);
     }
@@ -190,23 +207,32 @@ public sealed class CoolingSystem
         }
     }
 
-    // The torch's heat into the loops, as evenly as they can take it, with what is left
-    // staying in the torch.
+    // The heat of every port into the loops, as evenly as those can take it, with what is
+    // left staying where it was made.
     private void CarryHeat(SimShip ship, double seconds)
     {
-        bool burns = ship.Gauge(PowerNames.TorchLit)!.Value > 0;
-        double rate = ship.Gauge(PowerNames.TorchRate)!.Value;
-        _held += (burns && _torch is not null ? rate * _torch.PulseHeat + _torch.SteadyHeat : 0) * seconds;
+        double held = 0;
+        foreach (Port port in _ports)
+        {
+            port.Makes = Math.Max(0, ship.Gauge(port.Gauges.Makes)!.Value);
+            port.Held += port.Makes * seconds;
+            held += port.Held;
+        }
 
-        double asked = _held / seconds;
+        double asked = held / seconds;
         double first = Math.Min(asked / 2, _loops[0].Most);
         _loops[1].Carries = Math.Min(asked - first, _loops[1].Most);
         _loops[0].Carries = Math.Min(asked - _loops[1].Carries, _loops[0].Most);
-        _held = Math.Max(0, _held - (_loops[0].Carries + _loops[1].Carries) * seconds);
-        if (_torch is not null && _held >= _torch.MostHeld)
+        double carried = (_loops[0].Carries + _loops[1].Carries) * seconds;
+        foreach (Port port in _ports)
         {
-            _held = _torch.MostHeld;
-            _torchTripped = true;
+            // Each is rid of its part of what they hold together.
+            port.Held = Math.Max(0, port.Held - (held > 0 ? port.Held / held * carried : 0));
+            if (port.Held >= port.MostHeld)
+            {
+                port.Held = port.MostHeld;
+                port.Tripped = true;
+            }
         }
 
         // A pump works harder with the square of what it moves.
@@ -269,11 +295,16 @@ public sealed class CoolingSystem
         }
         ship.SetGauge(CoolingNames.HullLimit, _file.Hull.Limit);
         ship.SetGauge(CoolingNames.HullDanger, _file.Hull.Danger);
-        if (_torch is not null)
+        foreach (Port port in _ports)
         {
-            ship.SetGauge(CoolingNames.CooledRate, Math.Max(0, (most - _torch.SteadyHeat) / _torch.PulseHeat));
-            ship.SetGauge(CoolingNames.TorchHeat, _held / _torch.MostHeld);
-            ship.SetGauge(CoolingNames.TorchTrip, _torchTripped ? 1 : 0);
+            double others = 0;
+            foreach (Port other in _ports)
+            {
+                others += other == port ? 0 : other.Makes;
+            }
+            ship.SetGauge(port.Gauges.Cooled, Math.Max(0, most - others));
+            ship.SetGauge(port.Gauges.Held, port.Held / port.MostHeld);
+            ship.SetGauge(port.Gauges.Trip, port.Tripped ? 1 : 0);
         }
     }
 }

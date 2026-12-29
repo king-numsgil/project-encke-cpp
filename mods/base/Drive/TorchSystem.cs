@@ -1,13 +1,15 @@
 using System.Globalization;
 using Encke.Base.Cooling;
 using Encke.Base.Flight;
+using Encke.Base.Ports;
 using Encke.Base.Power;
 
 namespace Encke.Base.Drive;
 
 /// <summary>
 /// The torch of one ship: its start, what it burns, and the thrust that comes of it. It
-/// reads the ship's knobs and the pilot's lever, and sets its gauges.
+/// reads the ship's knobs and the pilot's lever, and sets its gauges. All else it has of
+/// the ship goes through its ports: power, cooling, neon and pellets.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,7 +32,6 @@ public sealed class TorchSystem
     private const double StandardGravity = 9.80665;
 
     private readonly TorchFile _file;
-    private readonly ShipTanks _tanks;
 
     // 0 to 1.
     private double _field;
@@ -49,10 +50,14 @@ public sealed class TorchSystem
     private double _rate;
     private double _ratio;
 
-    // Since the last tick.
-    private double _pulses;
+    // Since the game began, in kilograms.
+    private double _neonUsed;
+    private double _pelletsUsed;
 
     private bool _found;
+    private Gauge _mass = null!;
+    private Gauge _neonLeft = null!;
+    private Gauge _pelletsLeft = null!;
     private Knob _fieldKnob = null!;
     private Knob _feed = null!;
     private Knob _driversKnob = null!;
@@ -68,20 +73,14 @@ public sealed class TorchSystem
 
     /// <summary>A cold one, as the game begins.</summary>
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
-    /// <param name="tanks">What it burns, whose file is checked likewise.</param>
-    public TorchSystem(TorchFile file, ShipTanks tanks)
-    {
-        _file = file;
-        _tanks = tanks;
-    }
+    public TorchSystem(TorchFile file) => _file = file;
 
-    /// <summary>Whether a ship's files make sense: the numbers, and the knobs it has to have.</summary>
+    /// <summary>Whether a ship's files make sense: the numbers, and the ports and knobs it has to have.</summary>
     /// <param name="file">Its torch.</param>
-    /// <param name="tanks">Its tanks, or null for none.</param>
-    /// <param name="power">Its power, or null for none.</param>
+    /// <param name="ports">All of its ports.</param>
     /// <param name="knobs">All of its knobs.</param>
     /// <exception cref="InvalidDataException">They do not.</exception>
-    public static void Check(TorchFile file, TanksFile? tanks, PowerFile? power, IReadOnlyList<KnobPlan> knobs)
+    public static void Check(TorchFile file, ShipPorts ports, IReadOnlyList<KnobPlan> knobs)
     {
         void Require(bool fine, string what)
         {
@@ -90,16 +89,14 @@ public sealed class TorchSystem
                 throw new InvalidDataException($"its torch makes no sense: {what}");
             }
         }
-        if (tanks is null || power is null)
-        {
-            throw new InvalidDataException("its torch needs power and tanks");
-        }
+        Require(ports.Power.ContainsKey("torch") && ports.Heat.ContainsKey("torch"), "it needs a port \"torch\" for power, and one for heat");
+        Require(ports.Propellant.GetValueOrDefault("torch_neon") is { Tank: Tank.Neon } && ports.Propellant.GetValueOrDefault("torch_pellets") is { Tank: Tank.Pellets },
+            "it needs the propellant ports \"torch_neon\" and \"torch_pellets\", each from its tank");
         Require(file.Pellet > 0 && file.Exhaust > 0, "its pellet and exhaust must be over 0");
         Require(file.Rate > 0 && file.BoostRate >= file.Rate, "its rate must be over 0, and its boost_rate no less");
         Require(file.PulseEnergy > 0 && file.LightPulses > 0 && file.TapSpare >= 0, "its pulse_energy and light_pulses must be over 0, and its tap_spare not under it");
         Require(file.AutoG >= 0, "its auto_g cannot be under 0");
-        Require(file.Heat.PulseHeat > 0 && file.Heat.SteadyHeat >= 0 && file.Heat.MostHeld > 0,
-            "its heat's pulse_heat and most_held must be over 0, and its steady_heat not under it");
+        Require(file.Heat.PulseHeat > 0 && file.Heat.SteadyHeat >= 0, "its heat's pulse_heat must be over 0, and its steady_heat not under it");
         foreach (WarmUpFile part in (WarmUpFile[])[file.Field, file.Drivers])
         {
             Require(part.Seconds > 0 && part.CoolSeconds > 0 && part.Power >= 0, "its field and its drivers need times over 0, and a power that is not under 0");
@@ -126,13 +123,14 @@ public sealed class TorchSystem
     {
         Find(ship);
         Answer(ship, in controls, seconds);
-        _pulses += _rate * seconds;
+        double pellets = _rate * seconds * _file.Pellet;
+        _pelletsUsed += pellets;
+        _neonUsed += pellets * _ratio;
         Tell(ship);
-        double mass = _tanks.Mass;
-        return new MainDrive(_file.Thrust(_rate, _ratio) / mass, mass);
+        return new MainDrive(_file.Thrust(_rate, _ratio) / _mass.Value, _mass.Value);
     }
 
-    // Its knobs, the first time.
+    // Its knobs, and the gauges it reads most, the first time.
     private void Find(SimShip ship)
     {
         if (_found)
@@ -153,6 +151,9 @@ public sealed class TorchSystem
         _dopingRatio = Named(TorchNames.DopingRatio);
         _ratios = [.. _dopingRatio.Positions.Select(p => Number(p)!.Value)];
         _lever = ship.Knob(CandleNames.Lever);
+        _mass = ship.Gauge(TankNames.ShipMass)!;
+        _neonLeft = ship.Gauge(TorchNames.NeonPort.Left)!;
+        _pelletsLeft = ship.Gauge(TorchNames.PelletsPort.Left)!;
     }
 
     /// <summary>The number that a knob's position is named, or null for one that is not a number.</summary>
@@ -202,15 +203,15 @@ public sealed class TorchSystem
     // In the order of the panel, more or less, so that what it says is what to do next.
     private TorchHold FindHold(SimShip ship)
     {
-        double feed = Read(ship, PowerNames.TorchFeed);
-        double banks = Read(ship, PowerNames.TorchBanks);
+        double feed = Read(ship, TorchNames.PowerPort.Feed);
+        double banks = Read(ship, TorchNames.PowerPort.Banks);
         TorchHold hold =
             _wrecked ? TorchHold.Bell
-            : Read(ship, CoolingNames.TorchTrip) > 0 ? TorchHold.Overheat
+            : Read(ship, TorchNames.HeatPort.Trip) > 0 ? TorchHold.Overheat
             : feed <= 0 ? TorchHold.Power
             : _field < 1 && _override.Position != "OVERRIDE" ? TorchHold.Field
             : !_feed.IsOn ? TorchHold.Feed
-            : _tanks.Pellets <= 0 ? TorchHold.Pellets
+            : _pelletsLeft.Value <= 0 ? TorchHold.Pellets
             : _drivers < 1 ? TorchHold.Drivers
             : !_ignite.IsOn ? TorchHold.Ignite
             : _lever is { IsOn: true } ? TorchHold.Candles
@@ -229,9 +230,8 @@ public sealed class TorchSystem
         {
             return TorchHold.None;
         }
-        // A ship without cooling has no such gauge, and a torch that stays cool.
         return _waits ? _forTap && !_tap.IsOn ? TorchHold.Tap : TorchHold.Lever
-            : ship.Gauge(CoolingNames.CooledRate) is { Value: <= 0 } ? TorchHold.Coolant
+            : Read(ship, TorchNames.CooledRate) <= 0 ? TorchHold.Coolant
             : feed < _file.DriverPower ? TorchHold.Banks
             : banks < _file.LightEnergy ? TorchHold.Charge
             : TorchHold.None;
@@ -239,17 +239,15 @@ public sealed class TorchSystem
 
     /// <summary>
     /// Goes on by a tick of the <see cref="SystemClock"/>, after the ship's
-    /// <see cref="PowerSystem"/>, its <see cref="CoolingSystem"/> and its
-    /// <see cref="CandleSystem"/>: what it burned
-    /// since the last, its field, its drivers and the neon.
+    /// <see cref="ShipTanks"/>, its <see cref="PowerSystem"/> and its
+    /// <see cref="CoolingSystem"/>: its field, its drivers and the neon.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
     /// <param name="seconds">How long the tick is.</param>
     public void Tick(SimShip ship, double seconds)
     {
         Find(ship);
-        Burn();
-        bool powered = Read(ship, PowerNames.TorchFeed) > 0;
+        bool powered = Read(ship, TorchNames.PowerPort.Feed) > 0;
         _field = Move(_field, powered && _fieldKnob.IsOn, _file.Field, seconds);
         _drivers = Move(_drivers, powered && _driversKnob.IsOn, _file.Drivers, seconds);
         _ratio = FindRatio();
@@ -259,25 +257,17 @@ public sealed class TorchSystem
         ship.SetGauge(TorchNames.FieldUp, _field);
         ship.SetGauge(TorchNames.DriversWarm, _drivers);
         ship.SetGauge(TorchNames.Ratio, _ratio);
-        ship.SetGauge(TorchNames.FullG, _file.Thrust(_file.Rate, _ratio) / _tanks.Mass / StandardGravity);
-        ship.SetGauge(TorchNames.Lasts, Math.Min(_tanks.Pellets / flow, _ratio > 0 ? _tanks.NeonOverReserve / (flow * _ratio) : double.MaxValue));
-        ship.SetGauge(TorchNames.Lights, Math.Floor(Read(ship, PowerNames.TorchBanks) / _file.LightEnergy));
-        ship.SetGauge(PowerNames.TorchStart, _file.DriverPower);
-    }
-
-    // What the pulses since the last tick have burned.
-    private void Burn()
-    {
-        double pellets = Math.Min(_pulses * _file.Pellet, _tanks.Pellets);
-        _tanks.TakeNeon(Math.Min(pellets * _ratio, _tanks.NeonOverReserve));
-        _tanks.TakePellets(pellets);
-        _pulses = 0;
+        ship.SetGauge(TorchNames.FullG, _file.Thrust(_file.Rate, _ratio) / _mass.Value / StandardGravity);
+        ship.SetGauge(TorchNames.Lasts, Math.Min(_pelletsLeft.Value / flow, _ratio > 0 ? _neonLeft.Value / (flow * _ratio) : double.MaxValue));
+        ship.SetGauge(TorchNames.Lights, Math.Floor(Read(ship, TorchNames.PowerPort.Banks) / _file.LightEnergy));
+        ship.SetGauge(TorchNames.StartPower, _file.DriverPower);
+        ship.SetGauge(TorchNames.CooledRate, Math.Max(0, (Read(ship, TorchNames.HeatPort.Cooled) - _file.Heat.SteadyHeat) / _file.Heat.PulseHeat));
     }
 
     // AUTO goes by what the ship weighs now, and never over the last that can be set by hand.
-    private double FindRatio() => _tanks.NeonOverReserve <= 0 ? 0 : _doping.Position switch
+    private double FindRatio() => _neonLeft.Value <= 0 ? 0 : _doping.Position switch
     {
-        "AUTO" => Math.Min(_file.RatioFor(_file.AutoG * StandardGravity * _tanks.Mass), _ratios[^1]),
+        "AUTO" => Math.Min(_file.RatioFor(_file.AutoG * StandardGravity * _mass.Value), _ratios[^1]),
         "MANUAL" => _ratios[_dopingRatio.Index],
         _ => 0,
     };
@@ -292,13 +282,16 @@ public sealed class TorchSystem
     // What the other systems go by, each step, since the lever may move in any.
     private void Tell(SimShip ship)
     {
-        bool powered = Read(ship, PowerNames.TorchFeed) > 0;
+        bool powered = Read(ship, TorchNames.PowerPort.Feed) > 0;
         double draw = (powered && _fieldKnob.IsOn ? _file.Field.Power : 0) + (powered && _driversKnob.IsOn ? _file.Drivers.Power : 0);
         draw += _stage == TorchStage.Lighting ? _file.DriverPower : _tap.IsOn ? 0 : _rate * _file.PulseEnergy;
-        ship.SetGauge(PowerNames.TorchDraw, draw);
-        ship.SetGauge(PowerNames.TorchTap, _tap.IsOn ? _rate * _file.TapSpare : 0);
-        ship.SetGauge(PowerNames.TorchLit, _stage == TorchStage.Lit ? 1 : 0);
-        ship.SetGauge(PowerNames.TorchRate, _rate);
+        ship.SetGauge(TorchNames.PowerPort.Draw, draw);
+        ship.SetGauge(TorchNames.PowerPort.Gives, _tap.IsOn ? _rate * _file.TapSpare : 0);
+        ship.SetGauge(TorchNames.HeatPort.Makes, _stage == TorchStage.Lit ? _rate * _file.Heat.PulseHeat + _file.Heat.SteadyHeat : 0);
+        ship.SetGauge(TorchNames.NeonPort.Used, _neonUsed);
+        ship.SetGauge(TorchNames.PelletsPort.Used, _pelletsUsed);
+        ship.SetGauge(TorchNames.Lit, _stage == TorchStage.Lit ? 1 : 0);
+        ship.SetGauge(TorchNames.Rate, _rate);
         ship.SetGauge(TorchNames.Stage, (int)_stage);
         ship.SetGauge(TorchNames.Hold, (int)_hold);
     }

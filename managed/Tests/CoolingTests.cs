@@ -204,7 +204,7 @@ public class CoolingTests : VeraRubinTests
         }
         Press("loop_1", "HEAT");
         Assert.Equal(("OFF", (double)Trip.Overload), (Position("bus_a"), Read("bus_a_trip")));
-        Assert.Equal(0, Read("bus_a_cooling"));
+        Assert.Equal(0, Read("cooling_a_draw"));
     }
 
     [Fact]

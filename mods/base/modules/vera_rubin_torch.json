@@ -7,6 +7,29 @@
     // Counted in the ship's.
     "mass": 0,
 
+    // What connects it to the ship. The torch needs all four, by these names.
+    "ports": {
+        // To a bus: "a" or "b". "breaker" is the knob that connects it. Its lasers draw on
+        // this, and its tap gives to it.
+        "power": {
+            "torch": { "bus": "a", "breaker": "torch_power" }
+        },
+
+        // Into the lithium loops. What they do not take stays in the torch, and at
+        // "most_held", in joules, it trips: in 3 seconds from full thrust with no pump
+        // running, and in 14 with one loop on both its pumps.
+        "heat": {
+            "torch": { "most_held": 2.0e9 }
+        },
+
+        // From the tanks. With "reserve": true one may take what a tank keeps for landing
+        // on. These leave that alone.
+        "propellant": {
+            "torch_neon":    { "tank": "neon" },
+            "torch_pellets": { "tank": "pellets" }
+        }
+    },
+
     // Kilograms, metres, joules, watts and seconds.
     "torch": {
         // It bursts "rate" pellets a second with the lever full, and "boost_rate" while
@@ -39,11 +62,8 @@
         "field": { "seconds": 5, "cool_seconds": 1, "power": 5.0e5 },
         "drivers": { "seconds": 10, "cool_seconds": 60, "power": 1.0e6 },
 
-        // The heat that each pulse leaves behind, with "steady_heat" on top while it
-        // burns. What the ship's cooling does not take stays in it, and at "most_held" it
-        // trips: in 3 seconds from full thrust with no pump running, and in 14 with one
-        // loop on both its pumps.
-        "heat": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7, "most_held": 2.0e9 }
+        // The heat that each pulse leaves behind, with "steady_heat" on top while it burns.
+        "heat": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7 }
     },
 
     // Its switches, which it has to have all of, with these positions. "torch_power" is its

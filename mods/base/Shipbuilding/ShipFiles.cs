@@ -1,6 +1,7 @@
 using Encke.Base.Cooling;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
+using Encke.Base.Ports;
 using Encke.Base.Power;
 
 namespace Encke.Base.Shipbuilding;
@@ -88,16 +89,17 @@ public sealed record SlotFile(string Fits, Vec3 At, string? Panel = null);
 /// <param name="Mass">In kilograms, or 0 for one whose mass is counted in the ship's.</param>
 /// <param name="Models">What it is made from, by a name of its own, or none for one that is part of the ship's own models.</param>
 /// <param name="Flight">What its thrusters can do, if it has any, and a main drive that asks for nothing. Exactly one module of a ship that flies has it.</param>
-/// <param name="Torch">A main drive that is simulated, if it is one. It goes on a ship with power and tanks.</param>
-/// <param name="Candles">Landing engines, if it has any. They go on a ship with power and tanks.</param>
+/// <param name="Torch">A main drive that is simulated, if it is one. It needs ports of every kind.</param>
+/// <param name="Candles">Landing engines, if it has any. They need ports for power and propellant.</param>
 /// <param name="Knobs">The switches it brings, by a name that no other of the ship has, or none.</param>
 /// <param name="Gauges">Gauges besides its engines', by name, which a mod's system sets, or none.</param>
 /// <param name="Glows">Its materials that glow by how hot they are, in its own models or the ship's, or none.</param>
 /// <param name="Pages">The pages it brings, each a tab on the panel of its slot, or none.</param>
+/// <param name="Ports">What it takes from the ship and gives her, or none.</param>
 public sealed record ModuleFile(
     string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null, TorchFile? Torch = null,
     CandlesFile? Candles = null, OrderedDictionary<string, KnobFile>? Knobs = null, string[]? Gauges = null,
-    OrderedDictionary<string, GlowFile>? Glows = null, string[]? Pages = null);
+    OrderedDictionary<string, GlowFile>? Glows = null, string[]? Pages = null, PortsFile? Ports = null);
 
 /// <summary>A glTF file that a ship or a module is made from.</summary>
 /// <param name="File">The file: the mod's own, or another's with its id before it.</param>
