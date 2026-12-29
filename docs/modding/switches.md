@@ -125,6 +125,8 @@ a system that ignores `_feed`, `_trip` or `_left`: that is yours to do.
 - A ship without power, cooling or tanks cannot have a module with a port to them, and the game
   stops and says so.
 
+[Equipment that runs on the ship](modules.md) builds a reactor on two of them.
+
 `PowerGauges`, `HeatGauges` and `PropellantGauges`, in `mods/base/Ports`, have these names for a
 mod that uses the game's code. Make one once and keep it, since making it makes strings.
 

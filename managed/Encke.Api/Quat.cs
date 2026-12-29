@@ -49,6 +49,9 @@ public readonly record struct Quat(double W, double X, double Y, double Z)
         return new Quat(turned.W / length, turned.X / length, turned.Y / length, turned.Z / length);
     }
 
+    /// <summary>The same rotation the other way: from the frame it goes to back to the one it goes from. For one of length 1.</summary>
+    public Quat Inverse => new(W, -X, -Y, -Z);
+
     /// <summary>A direction or an offset, turned.</summary>
     /// <param name="v">In the frame it goes from.</param>
     /// <returns>The same in the frame it goes to.</returns>

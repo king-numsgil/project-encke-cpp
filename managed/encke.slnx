@@ -10,9 +10,12 @@
         <Project Path="../mods/base/Encke.Base.csproj" />
     </Folder>
     <Folder Name="/examples/">
+        <Project Path="../docs/modding/examples/dimmer/Dimmer.csproj" />
         <Project Path="../docs/modding/examples/gauge/Gauge.csproj" />
         <Project Path="../docs/modding/examples/hello/Hello.csproj" />
         <Project Path="../docs/modding/examples/horn/Horn.csproj" />
         <Project Path="../docs/modding/examples/polite/Polite.csproj" />
+        <Project Path="../docs/modding/examples/prograde/Prograde.csproj" />
+        <Project Path="../docs/modding/examples/reactor/Reactor.csproj" />
     </Folder>
 </Solution>

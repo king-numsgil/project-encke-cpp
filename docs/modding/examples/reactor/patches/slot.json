@@ -1,0 +1,12 @@
+// A slot for it, on the Vera Rubin. Its page goes on the pilot's right control panel, a
+// tab after the torch's and the candles'.
+{
+    "target": "base:ships/vera_rubin.json",
+    "changes": [
+        {
+            "op": "add",
+            "path": "/slots/reactor_bay",
+            "value": { "fits": "reactor_bay", "at": [0, 0, 0], "panel": "pilot_control_right" }
+        }
+    ]
+}

@@ -1,0 +1,31 @@
+// The reactor, as the ship has it. What it does is in ReactorMod.cs, and by which figures
+// in config/plant.json.
+{
+    "name": "Small reactor",
+    "fits": "reactor_bay",
+
+    // Kilograms, on top of the ship's.
+    "mass": 8000,
+
+    // Both called "reactor", so their gauges are reactor_draw, reactor_makes and so on.
+    "ports": {
+        "power": {
+            "reactor": { "bus": "b", "breaker": "reactor_breaker" }
+        },
+
+        // 4 MW with nothing to take it: 30 seconds.
+        "heat": {
+            "reactor": { "most_held": 1.2e8 }
+        }
+    },
+
+    "knobs": {
+        "reactor_breaker": { "label": "BREAKER", "positions": ["OFF", "ON"], "start": "OFF" },
+        "reactor_run":     { "label": "RUN",     "positions": ["OFF", "ON"], "start": "OFF" }
+    },
+
+    // Besides those of its ports: how far its start is, 0 to 1.
+    "gauges": ["reactor_started"],
+
+    "pages": ["reactor:reactor"]
+}

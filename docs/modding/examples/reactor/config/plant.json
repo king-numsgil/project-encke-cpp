@@ -1,0 +1,13 @@
+// The reactor's tuning values, read as a game begins. Watts and seconds.
+{
+    // What starting it takes from the bank behind bus B, and for how long: 40 MJ.
+    "start_power": 2.0e6,
+    "start_seconds": 20,
+
+    // What it gives the bus once it runs. The ship takes 0.2 MW, and a pump 0.5 at the
+    // least: anything much smaller would not pay for its own cooling.
+    "gives": 2.0e6,
+
+    // The heat it makes meanwhile. One pump carries some ninety times as much.
+    "heat": 4.0e6
+}

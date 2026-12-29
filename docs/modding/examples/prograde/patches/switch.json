@@ -1,0 +1,13 @@
+// Its switch, on the Vera Rubin's right armrest at the pilot's seat. The panel's page
+// draws a row for each knob on the list, so the mod needs no page of its own.
+{
+    "target": "base:ships/vera_rubin.json",
+    "changes": [
+        {
+            "op": "add",
+            "path": "/knobs/prograde_hold",
+            "value": { "label": "PROGRADE", "positions": ["OFF", "HOLD"], "start": "OFF" }
+        },
+        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "prograde_hold" }
+    ]
+}

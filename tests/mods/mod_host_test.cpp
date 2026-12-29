@@ -106,13 +106,14 @@ namespace encke::mods
         };
 
         // Displays at the pilot's seat and one at the copilot's, and the
-        // pilot's left armrest and control panel.
-        constexpr array<wire::DisplayInfo, 5> kDisplays{{
+        // pilot's left armrest and both control panels.
+        constexpr array<wire::DisplayInfo, 6> kDisplays{{
             {.name = "pilot_mfd_left", .name_length = 14, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_mfd_centre", .name_length = 16, .width = 768.0f, .height = 512.0f},
             {.name = "copilot_mfd_left", .name_length = 16, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f},
             {.name = "pilot_control_left", .name_length = 18, .width = 717.0f, .height = 512.0f},
+            {.name = "pilot_control_right", .name_length = 19, .width = 717.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -692,6 +693,130 @@ namespace encke::mods
         REQUIRE(flown.input(host));
         REQUIRE(flown.run(host, 32));
         CHECK(std::abs(flown.ship.acceleration_y - 1.5 * 9.80665) < 1e-3);
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a mod's reactor runs on the ship's ports, and stops for want of cooling", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        REQUIRE(Flown::begin(host));
+
+        // Its page is the third tab of the right panel, after the torch's and the candles'.
+        REQUIRE(host.show_page("pilot_control_right", "reactor:reactor"));
+        Flown      flown;
+        auto const page = [&] { return Frame{host, 0.0}.text(5); };
+        REQUIRE(flown.avionics(host));
+        CHECK(page().contains("NO BANK ON BUS B"));
+
+        // It does not start without one, nor with its breaker open.
+        REQUIRE(host.turn_knob("reactor_run", "ON"));
+        REQUIRE(flown.run(host, 60));
+        CHECK(page().contains("NO BANK ON BUS B"));
+        REQUIRE((host.turn_knob("bus_b", "ON") && host.turn_knob("bank_2", "PRE") && host.turn_knob("loop_1", "HEAT")));
+        REQUIRE(flown.run(host, 32 * 60));
+        REQUIRE((host.turn_knob("bank_2", "ON") && host.turn_knob("pump_1", "ON") && host.turn_knob("bus_tie", "SHUT")));
+        REQUIRE(flown.run(host, 60));
+        CHECK(page().contains("NO BANK ON BUS B"));
+
+        // Twenty seconds on the banks, and then it carries the ship.
+        REQUIRE(host.turn_knob("reactor_breaker", "ON"));
+        REQUIRE(flown.run(host, 19 * 60));
+        CHECK(page().contains("STARTING"));
+        CHECK_FALSE(Frame{host, 0.0}.text(4).contains("ON TAP"));
+        REQUIRE(flown.run(host, 2 * 60));
+        CHECK(page().contains("RUNNING"));
+        CHECK(page().contains("2.0 MW"));
+        CHECK(Frame{host, 0.0}.text(4).contains("ON TAP"));
+
+        // A minute later its heat has all gone.
+        REQUIRE(flown.run(host, 60 * 60));
+        CHECK(page().contains("RUNNING"));
+        CHECK(page().contains("HEAT0%"));
+
+        // Without the pump it has thirty seconds, and then stays off until RESET.
+        REQUIRE(host.turn_knob("pump_1", "OFF"));
+        REQUIRE(flown.run(host, 28 * 60));
+        CHECK(page().contains("RUNNING"));
+        REQUIRE(flown.run(host, 4 * 60));
+        CHECK(page().contains("OVERHEATED"));
+        REQUIRE(host.turn_knob("reactor_run", "ON"));
+        REQUIRE(flown.run(host, 60));
+        CHECK(page().contains("OVERHEATED"));
+        REQUIRE(host.turn_knob("pump_1", "ON"));
+        REQUIRE(flown.run(host, 60));
+        REQUIRE(host.turn_knob("cooling_reset", "RESET"));
+        REQUIRE(flown.tick(host));
+        CHECK(page().contains("READY"));
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a mod's autopilot turns the game's ship, until the pilot moves the stick", "[mods][flight]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        for (f64vec3 const velocity : {f64vec3{0.0, 0.0, 100.0}, f64vec3{30.0, -100.0, 20.0}, f64vec3{0.0, -100.0, 0.0}})
+        {
+            CAPTURE(velocity.x, velocity.y, velocity.z);
+            REQUIRE(Flown::begin(host));
+            Flown flown;
+            flown.ship.velocity_x = velocity.x;
+            flown.ship.velocity_y = velocity.y;
+            flown.ship.velocity_z = velocity.z;
+
+            // The engine's part: she turns as she was told to.
+            f64quat    rotation{1.0, 0.0, 0.0, 0.0};
+            auto const run = [&](int count) {
+                bool fine = true;
+                for (int step = 0; step < count; ++step)
+                {
+                    flown.ship.rotation_w = rotation.w;
+                    flown.ship.rotation_x = rotation.x;
+                    flown.ship.rotation_y = rotation.y;
+                    flown.ship.rotation_z = rotation.z;
+                    fine                  = fine && flown.step(host);
+                    f64vec3 const spin{flown.ship.spin_x, flown.ship.spin_y, flown.ship.spin_z};
+                    f64 const     angle = glm::length(spin) / 60.0;
+                    if (angle > 0.0)
+                    {
+                        rotation = glm::normalize(rotation * glm::angleAxis(angle, glm::normalize(spin)));
+                    }
+                }
+                return fine;
+            };
+            auto const off = [&] {
+                return 1.0 - glm::dot(rotation * f64vec3{0.0, 1.0, 0.0}, glm::normalize(velocity));
+            };
+
+            // Nothing without avionics, and it does not wait for them either.
+            REQUIRE(host.turn_knob("prograde_hold", "HOLD"));
+            REQUIRE(run(60));
+            CHECK(rotation == f64quat{1.0, 0.0, 0.0, 0.0});
+            REQUIRE(flown.avionics(host));
+            REQUIRE(run(60));
+            CHECK(rotation == f64quat{1.0, 0.0, 0.0, 0.0});
+
+            // Half a turn takes her fifteen seconds at the best, and it a few more.
+            REQUIRE(flown.input(host));
+            REQUIRE(host.turn_knob("prograde_hold", "HOLD"));
+            REQUIRE(run(22 * 60));
+            CHECK(off() < 1e-5);
+            REQUIRE(run(10 * 60));
+            CHECK(off() < 1e-8);
+            CHECK(std::abs(flown.ship.spin_x) + std::abs(flown.ship.spin_y) + std::abs(flown.ship.spin_z) < 1e-4);
+
+            // The stick takes over, and keeps her when it is let go.
+            flown.action("attitude").y = 1.0f;
+            REQUIRE(flown.input(host));
+            REQUIRE(run(3 * 60));
+            flown.values = {};
+            REQUIRE(flown.input(host));
+            REQUIRE(run(10 * 60));
+            CHECK(off() > 0.01);
+            CHECK(flown.ship.spin_x == 0.0);
+        }
+        CHECK(g_fault.empty());
         CHECK(host.shutdown());
     }
 

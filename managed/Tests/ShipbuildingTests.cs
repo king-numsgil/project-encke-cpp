@@ -330,6 +330,7 @@ public sealed class ShipbuildingTests : IDisposable
             Quat level = elsewhere.Facing(heading, 0);
             Near(ahead, level.Rotate(new Vec3(0, 1, 0)));
             Near(elsewhere.Up, level.Rotate(new Vec3(0, 0, -1)));
+            Near(new Vec3(0, 1, 0), level.Inverse.Rotate(ahead));
         }
         Vec3 climbing = elsewhere.Facing(90, 30).Rotate(new Vec3(0, 1, 0));
         Near(elsewhere.East * Math.Sqrt(0.75) + elsewhere.Up * 0.5, climbing);

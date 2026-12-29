@@ -107,6 +107,7 @@ switches go on, and that gets a tab for each of its pages.
 [`modules/vera_rubin_candles.json`](../../mods/base/modules/vera_rubin_candles.json) has some
 of each. [Switches, gauges, and pages to touch](switches.md) is about what they are, and about
 `ports`, by which a module has power, cooling and propellant of the ship.
+[Equipment that runs on the ship](modules.md) builds one, with a slot for it.
 
 A mod's own ship can borrow another's models. `base:` before a file takes it from
 the game's mod; without it, the file is the mod's own.

@@ -1,0 +1,10 @@
+{
+    "id": "reactor",
+    "name": "A small reactor for the Vera Rubin",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Reactor.dll",
+    "dependencies": {
+        "base": "0.1.0"
+    }
+}

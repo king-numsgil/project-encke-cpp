@@ -14,6 +14,9 @@ Start here:
 6. [Changing the game's data, and adding ships](patches.md): no code needed.
 7. [Switches, gauges, and pages to touch](switches.md): knobs, the panels they are on, and
    the systems they work.
+8. [Equipment that runs on the ship](modules.md): a module with power, cooling and
+   behaviour of its own.
+9. [An autopilot](autopilot.md): working the controls of the game's ships.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.
@@ -22,10 +25,10 @@ loaded by Encke's own tests.
 
 It can write to the log, add pages and switches to the ship's displays, read the player's
 controls, and run rules of its own at every step of the simulation, where it sees
-how each ship moves. It can change the game's ships and scenes, and add ships,
-planets and stars of its own to the start of a game. It cannot yet fly the game's
-ships, add an action, or put anything in the world later on. The API grows with the game; [`docs/roadmap.md`](../roadmap.md) says in
-which order. Until version 1.0 a new minor version of it, 0.2 after 0.1, may
+how each ship moves and can work her controls. It can change the game's ships and scenes,
+fit them with equipment of its own, and add ships, planets and stars to the start of a
+game. It cannot yet add an action, or put anything in the world later on. The API grows
+with the game; [`docs/roadmap.md`](../roadmap.md) says in which order. Until version 1.0 a new minor version of it, 0.2 after 0.1, may
 break mods made for the last.
 
 Everything you can call is in the `Encke` namespace, and has a comment that your

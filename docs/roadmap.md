@@ -266,10 +266,10 @@ The order is decided. Each ends on something that can be checked.
 ### The core
 
 5. **Ship systems.** States, stats, knobs and ports, and working the cockpit
-   by hand. Power and cooling first. *Begun; see `docs/instruments.md` for the panels
-   and `docs/ship-systems.md` for the systems and what is decided of the rest.*
+   by hand. Power and cooling first. *Built; see `docs/instruments.md` for the panels
+   and `docs/ship-systems.md` for the systems.*
 
-   Done:
+   What it came to:
    - displays and pages of each seat's own, tabs, and touching both displays and panels;
    - knobs and gauges, the bus that panels and systems talk through, and switches on the
      armrests, with a guide for mods (`docs/modding/switches.md`);
@@ -280,7 +280,7 @@ The order is decided. Each ends on something that can be checked.
    - the candles: their start from side B, a lever that works them or the torch, and the
      neon that is both their thrust and their coolant.
 
-   Left, planned and decided on 2026-12-29, in this order:
+   And last, planned and decided on 2026-12-29:
    - **Modules that carry their own parts.** The Vera Rubin's one engine slot becomes three,
      for the torch, the candles and the RCS. A module brings its knobs, gauges, glows and
      panel pages, and every figure that depends on it: the torch's heat, and what the banks
@@ -296,7 +296,8 @@ The order is decided. Each ends on something that can be checked.
      what a pilot can do, fuel and heat included. Adding a push of one's own, or replacing
      the flight code, was turned down. *Built; see `docs/mods.md`.*
    - **Two example mods** to prove it: a small reactor on bus B, and an autopilot that holds
-     prograde and lets go when the pilot moves the stick.
+     prograde and lets go when the pilot moves the stick. *Built; see
+     `docs/modding/modules.md` and `docs/modding/autopilot.md`.*
 
    There is no compatibility layer for patches of the files that are split: the API is
    unstable until a second ship is built on it.

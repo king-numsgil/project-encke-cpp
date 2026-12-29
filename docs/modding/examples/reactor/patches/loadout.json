@@ -1,0 +1,7 @@
+// And the reactor in it, since no slot may be empty.
+{
+    "target": "base:loadouts/vera_rubin.json",
+    "changes": [
+        { "op": "add", "path": "/modules/reactor_bay", "value": "reactor:plant" }
+    ]
+}

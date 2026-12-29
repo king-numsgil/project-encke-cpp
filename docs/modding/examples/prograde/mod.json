@@ -1,0 +1,10 @@
+{
+    "id": "prograde",
+    "name": "An autopilot that holds prograde",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Prograde.dll",
+    "dependencies": {
+        "base": "0.1.0"
+    }
+}

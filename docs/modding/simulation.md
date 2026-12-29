@@ -163,6 +163,8 @@ public void OnControls(in SimStep step)
   goes and `ship.Spin` how it turns.
 - Set anywhere but in `OnControls`, it throws: the ship may have been flown already.
 
+[An autopilot](autopilot.md) builds one that turns the ship.
+
 **A ship your code adds**, through `SimContext.World`, is yours to fly. In `OnStep`, `Fly`
 says what its engines do for that step. A second call for one ship in a step throws, and the
 game makes the first for each ship in its scenes. Fly yours by its `Controls` if other mods
