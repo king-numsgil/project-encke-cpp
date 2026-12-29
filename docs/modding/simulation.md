@@ -132,10 +132,41 @@ Other mods can [patch](patches.md) the file, and `ReadJson` gives you the result
 
 `step.Ships` has every ship that can be flown, with its velocity and spin. Go
 through it with `foreach` and find yours by its `Id`: in the first steps of a game
-it is empty, until the ship's hull has loaded. `Fly` says what its engines do for that step. The game's own mod calls it for each
-ship in its scenes, and a second call in one step throws, so for now a mod can watch
-those and not fly them. A ship your code adds, through `SimContext.World`, is yours
-to fly. How others may take part, an autopilot say, is not decided yet.
+it is empty, until the ship's hull has loaded.
+
+**A ship of the game's** you fly as its pilot does, by its controls. Before any mod's
+`OnStep`, every mod's `OnControls` is called, in load order. The game puts what the pilot
+asks in `ship.Controls`, and your mod, which has `base` in its `dependencies` and so comes
+after it, may read and change that:
+
+```csharp
+public void OnControls(in SimStep step)
+{
+    foreach (SimShip ship in step.Ships)
+    {
+        // Full ahead, but only for a pilot who lets go of the lever.
+        if (_cruising && ship.Controls.Thrust == 0)
+        {
+            ship.Controls = ship.Controls with { Thrust = 1 };
+        }
+    }
+}
+```
+
+- `Controls` starts anew every step, so set it in each step in which you want something.
+- Whoever comes last has the last word. If two mods change one ship, the one that loads later
+  sees what the other asked.
+- It is what a pilot could ask and no more. The torch still has to be started, fed and cooled,
+  and without avionics nothing answers. The instruments show the lever as you set it.
+- `Turn` is pitch, yaw and roll. With `Assist` on it asks for a turn rate, and a centred one
+  stops the turn. `ship.Rotation` says which way the ship points, `ship.Velocity` which way it
+  goes and `ship.Spin` how it turns.
+- Set anywhere but in `OnControls`, it throws: the ship may have been flown already.
+
+**A ship your code adds**, through `SimContext.World`, is yours to fly. In `OnStep`, `Fly`
+says what its engines do for that step. A second call for one ship in a step throws, and the
+game makes the first for each ship in its scenes. Fly yours by its `Controls` if other mods
+are to have a say.
 
 ## Three rules
 

@@ -257,7 +257,7 @@ The order is decided. Each ends on something that can be checked.
 3. **Flight control in C#.** The sim half, commands, ids for players and
    ships; `physics::fly` moves over. Done when `flight.json` still matches.
    *Built; see `docs/mods.md` and `docs/modding/simulation.md`. How another mod
-   may fly a ship, or change how it flies, is left to step 5.*
+   may fly a ship came with step 5.*
 4. **Ships as data.** Definition, loadout and state, in JSON that mods can
    patch. Done when the game mod builds the space scene and no C++ names the
    torchship. *Built; see `docs/modding/patches.md`. The state is what a ship
@@ -294,7 +294,7 @@ The order is decided. Each ends on something that can be checked.
    - **Controls that other mods may work.** A call before the step, in every mod, where the
      game puts what the pilot asks and later mods may change it. So an autopilot is held to
      what a pilot can do, fuel and heat included. Adding a push of one's own, or replacing
-     the flight code, was turned down.
+     the flight code, was turned down. *Built; see `docs/mods.md`.*
    - **Two example mods** to prove it: a small reactor on bus B, and an autopilot that holds
      prograde and lets go when the pilot moves the stick.
 

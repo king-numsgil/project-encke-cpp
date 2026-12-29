@@ -100,6 +100,25 @@ public unsafe class SimTests
     }
 
     [Fact]
+    public void ControlsAreHandsOffEachStepAndSetInTheirPartOfItOnly()
+    {
+        var wire = new ShipStep { Ship = 4, Assist = true, RotationW = 1 };
+        var ship = new SimShip();
+        ship.Begin(in wire);
+        Assert.Equal((FlightControls.Centred(assist: true), Quat.Identity), (ship.Controls, ship.Rotation));
+        FlightControls burn = ship.Controls with { Thrust = 1 };
+        Assert.Contains("ship 4 can be set in OnControls only", Assert.Throws<InvalidOperationException>(() => ship.Controls = burn).Message);
+
+        ship.ControlsOpen = true;
+        ship.Controls = burn;
+        Assert.Throws<ArgumentException>(() => ship.Controls = burn with { Turn = new Vec3(0, double.NaN, 0) });
+        Assert.Equal(burn, ship.Controls);
+
+        ship.Begin(new ShipStep { Ship = 4 });
+        Assert.Equal((FlightControls.Centred(assist: false), false), (ship.Controls, ship.ControlsOpen));
+    }
+
+    [Fact]
     public void ActionsKeepTheirMeaningWhenTheBindingsChange()
     {
         var actions = new InputActions();

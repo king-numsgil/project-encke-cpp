@@ -772,6 +772,22 @@ internal unsafe struct ShipStep
     /// </summary>
     public double VelocityZ;
     /// <summary>
+    /// From the ship's frame to the world's.
+    /// </summary>
+    public double RotationW;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationX;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationY;
+    /// <summary>
+    /// See rotation_w.
+    /// </summary>
+    public double RotationZ;
+    /// <summary>
     /// rad/s in the ship's frame. In, as the step begins; out, as it is to end.
     /// </summary>
     public double SpinX;
@@ -1147,7 +1163,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x06654c7b1b8255d6;
+    public const ulong Version = 0xfa9eaab0ebeb59aa;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1361,20 +1377,24 @@ internal static unsafe class WireLayout
         {
             ShipStep value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 88);
+            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 120);
             Expect(errors, "ShipStep.Ship", (byte*)&value.Ship - start, 0);
             Expect(errors, "ShipStep.Boost", (byte*)&value.Boost - start, 4);
             Expect(errors, "ShipStep.Assist", (byte*)&value.Assist - start, 5);
             Expect(errors, "ShipStep.VelocityX", (byte*)&value.VelocityX - start, 8);
             Expect(errors, "ShipStep.VelocityY", (byte*)&value.VelocityY - start, 16);
             Expect(errors, "ShipStep.VelocityZ", (byte*)&value.VelocityZ - start, 24);
-            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 32);
-            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 40);
-            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 48);
-            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 56);
-            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 64);
-            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 72);
-            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 80);
+            Expect(errors, "ShipStep.RotationW", (byte*)&value.RotationW - start, 32);
+            Expect(errors, "ShipStep.RotationX", (byte*)&value.RotationX - start, 40);
+            Expect(errors, "ShipStep.RotationY", (byte*)&value.RotationY - start, 48);
+            Expect(errors, "ShipStep.RotationZ", (byte*)&value.RotationZ - start, 56);
+            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 64);
+            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 72);
+            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 80);
+            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 88);
+            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 96);
+            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 104);
+            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 112);
         }
         {
             SimStep value = default;

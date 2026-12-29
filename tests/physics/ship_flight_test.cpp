@@ -105,6 +105,7 @@ namespace encke::physics
         f64vec3          turn{0.0};      // added to its spin every step
         u64              called = 0;
         optional<u64>    last;
+        f64quat          rotation{1.0, 0.0, 0.0, 0.0};   // as it was told
         physics.set_flight([&](span<ShipStep> ships, u64 step, f64 seconds) {
             ++called;
             CHECK((!last.has_value() || step == *last + 1));
@@ -112,6 +113,7 @@ namespace encke::physics
             REQUIRE(ships.size() == 1);
             CHECK(ships[0].id == 7);
             CHECK(seconds == static_cast<f64>(static_cast<f32>(1.0 / config::physics().step_hz)));
+            rotation              = ships[0].rotation;
             ships[0].acceleration = ahead * thrust;
             ships[0].spin += turn;
             ships[0].throttle = thrust > 0.0 ? 1.0 : 0.0;
@@ -151,6 +153,7 @@ namespace encke::physics
         f64vec3 const bow = registry.get<Transform>(ship).rotation * ahead;
         CAPTURE(glm::dot(bow, facing * ahead));
         CHECK(glm::dot(bow, facing * ahead) < -0.999);
+        CHECK(glm::length(rotation * ahead - bow) < 1e-5);
         CHECK(glm::length(flight().spin) < 1e-5);
 
         // A nudge too slow for Jolt's sleep threshold still drifts.

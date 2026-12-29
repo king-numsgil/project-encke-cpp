@@ -25,16 +25,28 @@ public sealed class StubbornClientMod : IClientMod
     }
 }
 
-/// <summary>Throws at a poke, and at step 3 after flying the first ship.</summary>
+/// <summary>Flies the first ship by its controls. Throws at a poke, at step 3 after flying it, and at the controls of step 5.</summary>
 public sealed class StubbornSimMod : ISimMod
 {
     public void OnSimStart(SimContext context) =>
         context.Commands.Handle("poke", (PlayerId from, in Poke poke) =>
             throw new InvalidOperationException($"{from} poked it {poke.Hard} times"));
 
+    public void OnControls(in SimStep step)
+    {
+        if (step.Number == 5)
+        {
+            throw new InvalidOperationException("hands off");
+        }
+        SimShip ship = step.Ships[0];
+        ship.Controls = ship.Controls with { Thrust = 0.25 };
+    }
+
     public void OnStep(in SimStep step)
     {
-        step.Ships[0].Fly(new Vec3(0, 1, 0), default);
+        // The bow, so that a test sees the rotation come across.
+        SimShip ship = step.Ships[0];
+        ship.Fly(ship.Rotation.Rotate(new Vec3(0, ship.Controls.Thrust, 0)), default);
         if (step.Number == 3)
         {
             throw new InvalidOperationException("no further");

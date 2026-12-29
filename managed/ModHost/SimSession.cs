@@ -78,6 +78,23 @@ internal sealed unsafe class SimSession
         }
 
         var view = new SimStep(step->Number, step->Seconds, _ships.AsSpan(0, count));
+
+        // All of them, before any steps: the first flies ships by what the last says.
+        OpenControls(count, true);
+        foreach ((ModContext mod, ISimMod instance) in _halves)
+        {
+            try
+            {
+                instance.OnControls(in view);
+            }
+            catch (Exception e)
+            {
+                Fault("working the ships' controls", mod.Id, e, step);
+                return false;
+            }
+        }
+        OpenControls(count, false);
+
         foreach ((ModContext mod, ISimMod instance) in _halves)
         {
             try
@@ -97,6 +114,14 @@ internal sealed unsafe class SimSession
         }
         Bus.Publish();
         return true;
+    }
+
+    private void OpenControls(int ships, bool open)
+    {
+        foreach (SimShip ship in _ships.AsSpan(0, ships))
+        {
+            ship.ControlsOpen = open;
+        }
     }
 
     private void Fault(string what, string? modId, Exception e, Wire.SimStep* step)

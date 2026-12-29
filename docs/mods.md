@@ -101,8 +101,8 @@ memory; no file is written.
    again when the bindings change. The client halves answer with commands.
 2. Before each physics step, `PhysicsWorld` calls `App::step_simulation` with
    every flown ship, in the order they step in. .NET delivers the commands that
-   wait, steps every mod's simulation half, and writes each ship's acceleration
-   and spin back. A frame may have no step, or several.
+   wait, has every mod's simulation half see to the controls, steps them all, and
+   writes each ship's acceleration and spin back. A frame may have no step, or several.
 3. `Instruments` has the pages drawn.
 
 That is one crossing for the input, one for each step and one for the pages,
@@ -118,8 +118,12 @@ whatever there is of ships, commands and displays.
 - **The seat** is the simulation's: `Helm` in `mods/base` takes controls from the
   player in it alone. X, which the engine handles, only changes what
   `ClientInput.in_seat` says, and the game's client half turns that into commands.
-- **One mod flies a ship.** `SimShip.Fly` throws the second time in a step. Letting
-  mods share it is left until automation is a piece of gear.
+- **One mod flies a ship, and any may work its controls.** `SimShip.Fly` throws the second
+  time in a step. `ISimMod.OnControls` runs in every mod before any mod's `OnStep`, so that
+  the game, which loads first, puts the pilot's controls in `SimShip.Controls` and still
+  flies by what a later mod made of them, in the same step. By decision a mod asks what a
+  pilot can ask, and cannot add a push of its own: fuel, heat and avionics hold for it too.
+  Set outside `OnControls`, the controls throw, since that could be too late to count.
 - If a mod throws in a step, none of that step's decisions are used, and the ships
   coast through what is left of the frame.
 

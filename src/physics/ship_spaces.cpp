@@ -280,6 +280,7 @@ namespace encke::physics
             flying.push_back(ShipStep{
                 .id           = flight->id,
                 .velocity     = from_jolt_vector(body.GetLinearVelocity()),
+                .rotation     = rotation,
                 .spin         = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity()),
                 .acceleration = f64vec3{0.0},
                 .throttle     = flight->throttle,

@@ -37,6 +37,19 @@ public sealed class BaseSimMod : ISimMod
     }
 
     /// <inheritdoc/>
+    public void OnControls(in SimStep step)
+    {
+        // What the pilot asks. A mod that depends on this one may change it after.
+        foreach (SimShip ship in step.Ships)
+        {
+            if (_flying.ContainsKey(ship.Id))
+            {
+                ship.Controls = _helm.Controls(ship.Id);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
     public void OnStep(in SimStep step)
     {
         foreach (SimShip ship in step.Ships)
@@ -51,12 +64,12 @@ public sealed class BaseSimMod : ISimMod
                 flying.Tick(ship, SystemClock.StepsPerTick * step.Seconds);
             }
 
-            // The seat's controls go through the avionics, and flight assist is
-            // theirs. Without them nothing answers: the torch goes out, and she
-            // coasts, but for candles, which idle. A ship without a power system has
-            // no such gauge, and always answers.
+            // The controls go through the avionics, and flight assist is theirs.
+            // Without them nothing answers, whoever asks: the torch goes out, and
+            // she coasts, but for candles, which idle. A ship without a power system
+            // has no such gauge, and always answers.
             bool dark = ship.Gauge(PowerNames.AvionicsLive) is { Value: 0 };
-            FlightControls controls = dark ? FlightControls.Centred(assist: false) : _helm.Controls(ship.Id);
+            FlightControls controls = dark ? FlightControls.Centred(assist: false) : ship.Controls;
             MainDrive? main = flying.Step(ship, in controls, step.Seconds);
             if (dark)
             {
@@ -69,7 +82,8 @@ public sealed class BaseSimMod : ISimMod
             }
             FlightDemand demand = FlightController.Fly(flying.Limits, in controls, ship.Spin, step.Seconds, main);
             ship.Fly(demand.Acceleration, demand.Spin);
-            // The lever as it is held, whether or not anything answers.
+            // The lever as it is held, or as an autopilot has it, whether or not
+            // anything answers.
             ship.ShowControls(Math.Clamp(controls.Thrust, -1, 1), controls.Boost, controls.Assist);
         }
     }

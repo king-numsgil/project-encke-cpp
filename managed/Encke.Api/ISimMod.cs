@@ -30,9 +30,23 @@ public interface ISimMod
     void OnSimStart(SimContext context);
 
     /// <summary>
+    /// Called for every step of the simulation, for every mod before any mod's
+    /// <see cref="OnStep"/>, to say how each ship's controls stand. Dependencies go
+    /// first: the game puts there what the pilot asks, in
+    /// <see cref="SimShip.Controls"/>, and a mod that depends on it can read that and
+    /// change it, as an autopilot does. The last word is what the ship is flown by.
+    /// </summary>
+    /// <remarks>As for <see cref="OnStep"/>: decide from the step and your own state alone, and allocate nothing.</remarks>
+    /// <param name="step">The step, and the ships in it. Valid during the call only.</param>
+    void OnControls(in SimStep step)
+    {
+    }
+
+    /// <summary>
     /// Called for every step of the simulation, sixty in each second of game
     /// time however fast the screen is drawn, after the commands that came
-    /// since the last one. Dependencies go first.
+    /// since the last one and every mod's <see cref="OnControls"/>. Dependencies go
+    /// first.
     /// </summary>
     /// <remarks>
     /// Decide from the step and your own state alone. A clock, a random number

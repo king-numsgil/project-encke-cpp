@@ -175,14 +175,14 @@ does.
 
 A `ShipFlight` beside a ship's `ShipSpace` makes it flown: the space scene's
 Vera Rubin has one, the field's torchship does not. What its engines do is the game's to
-say, in C#: before every step `Impl::fly_ships` hands each flown ship's velocity
-and spin to the function given to `PhysicsWorld::set_flight`, and applies the
+say, in C#: before every step `Impl::fly_ships` hands each flown ship's velocity,
+rotation and spin to the function given to `PhysicsWorld::set_flight`, and applies the
 acceleration and spin that come back. Without one, ships coast. `docs/mods.md`
 has the way there and back.
 
 In `mods/base/Flight`, `PilotInput` turns actions into commands, `Helm` says who
-may use the controls, and `FlightController` is the controller, a pure function
-with its own test. Limits are those of the module with `flight`
+may use the controls, which other mods may then change (`docs/mods.md`), and
+`FlightController` is the controller, a pure function with its own test. Limits are those of the module with `flight`
 (`mods/base/modules/vera_rubin_rcs.json`), over the mass of the whole ship, but for
 `flight.max_speed` in `physics.json`, which is Jolt's.
 

@@ -35,6 +35,7 @@ public readonly ref struct SimStep
 public sealed class SimShip
 {
     private bool _flown;
+    private FlightControls _controls;
 
     internal SimShip()
     {
@@ -48,6 +49,36 @@ public sealed class SimShip
 
     /// <summary>How it turns, in radians a second about its own axes, by the right hand.</summary>
     public Vec3 Spin { get; private set; }
+
+    /// <summary>Which way it points: from its own frame to the world's. Its bow is this, <see cref="Quat.Rotate"/> of +Y.</summary>
+    public Quat Rotation { get; private set; }
+
+    /// <summary>
+    /// How its controls stand in this step. Hands off as the step begins, then
+    /// whatever each mod's <see cref="ISimMod.OnControls"/> makes of it. The game puts
+    /// there what the pilot asks, for the ships it flies.
+    /// </summary>
+    /// <remarks>
+    /// They are asked for and no more: what comes of it is up to the engines, their fuel
+    /// and their heat, and the game's ships do not answer at all without avionics.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Set anywhere but in <see cref="ISimMod.OnControls"/>, where it may be too late.</exception>
+    /// <exception cref="ArgumentException">Set to a number that is infinite or not a number.</exception>
+    public FlightControls Controls
+    {
+        get => _controls;
+        set
+        {
+            if (!ControlsOpen)
+            {
+                throw new InvalidOperationException($"the controls of {Id} can be set in OnControls only");
+            }
+            _controls = value.IsFinite ? value : throw new ArgumentException($"the controls of {Id} cannot stand at {value}");
+        }
+    }
+
+    /// <summary>Whether this is the part of the step in which <see cref="Controls"/> can be set.</summary>
+    internal bool ControlsOpen { get; set; }
 
     internal ShipKnobs? Knobs { get; init; }
 
@@ -106,8 +137,8 @@ public sealed class SimShip
     /// coasts: it keeps its velocity and its spin.
     /// </summary>
     /// <remarks>
-    /// Once a step for each ship. The game's own mod flies them all so far; how
-    /// others may take part is not decided.
+    /// Once a step for each ship, by the mod that put it in the world. The game does it
+    /// for the ships in its scenes; another mod flies those by their <see cref="Controls"/>.
     /// </remarks>
     /// <param name="acceleration">What the engines give, in metres a second squared and the ship's own frame.</param>
     /// <param name="spin">What <see cref="Spin"/> is to be at the end of the step. It is the caller's to keep it within reach.</param>
@@ -149,6 +180,9 @@ public sealed class SimShip
         Id = new ShipId(ship.Ship);
         Velocity = new Vec3(ship.VelocityX, ship.VelocityY, ship.VelocityZ);
         Spin = new Vec3(ship.SpinX, ship.SpinY, ship.SpinZ);
+        Rotation = new Quat(ship.RotationW, ship.RotationX, ship.RotationY, ship.RotationZ);
+        ControlsOpen = false;
+        _controls = FlightControls.Centred(ship.Assist);
         Acceleration = default;
         NextSpin = Spin;
         Throttle = ship.Throttle;

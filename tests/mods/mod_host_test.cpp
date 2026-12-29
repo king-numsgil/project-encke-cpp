@@ -738,9 +738,15 @@ namespace encke::mods
         REQUIRE(start(host, "step_throws"));
         REQUIRE(Flown::begin(host));
         Flown flown;
+        // A quarter turn about X, which takes the bow to +Z.
+        flown.ship.rotation_w = std::sqrt(0.5);
+        flown.ship.rotation_x = std::sqrt(0.5);
         for (int step = 0; step < 3; ++step)
         {
+            // What its controls say, it does within the step.
             REQUIRE(flown.step(host));
+            CHECK(std::abs(flown.ship.acceleration_z - 0.25) < 1e-12);
+            CHECK(std::abs(flown.ship.acceleration_y) < 1e-12);
         }
         flown.ship = wire::ShipStep{};
         CHECK_FALSE(flown.step(host));
@@ -751,6 +757,12 @@ namespace encke::mods
         CHECK(g_fault.contains("mod: stubborn 2.0.0"));
         CHECK(g_fault.contains("simulation step 3"));
         CHECK(g_fault.contains("ship 1: velocity"));
+
+        REQUIRE(Flown::begin(host));
+        flown.steps = 5;
+        CHECK_FALSE(flown.step(host));
+        CHECK(g_fault.starts_with("System.InvalidOperationException: hands off"));
+        CHECK(g_fault.contains("while working the ships' controls"));
 
         REQUIRE(Flown::begin(host));
         flown.steps                 = 0;

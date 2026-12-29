@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x06654c7b1b8255d6;
+    inline constexpr u64 kVersion = 0xfa9eaab0ebeb59aa;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -588,6 +588,14 @@ namespace encke::mods::wire
         f64 velocity_y;
         // See velocity_x.
         f64 velocity_z;
+        // From the ship's frame to the world's.
+        f64 rotation_w;
+        // See rotation_w.
+        f64 rotation_x;
+        // See rotation_w.
+        f64 rotation_y;
+        // See rotation_w.
+        f64 rotation_z;
         // rad/s in the ship's frame. In, as the step begins; out, as it is to end.
         f64 spin_x;
         // See spin_x.
@@ -603,20 +611,24 @@ namespace encke::mods::wire
         // In and out: how its lever stands, for its instruments, as in ShipData.
         f64 throttle;
     };
-    static_assert(sizeof(ShipStep) == 88);
+    static_assert(sizeof(ShipStep) == 120);
     static_assert(offsetof(ShipStep, ship) == 0);
     static_assert(offsetof(ShipStep, boost) == 4);
     static_assert(offsetof(ShipStep, assist) == 5);
     static_assert(offsetof(ShipStep, velocity_x) == 8);
     static_assert(offsetof(ShipStep, velocity_y) == 16);
     static_assert(offsetof(ShipStep, velocity_z) == 24);
-    static_assert(offsetof(ShipStep, spin_x) == 32);
-    static_assert(offsetof(ShipStep, spin_y) == 40);
-    static_assert(offsetof(ShipStep, spin_z) == 48);
-    static_assert(offsetof(ShipStep, acceleration_x) == 56);
-    static_assert(offsetof(ShipStep, acceleration_y) == 64);
-    static_assert(offsetof(ShipStep, acceleration_z) == 72);
-    static_assert(offsetof(ShipStep, throttle) == 80);
+    static_assert(offsetof(ShipStep, rotation_w) == 32);
+    static_assert(offsetof(ShipStep, rotation_x) == 40);
+    static_assert(offsetof(ShipStep, rotation_y) == 48);
+    static_assert(offsetof(ShipStep, rotation_z) == 56);
+    static_assert(offsetof(ShipStep, spin_x) == 64);
+    static_assert(offsetof(ShipStep, spin_y) == 72);
+    static_assert(offsetof(ShipStep, spin_z) == 80);
+    static_assert(offsetof(ShipStep, acceleration_x) == 88);
+    static_assert(offsetof(ShipStep, acceleration_y) == 96);
+    static_assert(offsetof(ShipStep, acceleration_z) == 104);
+    static_assert(offsetof(ShipStep, throttle) == 112);
 
     // One step of the simulation.
     struct SimStep
