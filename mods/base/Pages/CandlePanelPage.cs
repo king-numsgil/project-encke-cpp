@@ -4,7 +4,7 @@ namespace Encke.Base.Pages;
 
 /// <summary>
 /// The panel the candles are started from: along the top what all four need, from left
-/// to right, and what the lever works, then a row for each candle, with the two that are
+/// to right, then a row for each candle, with the two that are
 /// across from each other together, and at the foot the thrust and how long the neon
 /// lasts. A tab beside the <see cref="TorchPanelPage"/>.
 /// </summary>
@@ -27,13 +27,12 @@ internal sealed class CandlePanelPage : IDisplayPage
     private const float NeonWidth = 96;
     private const float NeonStep = 102;
     private const float StepWidth = 56;
-    private const float Field = 460;
-    private const float FieldWidth = 92;
-    private const float Lever = 568;
-    private const float LeverWidth = 135;
+    private const float Magnets = 452;
+    private const float MagnetsWidth = 106;
 
-    // The candles' rows, and what is in one.
-    private const float Rows = 144;
+    // The candles' rows, under a line and the headings, and what is in one.
+    private const float Rule = 138;
+    private const float Rows = 164;
     private const float Row = 56;
     private const float Buttons = 46;
     private const float ButtonWidth = 80;
@@ -42,19 +41,19 @@ internal sealed class CandlePanelPage : IDisplayPage
     private const float Bar = 470;
     private const float BarWidth = 110;
     private const float Heat = 600;
-    private const float Foot = 376;
+    private const float Foot = 392;
 
     // Each beside the one it pairs with.
     private static readonly int[] s_order = [0, 2, 1, 3];
-    private static readonly string[] s_letters = ["A", "B", "C", "D"];
 
     /// <inheritdoc/>
     public void Draw(DisplayCanvas canvas, in ShipInstruments ship)
     {
         canvas.Clear(Style.Back);
         Shared(canvas, in ship);
-        LeverFor(canvas, in ship);
-        canvas.Line(Left, Rows - 6, canvas.Width - Left, Rows - 6, 2, Style.Dim);
+        canvas.Line(Left, Rule, canvas.Width - Left, Rule, 2, Style.Dim);
+        canvas.Text(Bar, Rule + 4, "DENSITY", Label, Style.Dim);
+        canvas.Text(Heat, Rule + 4, "TEMP", Label, Style.Dim);
         for (int row = 0; row < s_order.Length; ++row)
         {
             Candle(canvas, in ship, s_order[row], Rows + row * Row);
@@ -74,9 +73,9 @@ internal sealed class CandlePanelPage : IDisplayPage
         Percent(canvas, Left, doors, "SHUT", "OPEN");
         if (ship.Knob(CandleNames.Field) is { } field)
         {
-            KnobButton.Toggle(canvas, Field, Top, FieldWidth, ButtonHeight, Edge, ButtonText, field, check >= 1 ? Style.Good : Style.Warning);
+            KnobButton.Toggle(canvas, Magnets, Top, MagnetsWidth, ButtonHeight, Edge, ButtonText, field, check >= 1 ? Style.Good : Style.Warning);
         }
-        Percent(canvas, Field, check, "OFF", "GOOD");
+        Percent(canvas, Magnets, check, "OFF", "OK");
 
         Knob? neon = ship.Knob(CandleNames.Neon);
         for (int i = 0; neon is not null && i < neon.Positions.Count; ++i)
@@ -108,16 +107,6 @@ internal sealed class CandlePanelPage : IDisplayPage
         }
     }
 
-    // Whether the lever works the torch or the candles, one under the other.
-    private static void LeverFor(DisplayCanvas canvas, in ShipInstruments ship)
-    {
-        Knob? lever = ship.Knob(CandleNames.Lever);
-        for (int i = 0; lever is not null && i < lever.Positions.Count; ++i)
-        {
-            KnobButton.Draw(canvas, Lever, Top + i * (ButtonHeight + 6), LeverWidth, ButtonHeight, Edge, ButtonText, lever, i, i == 0 ? KnobButton.Off : Style.Good);
-        }
-    }
-
     private static void Candle(DisplayCanvas canvas, in ShipInstruments ship, int candle, float y)
     {
         CandleStage stage = CandleFormat.StageOf(in ship, candle);
@@ -125,7 +114,7 @@ internal sealed class CandlePanelPage : IDisplayPage
         double kelvin = PowerFormat.Read(in ship, CandleNames.Kelvin[candle]);
         float text = y + (ButtonHeight - Reading) / 2;
 
-        canvas.Text(Left, y + 7, s_letters[candle], 38, Style.Text);
+        canvas.Text(Left, y + 7, CandleFormat.Letters[candle], 38, Style.Text);
 
         // HEAT goes from orange to green once it is hot: LIGHT may follow.
         Knob? knob = ship.Knob(CandleNames.Candle[candle]);
@@ -151,14 +140,15 @@ internal sealed class CandlePanelPage : IDisplayPage
         canvas.Line(Left, Foot - 6, canvas.Width - Left, Foot - 6, 2, Style.Dim);
         canvas.Text(Left, Foot + 4, "THRUST", Label, Style.Dim);
         canvas.Text(Left, Foot + 30, $"{PowerFormat.Read(in ship, CandleNames.ThrustG):F2} g", Figure, Style.Text);
-        canvas.Text(150, Foot + 4, "FULL LEVER", Label, Style.Dim);
+        canvas.Text(150, Foot + 4, "FULL THRUST", Label, Style.Dim);
         canvas.Text(150, Foot + 30, $"{PowerFormat.Read(in ship, CandleNames.FullG):F2} g", Figure, Style.Text);
-        canvas.Text(290, Foot + 4, "NEON", Label, Style.Dim);
+        canvas.Text(290, Foot + 4, "NEON FLOW", Label, Style.Dim);
         canvas.Text(290, Foot + 30, $"{PowerFormat.Read(in ship, CandleNames.FlowNow):F0} kg/s", Figure, Style.Text);
-        canvas.Text(446, Foot + 4, "RESERVE", Label, Style.Dim);
-        Lasts(canvas, 446, PowerFormat.Read(in ship, CandleNames.ReserveLasts));
-        canvas.Text(580, Foot + 4, "WHOLE TANK", Label, Style.Dim);
-        Lasts(canvas, 580, PowerFormat.Read(in ship, CandleNames.TankLasts));
+        // The whole tank at that flow, and of it what the torch leaves to land on.
+        canvas.Text(446, Foot + 4, "NEON LASTS", Label, Style.Dim);
+        Lasts(canvas, 446, PowerFormat.Read(in ship, CandleNames.TankLasts));
+        canvas.Text(580, Foot + 4, "FOR LANDING", Label, Style.Dim);
+        Lasts(canvas, 580, PowerFormat.Read(in ship, CandleNames.ReserveLasts));
     }
 
     // In minutes and seconds, since at full they last no longer than that.

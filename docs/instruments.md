@@ -94,8 +94,9 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - A front seat has three **MFDs**, `pilot_mfd_left`, `_centre` and `_right`; two
   **armrest panels**, `pilot_armrest_left` and `_right`; and beside it two large
   **control panels**. The pilot's left, `pilot_control_left`, starts the ship's power
-  and her cooling; `pilot_control_right` starts the torch and the candles, sets their neon,
-  and says which of them the lever works. A display's
+  and her cooling; `pilot_control_right` starts the torch and the candles and sets their neon.
+  Which of them the lever works is on the left armrest, beside it, with the battery, and the
+  right one has the displays' and the dome's power. A display's
   name is the seat, what it is there, and which.
 - A **knob** is whatever can be set by hand: a name, a label, and positions, the first
   of which is off. The ship's file declares them. `ShipKnobs` in Encke.Api has how they

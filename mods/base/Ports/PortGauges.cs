@@ -17,7 +17,7 @@ public sealed class PowerGauges(string port)
     /// </summary>
     public string Gives { get; } = $"{port}_gives";
 
-    /// <summary>The most its bus can give at once, in watts, while something feeds that and the breaker is on, or 0. The ship sets it.</summary>
+    /// <summary>The most its bus can give at once, or both together if it is on both, in watts, while something feeds that and the breaker is on, or 0. The ship sets it.</summary>
     public string Feed { get; } = $"{port}_feed";
 
     /// <summary>What is in the banks behind it, all together, in joules, or 0. The ship sets it.</summary>

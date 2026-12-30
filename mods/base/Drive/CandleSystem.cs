@@ -11,9 +11,13 @@ namespace Encke.Base.Drive;
 /// </summary>
 /// <remarks>
 /// <para>
-/// To start, with a bank behind bus B: the tail doors, the neon, the check of the
-/// magnets, then each candle to HEAT, and once it is hot to LIGHT. From there it feeds
+/// To start, with a bank on their bus: the check of the magnets, each candle to HEAT, the
+/// tail doors and the neon, and once a candle is hot, that to LIGHT. From there it feeds
 /// itself and asks nothing of the ship but neon.
+/// </para>
+/// <para>
+/// Until it is lit a candle takes no neon and pushes nothing, so it can be heated behind
+/// shut doors, as on the way down through air. Back at HEAT it goes out and is kept hot.
 /// </para>
 /// <para>
 /// A lit candle never burns lower than idle, so it always pushes a little and always
@@ -133,15 +137,16 @@ public sealed class CandleSystem
         for (int i = 0; i < _candles.Length; ++i)
         {
             Candle candle = _candles[i];
-            if (candle.Stage == CandleStage.Lit)
+            if (candle.Stage != CandleStage.Lit)
             {
-                double wanted = _file.Idle + (Paired(i) ? lever : 0) * (1 - _file.Idle);
-                candle.Density += Math.Clamp(wanted - candle.Density, -most, most);
+                continue;
             }
+            double wanted = _file.Idle + (Paired(i) ? lever : 0) * (1 - _file.Idle);
+            candle.Density += Math.Clamp(wanted - candle.Density, -most, most);
             // The neon answers at once, where the plasma takes its time.
             double flow = FlowAt(candle.Density);
             _used += flow / _candles.Length * seconds;
-            _thrust += candle.Stage == CandleStage.Lit ? _file.Thrust(candle.Density, flow) / _candles.Length : 0;
+            _thrust += _file.Thrust(candle.Density, flow) / _candles.Length;
         }
         ship.SetGauge(CandleNames.NeonPort.Used, _used);
         return _thrust;
@@ -178,9 +183,8 @@ public sealed class CandleSystem
     private bool Paired(int candle) =>
         _candles[candle].Stage == CandleStage.Lit && _candles[(candle + CandleNames.Count / 2) % CandleNames.Count].Stage == CandleStage.Lit;
 
-    // The neon at some density, in kilograms a second, as if all four were at it. One
-    // without plasma takes none.
-    private double FlowAt(double density) => density <= 0 || _left.Value <= 0 ? 0 : _neon.Position switch
+    // The neon at some density, in kilograms a second, as if all four were lit and at it.
+    private double FlowAt(double density) => _left.Value <= 0 ? 0 : _neon.Position switch
     {
         "AUTO" => _file.AutoFlow(density),
         "MANUAL" => _flows[_flow.Index],
@@ -221,12 +225,12 @@ public sealed class CandleSystem
     // Tenths do not add up to quite 1.
     private static double Whole(double share) => share > 1 - 1e-9 ? 1 : share;
 
-    // They stay open over a candle with plasma in it: the switch springs back.
+    // They stay open under a candle that burns: the switch springs back.
     private void MoveDoors(SimShip ship, bool powered, double seconds)
     {
         foreach (Candle candle in _candles)
         {
-            if (candle.Density > 0 && !_doorsKnob.IsOn)
+            if (candle.Stage == CandleStage.Lit && candle.Knob.Position == "LIGHT" && !_doorsKnob.IsOn)
             {
                 ship.Turn(_doorsKnob, "OPEN");
             }
@@ -237,30 +241,41 @@ public sealed class CandleSystem
         }
     }
 
-    // In the order of the panel, so that what it says is what to do next. A lit one
-    // needs only its magnets: without neon it goes on until it is too hot. The banks are
-    // looked at one by one, since the torch wants three that can each give their part.
-    private CandleHold FindHold(SimShip ship, Candle candle, bool powered) =>
+    // What is in the way of having plasma in one. A lit one needs only its magnets: without
+    // neon it goes on until it is too hot. The banks are looked at one by one, since the
+    // torch wants three that can each give their part.
+    private CandleHold WhyNoPlasma(SimShip ship, Candle candle, bool powered) =>
         candle.Tripped ? CandleHold.Overheat
         : candle.Stage == CandleStage.Lit ? _field < 1 ? CandleHold.Field : CandleHold.None
         : !powered ? CandleHold.Power
         : Read(ship, CandleNames.PowerPort.Emptiest) <= _bankFloor ? CandleHold.Banks
-        : _doors < 1 ? CandleHold.Doors
+        : _field < 1 ? CandleHold.Field
+        : CandleHold.None;
+
+    // And of lighting that, in the order of the panel.
+    private CandleHold WhyNoFire() =>
+        _doors < 1 ? CandleHold.Doors
         : !_neon.IsOn ? CandleHold.Neon
         : _left.Value <= 0 ? CandleHold.Empty
-        : _field < 1 ? CandleHold.Field
         : CandleHold.None;
 
     // Its knob, against all that it needs.
     private void Start(SimShip ship, Candle candle, bool powered, double seconds)
     {
         candle.Tripped &= !candle.Knob.IsOn;
-        candle.Hold = FindHold(ship, candle, powered);
         if (!candle.Knob.IsOn)
         {
             PutOut(candle);
+            candle.Hold = WhyNoPlasma(ship, candle, powered);
             return;
         }
+        if (candle.Stage == CandleStage.Lit && candle.Knob.Position != "LIGHT")
+        {
+            // Out, but kept hot. Its plasma was steady already, so that takes little.
+            candle.Stage = CandleStage.Hot;
+            candle.Settled = 1;
+        }
+        candle.Hold = WhyNoPlasma(ship, candle, powered);
         if (candle.Hold != CandleHold.None && (candle.Stage == CandleStage.Lit || candle.Hold == CandleHold.Banks))
         {
             // Off, or it would start again by itself, on the banks.
@@ -285,7 +300,7 @@ public sealed class CandleSystem
         }
         if (candle.Knob.Position == "LIGHT")
         {
-            if (candle.Stage == CandleStage.Hot)
+            if (candle.Stage == CandleStage.Hot && WhyNoFire() == CandleHold.None)
             {
                 candle.Stage = CandleStage.Lit;
             }
@@ -295,6 +310,10 @@ public sealed class CandleSystem
                 ship.Turn(candle.Knob, "HEAT");
             }
         }
+        if (candle.Stage == CandleStage.Hot)
+        {
+            candle.Hold = WhyNoFire();
+        }
     }
 
     private static void PutOut(Candle candle)
@@ -303,12 +322,12 @@ public sealed class CandleSystem
         candle.Density = 0;
     }
 
-    // Its structure: what the plasma puts in, against what the neon takes. One that is
-    // out only cools, slowly.
+    // Its structure: what the burning plasma puts in, against what the neon takes. One that
+    // is not lit only cools, slowly: what its heaters leave in it is not counted.
     private void Warm(SimShip ship, Candle candle, double seconds)
     {
         CandleHeatFile heat = _file.Heat;
-        if (candle.Density <= 0)
+        if (candle.Stage != CandleStage.Lit)
         {
             candle.Kelvin += (ShipKelvin - candle.Kelvin) * (1 - Math.Exp(-seconds / heat.CoolSeconds));
             return;
@@ -331,7 +350,7 @@ public sealed class CandleSystem
         for (int i = 0; i < _candles.Length; ++i)
         {
             Candle candle = _candles[i];
-            flow += FlowAt(candle.Density) / _candles.Length;
+            flow += candle.Stage == CandleStage.Lit ? FlowAt(candle.Density) / _candles.Length : 0;
             paired += Paired(i) ? 1 : 0;
             ship.SetGauge(CandleNames.Stage[i], (int)candle.Stage);
             ship.SetGauge(CandleNames.Hold[i], (int)candle.Hold);

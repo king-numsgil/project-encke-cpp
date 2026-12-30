@@ -9,6 +9,9 @@ internal static class Style
 {
     public static readonly Colour Text = new(195, 249, 255);
     public static readonly Colour Dim = new(110, 150, 158);
+
+    /// <summary>For what is not there yet: darker than <see cref="Dim"/>, which is only quiet.</summary>
+    public static readonly Colour Absent = new(52, 72, 77);
     public static readonly Colour Warning = new(255, 158, 63);
     public static readonly Colour Danger = new(255, 84, 72);
     public static readonly Colour Good = new(108, 255, 124);

@@ -9,10 +9,12 @@
 
     // What connects it to the ship. The torch needs all four, by these names.
     "ports": {
-        // To a bus: "a" or "b". "breaker" is the knob that connects it. Its lasers draw on
+        // To the buses. "breaker" is the knob that puts it on one or both, which it then
+        // takes from by the banks on each. A port wired to one for good has "bus": "a" or
+        // "b" as well, and then the knob is OFF and ON, or left out. Its lasers draw on
         // this, and its tap gives to it.
         "power": {
-            "torch": { "bus": "a", "breaker": "torch_power" }
+            "torch": { "breaker": "torch_power" }
         },
 
         // Into the lithium loops. What they do not take stays in the torch, and at
@@ -43,8 +45,8 @@
 
         // What the lasers take for each pulse, so 2.76 GW at 10 a second, which is what
         // the banks must be able to give for it to light. The first "light_pulses" are
-        // on them: half a second, and 1.38 GJ. "usable" and "lasts" on the power panel
-        // count what the banks hold over that, and heating the candles leaves them twice as
+        // on them: half a second, and 1.38 GJ. SPARE on the power panel
+        // is what the banks hold over that, and heating the candles leaves them twice as
         // much.
         "pulse_energy": 2.76e8,
         "light_pulses": 5,
@@ -66,19 +68,19 @@
         "heat": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7 }
     },
 
-    // Its switches, which it has to have all of, with these positions. "torch_power" is its
-    // breaker on bus A, on the power panel. "doping" is neon in the exhaust, which starts on
+    // Its switches, which it has to have all of, with these positions. "torch_power" is what
+    // buses it is on, on the power panel. "doping" is neon in the exhaust, which starts on
     // AUTO, as a selector may: that takes what gives "auto_g". The numbers of "doping_ratio"
     // are for MANUAL, in kilograms of neon to one of pellets, and are the module's to choose.
     "knobs": {
-        "torch_power":        { "label": "TORCH",      "positions": ["OFF", "ON"], "start": "OFF" },
+        "torch_power":        { "label": "TORCH",      "positions": ["OFF", "A", "B", "A+B"], "start": "OFF" },
         "nozzle_field":       { "label": "FIELD",      "positions": ["OFF", "ON"], "start": "OFF" },
         "pellet_feed":        { "label": "PELLETS",    "positions": ["OFF", "ON"], "start": "OFF" },
-        "drivers":            { "label": "DRIVERS",    "positions": ["OFF", "WARM"], "start": "OFF" },
+        "drivers":            { "label": "LASERS",     "positions": ["OFF", "WARM"], "start": "OFF" },
         "ignite":             { "label": "IGNITE",     "positions": ["OFF", "ON"], "start": "OFF" },
         "tap":                { "label": "TAP",        "positions": ["OFF", "ON"], "start": "OFF" },
         "field_override":     { "label": "OVERRIDE",   "positions": ["GUARD", "OPEN", "OVERRIDE"], "start": "GUARD" },
-        "doping":             { "label": "DOPING",     "positions": ["OFF", "AUTO", "MANUAL"], "start": "AUTO" },
+        "doping":             { "label": "NEON",       "positions": ["OFF", "AUTO", "MANUAL"], "start": "AUTO" },
         "doping_ratio": {
             "label": "RATIO",
             "positions": ["1", "2", "5", "10", "20", "30", "50", "75", "100", "150", "200", "300", "400", "600", "800"],

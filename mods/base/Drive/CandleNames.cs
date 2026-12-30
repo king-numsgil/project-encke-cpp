@@ -11,14 +11,17 @@ public enum CandleStage
     /// <summary>Its heaters bring it up to idle density, on the banks.</summary>
     Heating = 1,
 
-    /// <summary>It is there, held on the banks, and waits for LIGHT.</summary>
+    /// <summary>It is there, kept on the banks for as long as they last, with the doors open or shut.</summary>
     Hot = 2,
 
     /// <summary>It burns, and feeds itself.</summary>
     Lit = 3,
 }
 
-/// <summary>What keeps a candle from being heated and lit, as its gauge has it: the first thing to see to.</summary>
+/// <summary>
+/// What keeps a candle from its next step, as its gauge has it: the first thing to see to.
+/// The doors and the neon are only in the way of lighting one that is hot.
+/// </summary>
 public enum CandleHold
 {
     /// <summary>Nothing does.</summary>
@@ -27,7 +30,7 @@ public enum CandleHold
     /// <summary>It got too hot and went out, until it is started again.</summary>
     Overheat = 1,
 
-    /// <summary>The candles' breaker is open, or no bank feeds bus B.</summary>
+    /// <summary>The candles are on no bus, or no bank feeds the one they are on.</summary>
     Power = 2,
 
     /// <summary>The tail doors are not open.</summary>
@@ -42,7 +45,7 @@ public enum CandleHold
     /// <summary>The magnets have not been checked.</summary>
     Field = 6,
 
-    /// <summary>A bank behind bus B is down to what the torch needs to be lit again.</summary>
+    /// <summary>A bank on their bus is down to what the torch needs to be lit again.</summary>
     Banks = 7,
 }
 
@@ -58,7 +61,7 @@ public static class CandleNames
     /// <summary>Their port from the neon tank, <c>candle_neon</c>.</summary>
     public static readonly PropellantGauges NeonPort = new("candle_neon");
 
-    /// <summary>The knob that the Vera Rubin's candles have for the breaker of their <see cref="PowerPort"/>, which the power panel shows.</summary>
+    /// <summary>The knob that puts the Vera Rubin's candles on a bus, the breaker of their <see cref="PowerPort"/>, which the power panel shows.</summary>
     public const string Breaker = "candle_power";
 
     /// <summary>
@@ -70,7 +73,7 @@ public static class CandleNames
     /// <summary>The knob that says which engine the lever works: <c>TORCH</c> or <c>CANDLES</c>.</summary>
     public const string Lever = "engine_lever";
 
-    /// <summary>The knob for the tail doors under all four. They do not shut on a candle that is hot.</summary>
+    /// <summary>The knob for the tail doors under all four. They do not shut on a candle that is lit.</summary>
     public const string Doors = "candle_doors";
 
     /// <summary>The knob for neon: <c>OFF</c>, <c>AUTO</c>, which gives what the thrust and the cooling take, and <c>MANUAL</c>.</summary>
@@ -84,7 +87,8 @@ public static class CandleNames
 
     /// <summary>
     /// A knob for each candle: <c>OFF</c>, <c>HEAT</c>, which brings it to idle density on
-    /// the banks, and <c>LIGHT</c>, which opens its fuel once it is there.
+    /// the banks and keeps it there, and <c>LIGHT</c>, which opens its fuel once it is. Back
+    /// from that to <c>HEAT</c>, it goes out and is kept hot.
     /// </summary>
     public static readonly string[] Candle = ["candle_a", "candle_b", "candle_c", "candle_d"];
 

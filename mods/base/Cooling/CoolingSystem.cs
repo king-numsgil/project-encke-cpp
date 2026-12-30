@@ -77,12 +77,12 @@ public sealed class CoolingSystem
         _pumps = [.. CoolingNames.Pump.Select(_ => new Pump())];
     }
 
-    /// <summary>Adds what the heaters and the pumps draw by, a port on each bus. The cells may feed them, and are soon too weak for it.</summary>
+    /// <summary>Adds what the heaters and the pumps draw by, a port on each bus.</summary>
     /// <param name="ports">The ship's.</param>
     public static void AddPorts(ShipPorts ports)
     {
-        ports.Power.Add("cooling_a", new PowerPortFile(PowerBus.A, Cells: true));
-        ports.Power.Add("cooling_b", new PowerPortFile(PowerBus.B, Cells: true));
+        ports.Power.Add("cooling_a", new PowerPortFile(PowerBus.A));
+        ports.Power.Add("cooling_b", new PowerPortFile(PowerBus.B));
     }
 
     /// <summary>Whether a ship's file makes sense: the numbers, and the knobs it has to have.</summary>

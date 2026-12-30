@@ -138,14 +138,15 @@ public class CoolingTests : VeraRubinTests
         StartLoops(1, 2, 3, 4);
         Lever(1);
         Run(60);
-        Press("bus_tie", "OPEN");
-        Press("bus_b", "OFF");
+        Press("bank_4", "OFF");
         Run(60);
         Assert.Equal((0, 0, 1), (Read("pump_2_draw"), Read("torch_heat"), Read("torch_lit")));
 
         // One loop: its half of the hull settles at the limit at some 5 Hz, and the
         // other cools.
-        Press("bus_b", "ON");
+        Press("bank_4", "COOL");
+        Run(13);
+        Press("bank_4", "B");
         Press("pump_1", "OFF");
         Press("pump_2", "OFF");
         Lever(0.52);
@@ -196,15 +197,15 @@ public class CoolingTests : VeraRubinTests
     }
 
     [Fact]
-    public void TheCellsAreNoMatchForAHeater()
+    public void TheBatteryFeedsNoHeater()
     {
         foreach (int bank in (int[])[1, 2, 3, 4])
         {
             Press($"bank_{bank}", "OFF");
         }
         Press("loop_1", "HEAT");
-        Assert.Equal(("OFF", (double)Trip.Overload), (Position("bus_a"), Read("bus_a_trip")));
-        Assert.Equal(0, Read("cooling_a_draw"));
+        Assert.Equal((0, 0), (Read("cooling_a_feed"), Read("cooling_a_draw")));
+        Assert.Equal((double)Trip.None, Read("cells_trip"));
     }
 
     [Fact]

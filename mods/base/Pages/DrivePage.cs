@@ -63,7 +63,7 @@ internal sealed class DrivePage : IDisplayPage
         > 0 when whyOut is not null => (whyOut, Style.Warning),
         > 0 when candles => ("CANDLES", Style.Good),
         > 0 when ship.Boost => ("BOOST", Style.Warning),
-        > 0 => ("MAIN", Style.Good),
+        > 0 => ("TORCH", Style.Good),
         < 0 => ("RCS", Style.Warning),
         _ => ("IDLE", Style.Dim),
     };

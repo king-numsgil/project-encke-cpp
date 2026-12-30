@@ -95,18 +95,17 @@
     // its own besides these.
     //
     // Down to "power_reset" they are the power system's, which has to have them all,
-    // with these positions. It turns a bank or a bus back off when its breaker trips.
+    // with these positions. It turns a bank back off when its breaker trips.
+    // A and B are the two buses, and what goes on which is up to the crew. The battery is on
+    // neither: it cools the banks' leads until one of them feeds a bus.
     "knobs": {
         "battery":            { "label": "BATTERY",    "positions": ["OFF", "ON"], "start": "OFF" },
-        "bank_1":             { "label": "BANK 1",     "positions": ["OFF", "PRE", "ON"], "start": "OFF" },
-        "bank_2":             { "label": "BANK 2",     "positions": ["OFF", "PRE", "ON"], "start": "OFF" },
-        "bank_3":             { "label": "BANK 3",     "positions": ["OFF", "PRE", "ON"], "start": "OFF" },
-        "bank_4":             { "label": "BANK 4",     "positions": ["OFF", "PRE", "ON"], "start": "OFF" },
-        "bus_a":              { "label": "BUS A",      "positions": ["OFF", "ON"], "start": "OFF" },
-        "bus_b":              { "label": "BUS B",      "positions": ["OFF", "ON"], "start": "OFF" },
-        "bus_tie":            { "label": "BUS TIE",    "positions": ["OPEN", "SHUT"], "start": "OPEN" },
-        "avionics_a":         { "label": "AVIONICS A", "positions": ["OFF", "ON"], "start": "OFF" },
-        "avionics_b":         { "label": "AVIONICS B", "positions": ["OFF", "ON"], "start": "OFF" },
+        "bank_1":             { "label": "BANK 1",     "positions": ["OFF", "COOL", "A", "B"], "start": "OFF" },
+        "bank_2":             { "label": "BANK 2",     "positions": ["OFF", "COOL", "A", "B"], "start": "OFF" },
+        "bank_3":             { "label": "BANK 3",     "positions": ["OFF", "COOL", "A", "B"], "start": "OFF" },
+        "bank_4":             { "label": "BANK 4",     "positions": ["OFF", "COOL", "A", "B"], "start": "OFF" },
+        "avionics_1":         { "label": "AVIONICS 1", "positions": ["OFF", "A", "B"], "start": "OFF" },
+        "avionics_2":         { "label": "AVIONICS 2", "positions": ["OFF", "A", "B"], "start": "OFF" },
         "power_reset":        { "label": "RESET",      "positions": ["OFF", "RESET"], "start": "OFF" },
 
         // The cooling's, which has to have them all likewise. It turns a pump back off
@@ -128,33 +127,32 @@
         "copilot_dome_power": { "label": "DOME POWER", "positions": ["OFF", "ON"], "start": "OFF" }
     },
 
-    // Her power: four superconducting rings, banks 1 and 3 on bus A and 2 and 4 on
-    // bus B, so that the two in Engineering are not on one bus, and an emergency
-    // battery, the cells. Joules, watts, kelvin and seconds.
+    // Her power: four superconducting rings, the banks, each put on one of two buses, and
+    // an emergency battery, the cells, to start them by. Joules, watts, kelvin and seconds.
     "power": {
-        // On the cells a bus lives on its essentials, for 27 minutes. More than
-        // "most_output" browns out every bus they feed: the second bus, avionics, or
-        // a third bank's chiller. At "reserve" they let go of the buses, and at
-        // "restart" take them again. A ring brings them there by itself.
+        // While no bank is on a bus, the cells carry one bus's essentials, for 27 minutes,
+        // and cool the leads of the banks at COOL. More than "most_output" trips them: a
+        // third bank's chiller. At "reserve" they stop, and at "restart" go on. A ring
+        // brings them there by itself.
         "cells": {
             "capacity": 5.4e6, "charge": 5.4e6, "most_output": 5000,
             "reserve": 5.4e5, "restart": 8.1e5, "charge_rate": 5000
         },
 
         // Each ring holds 5 GJ, full as the game begins, and spends "cryocooler" of it
-        // always on staying cold. The torch's tap charges those that feed bus A. Its
-        // leads carry no more than "most_output", a gigawatt, so three must be behind
-        // the torch for it to light.
+        // always on staying cold. The torch's tap charges those on its bus. Its
+        // leads carry no more than "most_output", a gigawatt, so three must be on the
+        // torch's bus for it to light.
         "banks": { "capacity": 5.0e9, "charge": [5.0e9, 5.0e9, 5.0e9, 5.0e9], "cryocooler": 5000, "most_output": 1.0e9 },
 
         // A bank's current leads, warm while it is off so that less heat gets into
-        // the ring. PRE cools them, in 12 seconds from warm: "cool_seconds" and
+        // the ring. COOL cools them, in 12 seconds from warm: "cool_seconds" and
         // "warm_seconds" are how long all but 1/e of the way takes. A bank may be
-        // switched on at "ready" or colder.
+        // put on a bus at "ready" or colder.
         "leads": { "warm": 291, "cold": 80, "ready": 90, "cool_seconds": 4, "warm_seconds": 120, "chiller": 1000 },
 
         // For each of the two buses. "house" is the rest of the ship, and waits for
-        // the banks. With both sides on she draws 200 kW.
+        // the banks. "avionics" is each set of two. With both of each on she draws 200 kW.
         "loads": { "essential": 3000, "house": 87000, "avionics": 10000 }
     },
 
@@ -197,7 +195,7 @@
 
     // Each front seat has three, each rear seat one. "power" is what must all be on
     // for one to be lit: knobs, or gauges of the power system, such as
-    // "avionics_live", which is on while either side's avionics run. Keys 7, 8 and 9
+    // "avionics_live", which is on while either set of avionics runs. Keys 7, 8 and 9
     // step the pilot's three on through the pages, and the tabs under a page can be
     // touched.
     //
@@ -229,7 +227,7 @@
             "pages": ["base:power_panel", "base:cooling_panel"],
             "power": ["battery"],
             "knobs": [
-                "bank_1", "bank_2", "bank_3", "bank_4", "bus_a", "bus_b", "bus_tie", "avionics_a", "avionics_b", "power_reset",
+                "bank_1", "bank_2", "bank_3", "bank_4", "avionics_1", "avionics_2", "power_reset",
                 "loop_1", "loop_2", "pump_1", "pump_2", "pump_3", "pump_4", "cooling_reset"
             ]
         },
@@ -238,16 +236,17 @@
             "screen": "seat_r_side_controls",
             "width": 0.28,
             "height": 0.2,
-            // Its tabs are what the modules in her slots bring.
+            // Its tabs and knobs are what the modules in her slots bring.
             "pages": [],
             "power": ["battery"],
-            "knobs": ["engine_lever"]
+            "knobs": []
         },
 
-        "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "pilot_mfd_power"] },
-        "pilot_armrest_right":   { "model": "pilot_seat",   "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["pilot_dome_power"] },
-        "copilot_armrest_left":  { "model": "copilot_seat", "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "copilot_mfd_power"] },
-        "copilot_armrest_right": { "model": "copilot_seat", "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["copilot_dome_power"] }
+        // The throttle is on the left one, and so is which engine it works.
+        "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "engine_lever"] },
+        "pilot_armrest_right":   { "model": "pilot_seat",   "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["pilot_dome_power", "pilot_mfd_power"] },
+        "copilot_armrest_left":  { "model": "copilot_seat", "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "engine_lever"] },
+        "copilot_armrest_right": { "model": "copilot_seat", "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["copilot_dome_power", "copilot_mfd_power"] }
     },
 
     "domes": {

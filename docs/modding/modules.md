@@ -44,6 +44,7 @@ it:
 
 A **port** is where it is connected to the ship. Each is a few gauges, called after it: a
 power port `reactor` has `reactor_draw`, `reactor_gives`, `reactor_feed` and two more.
+This one is wired to bus B; without `bus`, the breaker would say which it is on.
 [Power, cooling and propellant](switches.md#power-cooling-and-propellant) lists them all.
 Those gauges are there by themselves; `gauges` is for any others.
 

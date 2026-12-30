@@ -27,7 +27,7 @@ public enum TorchHold
     /// <summary>It tripped on its own heat, until the cooling's RESET.</summary>
     Overheat = 2,
 
-    /// <summary>Its breaker is open, or no bank feeds bus A.</summary>
+    /// <summary>It is on no bus, or no bank feeds the one it is on.</summary>
     Power = 3,
 
     /// <summary>The nozzle's field is not up.</summary>
@@ -54,7 +54,7 @@ public enum TorchHold
     /// <summary>No coolant flows.</summary>
     Coolant = 11,
 
-    /// <summary>Too few banks feed bus A to give what the drivers take at once.</summary>
+    /// <summary>Too few banks feed its bus to give what the drivers take at once.</summary>
     Banks = 12,
 
     /// <summary>Those banks do not hold enough to light it.</summary>
@@ -82,7 +82,7 @@ public static class TorchNames
     /// <summary>Its port from the pellets' tanks, <c>torch_pellets</c>.</summary>
     public static readonly PropellantGauges PelletsPort = new("torch_pellets");
 
-    /// <summary>The knob that the Vera Rubin's torch has for the breaker of its <see cref="PowerPort"/>, which the power panel shows.</summary>
+    /// <summary>The knob that puts the Vera Rubin's torch on a bus, the breaker of its <see cref="PowerPort"/>, which the power panel shows.</summary>
     public const string Breaker = "torch_power";
 
     /// <summary>The knob for the nozzle's field, which keeps the plasma off the bell.</summary>

@@ -99,7 +99,7 @@ Vera Rubin's torch, [`modules/vera_rubin_torch.json`](../../mods/base/modules/ve
 
 ```json
 "ports": {
-    "power":      { "torch": { "bus": "a", "breaker": "torch_power" } },
+    "power":      { "torch": { "breaker": "torch_power" } },
     "heat":       { "torch": { "most_held": 2.0e9 } },
     "propellant": { "torch_neon": { "tank": "neon" }, "torch_pellets": { "tank": "pellets" } }
 }
@@ -117,9 +117,11 @@ ten times a second. All mods share a ship's ports, so begin yours with your mod'
 So a lamp of 2 kW sets `lamp_draw` to 2000 and shines while `lamp_feed` is over 0. Nothing stops
 a system that ignores `_feed`, `_trip` or `_left`: that is yours to do.
 
-- `bus` is `a` or `b`. `breaker` is a knob, which has to be on for the port to have power; without
-  one it always has, while a bank feeds the bus. With `"cells": true` the emergency battery feeds
-  it too, which browns out over 5 kW.
+- `breaker` is a knob, which has to be on for the port to have power. Give it the positions
+  `["OFF", "A", "B", "A+B"]`, and the crew puts it on either bus with it, or on both, which it
+  then takes from by the banks on each. Leave out `A+B` for one bus at a time. Or name a `bus`, `a` or `b`, to be
+  wired to that for good: then `breaker` is a switch, or left out for a port that always has
+  power while a bank feeds the bus. The emergency battery feeds no port.
 - What you give a bus carries its load and charges the banks on it. With none on, it is lost.
 - With `"reserve": true`, a propellant port may take what the tank keeps for landing on.
 - A ship without power, cooling or tanks cannot have a module with a port to them, and the game

@@ -60,8 +60,10 @@ way, so a mod's module can do whatever they do.
 
 - **A port is a few gauges on the bus**, called after it: the power port `torch` has
   `torch_draw`. So it needs no API of its own, and any page can show it.
-- **A power port** names its bus, and a knob as its breaker if it wants one. Only one with
-  `cells` can be fed by the battery; the pumps and heaters are the two so far. What a port gives
+- **A power port** has a knob as its breaker, `OFF`, `A`, `B` and `A+B`, by which the crew puts
+  it on a bus or on both. On both, it takes from each, and gives to each, by the banks there.
+  Without `A+B` it goes on one at a time. One that names a `bus` is wired to that for good, as the pumps are, and its breaker
+  is on and off, or left out. The battery feeds none. What a port gives
   goes through the banks on its bus, and counts for nothing while there are none.
 - **A heat port** says what its module can hold. Heat that the loops do not take stays there,
   shared out by what each holds, and at the most it trips until the cooling's RESET. The module
@@ -86,50 +88,68 @@ physics go by the step. A scenario's `settle` ends on a tick, so that its presse
 same place between two of them on every run, which captures rely on.
 
 The Vera Rubin has no reactor apart from her torch, so with that out she lives on her
-**banks**: four superconducting rings of 5 GJ. Banks 1 and 3 are on bus A and 2 and 4 on
-bus B, which splits the two in Engineering that share a vent. The **cells** are a small
-battery to start by. The figures are in `ships/vera_rubin.json`; those for the banks and
+**banks**: four superconducting rings of 5 GJ. The **cells** are a small battery to start by.
+There are two buses, A and B, and **the crew decides what goes on which**: every bank and
+every load has a selector for it on the panel. The figures are in `ships/vera_rubin.json`; those for the banks and
 the 200 kW she draws are from the author's notes.
 
-The start, in the order of the panel, left to right:
+A start, for example, since the wiring is the crew's:
 
 1. The battery, on the armrest. It lights the panel.
-2. Bus A, which the cells can feed, and little more.
-3. Bank 1 to PRE, until its current leads are cold, about 12 seconds; then ON.
-4. Bus B and bank 2 the same way. The other two banks when there is time.
-5. Avionics A. Now the displays and domes can be lit, and the ship answers her stick, on
-   the thrusters. Avionics B is the spare, for when bus A is lost.
-6. The tie, a third bank and TORCH, which gives the torch's own panel its power. The
-   coolant comes before that lights (both below).
+2. Bank 1 to COOL, until its current leads are cold, about 12 seconds; then to A.
+3. AVIONICS 1 to A. Now the displays and domes can be lit, and the ship answers her stick, on
+   the thrusters. The second set is the spare, for the other bus.
+4. Banks 2 and 3 the same way, and TORCH, all to A.
+5. Bank 4 to B, which has half the pumps, and the candles with it. The coolant comes before
+   the torch lights (both below).
 
 Decided:
 
 - **A mistake costs time, never the ship.** The breakers refuse what would quench a ring,
-  so a bank with warm leads trips, and stays off until RESET. Asking the cells for more
-  than they give browns out every bus that they feed.
-- **No start is impossible.** Cells that ran down let go of the buses, and a ring
+  so a bank with warm leads trips, and stays off until RESET. A third
+  bank at COOL off the cells trips those: every COOL goes to OFF, and stays there until RESET.
+- **The battery cools leads and feeds no bus**, by decision. It had a selector like a bank's,
+  which had one use, and that is what its switch on the armrest is for. It rests and
+  charges while a bank is on a bus, whichever that is, and the panel shows only what is in it,
+  and for how long while it gives.
+- **No start is impossible.** Cells that ran down stop cooling, and a ring
   charges them again far enough to try. Only four empty rings strand her.
 - **The rings pay for their own cold**, 5 kW each, on or off. DRAW on the pages counts that
-  with what the buses take, so that LASTS is USABLE over DRAW. A parked ship runs down, over
+  with what the buses take, less what the tap and other ports give, by decision: 40 MW taken
+  and 100 given is -60 MW. The gauge `power_draw` is what
+  she takes alone, and `power_given` the rest. A parked ship runs down, over
   about eleven days.
 - The banks begin full, there being no station to charge at. The torch's tap charges those
-  that feed bus A, so with the tie shut all of them.
+  on its buses, and no others.
 - **Without avionics nothing flies**: the seat's controls and flight assist go through
   them. She coasts and keeps her spin, and lit candles idle. A ship without `power`, such as the torchship,
   needs none.
-- The **tie** lets one side feed both buses. It is the quick way up, and nothing stands
-  between the two sides then.
+- **What each bus feeds is up to the crew.** The torch was wired to A and the candles to B,
+  with two banks each, which took the author's own choice as a player for a rule: a lost bus
+  A was then a lost torch. Now everything moves over but the pumps and heaters, which stay
+  split, so that a lost bus still costs something. All loads start OFF.
+- **Nothing joins the buses.** A tie went with the fixed wiring, and was in the way of the
+  loads to come. The battery as a bridge between them was considered and left out: it gives
+  5 kW, and a bridge has to carry a gigawatt or have a limit to explain. So one bank cannot run
+  all the pumps.
+- **The drives can be on both buses at once**, by decision, with a box to check for each, and
+  avionics on one. A drive on both does not join them: it takes from each bank alike, and a
+  bus that is lost leaves it the other. So the torch lights on two banks a side, and its tap
+  charges both. What a full side does not take is lost, and does not go to the other.
+- **A bank goes from one bus to the other at once**, its leads being cold.
 - **A ring gives a gigawatt and no more**, by its leads. The torch's drivers want 2.76 GW
-  to light, ten pulses a second of 276 MJ: three rings, so never one side alone, and still
-  possible with a ring lost. Lit, its tap feeds its own drivers, and it burns on with the
-  tie open for as long as a bank feeds bus A.
-- **What each bus feeds**: A the torch, B the candles, and the fold and slipspace drives
-  after them, with a set of avionics each. So a lost side A leaves the candles to land on.
-  A load gets its button when there is something behind it.
+  to light, ten pulses a second of 276 MJ: three rings on its buses, and still
+  possible with a ring lost. Lit, its tap feeds its own drivers, and it burns on for as long
+  as a bank feeds its bus, whichever it is moved to.
+- The panel has rows for the **fold and slipspace drives**, greyed out and marked WIP, to
+  settle the layout. They fill it.
 
-LASTS on the panel is the **dark clock**: how long the banks stay over the relight reserve
-at what they give now. Under it the torch cannot be lit. It says ON TAP while they lose
-nothing.
+SPARE on the panel is what all the banks hold over the relight reserve, without which the
+torch cannot be lit. Each bus has a time of its own: how long its banks last at what they
+give now, until they are empty. It says NO LIMIT while they
+lose nothing. One time for all the banks was tried, and misled as soon as one bus charged
+and the other did not. The panel says BATTERY for the cells, as
+the switch on the armrest does.
 
 ## Cooling
 
@@ -181,7 +201,7 @@ The start, on the right control panel, left to right, with the power and the coo
 
 1. FIELD, the nozzle's magnetic field, which keeps the plasma off the bell. 5 seconds.
 2. PELLETS, the feed.
-3. DRIVERS to WARM, the lasers. 10 seconds. They keep warm for a megawatt.
+3. LASERS, the knob `drivers`, to WARM. 10 seconds. They keep warm for a megawatt.
 4. IGNITE, which only arms it.
 5. TAP, power from the plasma for the drivers and the ship.
 
@@ -189,8 +209,9 @@ Beside the sequence the panel says the first thing in the way (`TorchHold`), and
 page says the same. Then:
 
 - **The lever lights it.** Off zero, five pulses on the banks: half a second, and 1.38 GJ. At
-  zero the pulses stop, and the next light costs as much again. The panel counts how many
-  the banks behind it hold, 14 when all are full.
+  zero the pulses stop, and the next light costs as much again. The gauge `torch_lights`
+  counts how many the banks behind it hold, 14 when all are full. The panel showed it under
+  IGNITE and no longer does, by decision: nobody could tell what it counted.
 - **The lever is the pulse rate**, 10 a second at full, and boost is 15. So it is the heat too.
 - **Neon is thrust without heat.** Thrust is rate × pellet × exhaust × √(1 + ratio), the ratio
   neon to pellets by mass: the same energy in a heavier, slower exhaust. AUTO holds
@@ -202,9 +223,9 @@ page says the same. Then:
   `doping_ratio` are the ratios themselves, so − and + turn a knob like any other.
 - **The torch leaves 31.5 t of neon**, which the candles land on.
 - **The tap** gives 10 MJ a pulse over what the drivers take, 100 MW at full lever, through the
-  banks on bus A, which make steady power of pulses. A light is earned back in about 14
+  banks on its bus, which make steady power of pulses. A light is earned back in about 14
   seconds of full lever, and four empty banks in a little over three minutes.
-- **Burning without the tap**, the banks drive the lasers, for about 6 seconds. It goes out
+- **Burning without the tap**, the banks drive the lasers, for about 4 seconds on three of them. It goes out
   while they still hold two lights, or she would be stranded; at once if they cannot give
   what the rate takes.
 - **When it goes out under thrust, the lever comes back to zero before it lights again.** It
@@ -221,15 +242,17 @@ fusion engines to climb and land on, A to D around the tail. They tick
 before the torch, and answer the lever in every step. The formulas are from the author's notes, and
 figures are for all four; the times are for feel.
 
-The start, on the right panel's other tab, with a bank behind bus B and CANDLES on in the
-power panel:
+The start, on the right panel's other tab, with CANDLES in the power panel
+on a bus that has a bank:
 
-1. DOORS, the tail doors. 6 seconds.
-2. NEON to AUTO.
-3. FIELD, a check of the magnets, which are always charged. 3 seconds.
-4. HEAT, for each candle: idle density in 10 seconds, on the banks.
+1. MAGNETS, a check of those, which are always charged. 3 seconds.
+2. HEAT, for each candle: idle density in 10 seconds, on the banks.
+3. DOORS, the tail doors. 6 seconds.
+4. NEON to AUTO.
 5. LIGHT, for each: its fuel opens and it feeds itself. Too soon, the switch goes back to HEAT.
-6. LEVER to CANDLES.
+6. LEVER to CANDLES, on the left armrest, beside the throttle.
+
+The doors and the neon can as well come first: only LIGHT waits for them.
 
 Then:
 
@@ -240,20 +263,24 @@ Then:
   and always take neon, 28 kg/s. That is the landing reserve in 19 minutes, and at full in 61
   seconds, so the panel shows how long that lasts and how long the whole tank does. A plasma
   under a density of 0.0515 would go out, which nothing here can bring about.
+- **They are heated behind shut doors**, by decision, for a reentry, which wants those shut.
+  Until it is lit a candle takes no neon and pushes nothing, so waiting costs the banks alone.
+- **LIGHT back to HEAT puts one out and keeps it hot**, on the least power from the start. It
+  lights again at once, and the doors can shut on it.
 - **HEAT costs 2.5 GJ for all four**, 1.85 to hold the plasma on the way and 0.64 to fill it, at
-  0.43 GW at the most. One side B bank lights all of them. Once lit they need no bus.
+  0.43 GW at the most. One bank lights all of them. Once lit they need no bus.
 - **A hot plasma is held with a tenth of the power**, by decision: from 0.37 GW down to 37 MW
   over 5 seconds, against the notes' formula, which has no such curve. Four full banks hold all
   four at HEAT for some 6 minutes.
 - **Heating stops while the banks can still light the torch**, by decision and with no
-  override, since lit candles charge nothing. It goes by the emptiest bank behind bus B, at
+  override, since lit candles charge nothing. It goes by the emptiest bank on their bus, at
   0.92 GJ, a third of two lights: the torch wants three banks at once, so two empty ones would
   strand her with the other two full. The switch goes back to OFF, and the panel says BANKS LOW.
   The price is that low banks light no candle for an emergency landing either.
 - **Four separate LIGHTs**, by decision, and the pilot's choice. The rule of one at a time came
   of an older figure of 6 GW.
 - **The lever works opposite pairs**, by decision: one lit without the one across from it idles,
-  and the panel says NO PAIR. Two at full give 0.67 g at 700 t, so she hovers on a pair only
+  and the panel says which it needs, such as NEEDS C. Two at full give 0.67 g at 700 t, so she hovers on a pair only
   under some 470 t.
 - **One lever, and a knob for which engine it works.** The torch says ON CANDLES while it is
   theirs. Handed back with the lever forward, the torch waits for that to come to zero, so that
@@ -264,7 +291,7 @@ Then:
 - **Too little neon trips a candle** at 2200 K, and it is started again, by decision. MANUAL is
   how to get there, or an empty tank. At 5 MJ/K each, a guess for feel, that is 5 seconds
   from 2000 K at full without any, and 70 at idle.
-- **The doors are an interlock.** Shut, nothing heats, and they do not shut on a hot candle: the
+- **The doors are an interlock.** Shut, nothing lights, and they do not shut on a lit candle: the
   switch springs back. No override: the torch's stays the one mistake that wrecks something.
 - **The D-He3 is not counted.** The whole tank of neon takes some 170 g of it.
 - Their nozzles glow, each by its own heat, through a glow at a marker (`docs/renderer.md`).
@@ -274,11 +301,13 @@ Then:
 - Uneven candles do not turn her: that needs a balance point and an inertia, and so does
   steering by their gimbals. One that idles alone pushes along the axis like the rest. Nor is
   the 10° they are mounted outward taken off the thrust.
+- What the heaters leave in a candle's structure is not counted, so one kept at HEAT reads no
+  warmer than the ship.
 - The tail doors are drawn open whatever DOORS says, since the engine moves no part of a model.
 - She cannot climb or land on the candles yet: nothing pulls on a flown ship.
 - Ports do not see each other's load on a bus's limit: the candles' heaters and the torch's
   lasers can together ask for more than it gives.
-- The power panel has two places a bus for breakers, all four taken. A module of a mod's shows
+- The power panel has six rows for loads, all taken. A module of a mod's shows
   its breaker on a page of its own. Nor does RESET on the cooling panel light for the trip of any
   heat port but the torch's.
 - She begins with every tank full, though the notes spend 108 t of neon on the climb to where
@@ -293,8 +322,8 @@ Then:
 - The heat is that of the ports alone: the ship's own, the Sun's and what comes up off a planet
   are left out. A hull over its limit suffers nothing.
 - The pumps and the pipes modelled in Engineering and the hot bay show none of this.
-- `house` and `avionics` are loads and nothing more: a dark bus B costs the ship nothing
-  but its redundancy.
+- `house` and `avionics` are loads and nothing more: a dark bus costs the ship its half of the
+  pumps and what is on it, and nothing else.
 - The hookup to a station or another ship waits for docking.
 - Only the pilot's seat has the panels. The knobs are the ship's, so a copilot's needs an
   entry in the ship's file alone.

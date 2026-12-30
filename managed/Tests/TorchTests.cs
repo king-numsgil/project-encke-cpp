@@ -10,7 +10,9 @@ public class TorchTests : VeraRubinTests
     private const double LightEnergy = 1.38e9;
 
     private TorchHold Hold => (TorchHold)Read("torch_hold");
-    private double Banks => Read("bank_1_charge") + Read("bank_2_charge") + Read("bank_3_charge") + Read("bank_4_charge");
+
+    // Those on its bus.
+    private double Banks => Read("bank_1_charge") + Read("bank_2_charge") + Read("bank_3_charge");
 
     // Up to where only the lever is missing.
     private void Start()
@@ -46,10 +48,12 @@ public class TorchTests : VeraRubinTests
         StartLoops(1);
         Assert.Equal(TorchHold.None, Hold);
 
-        // Any two banks are too few.
-        Press("bank_2", "OFF");
-        Press("bank_4", "OFF");
+        // Two banks are too few, and one on the other bus is none of its, unless the
+        // torch is on both: two and two will do.
+        Press("bank_2", "B");
         Assert.Equal(TorchHold.Banks, Hold);
+        Press("torch_power", "A+B");
+        Assert.Equal((TorchHold.None, 4e9), (Hold, Read("torch_feed")));
 
         // The field is gone at once, and the drivers' warmth after a minute.
         Press("nozzle_field", "OFF");
@@ -63,7 +67,7 @@ public class TorchTests : VeraRubinTests
     public void TheLeverLightsItAndTheBanksPay()
     {
         Start();
-        Assert.Equal(14, Read("torch_lights"));
+        Assert.Equal(10, Read("torch_lights"));
         double before = Banks;
         Lever(1);
         Run(0.4);
@@ -71,7 +75,7 @@ public class TorchTests : VeraRubinTests
         Run(0.2);
         Assert.Equal((TorchStage.Lit, 10), ((TorchStage)Read("torch_stage"), Read("torch_rate")));
         Assert.InRange(before - Banks, 0.99 * LightEnergy, 1.02 * LightEnergy);
-        Assert.Equal(13, Read("torch_lights"));
+        Assert.Equal(9, Read("torch_lights"));
 
         // AUTO holds 1 g.
         Assert.InRange(Read("torch_ratio"), 22, 22.5);
@@ -106,19 +110,24 @@ public class TorchTests : VeraRubinTests
         Run(10);
         // But for the pumps, and what else she draws.
         Assert.InRange(Banks - before, 0.94e9, 1e9);
-        Assert.Equal(0, Read("power_lasts"));
+        Assert.Equal(0, Read("bus_a_lasts"));
 
-        // Full banks take no more.
+        // Full banks take no more, and the one on the other bus gets none of it.
+        double other = Read("bank_4_charge");
         Run(20);
-        Assert.Equal(2e10, Banks, 1.0);
-        Assert.Equal(0, Read("power_lasts"));
+        Assert.Equal(1.5e10, Banks, 1.0);
+        Assert.True(Read("bank_4_charge") < other);
+        Assert.Equal((0, true), (Read("bus_a_lasts"), Read("bus_b_lasts") > 0));
 
-        // It burns on with only its own bus.
-        Press("bus_tie", "OPEN");
-        Press("bus_b", "OFF");
-        Run(5);
-        Assert.Equal(1, Read("torch_lit"));
-        Press("bus_a", "OFF");
+        // Put on that bus it burns on, and charges what is there.
+        other = Read("bank_4_charge");
+        Press("torch_power", "B");
+        Run(1);
+        Assert.Equal((1, 1e9), (Read("torch_lit"), Read("torch_feed")));
+        Assert.True(Read("bank_4_charge") > other);
+
+        // On none, it is out.
+        Press("torch_power", "OFF");
         Assert.Equal((0, TorchHold.Power), (Read("torch_lit"), Hold));
     }
 
@@ -128,7 +137,7 @@ public class TorchTests : VeraRubinTests
         Start();
         Press("tap", "OFF");
         Lever(1);
-        Run(5);
+        Run(3.5);
         Assert.Equal(1, Read("torch_lit"));
         Run(3);
         Assert.Equal((0, TorchHold.Tap), (Read("torch_lit"), Hold));
@@ -145,7 +154,7 @@ public class TorchTests : VeraRubinTests
         Assert.Equal(1, Read("torch_lit"));
 
         // Two banks cannot drive it at all.
-        Press("bus_tie", "OPEN");
+        Press("bank_2", "OFF");
         Press("tap", "OFF");
         Assert.Equal((0, TorchHold.Tap), (Read("torch_lit"), Hold));
     }

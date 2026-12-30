@@ -1,7 +1,8 @@
 // The ship's power from cold and dark, by touch on the pilot's left control panel:
-// first the mistake of a bank switched on warm, then as it should be, a brown-out on
-// the other bus, and last the torch, which wants three banks and the tie. "press"
-// takes what the middle of the view was on in the frame before, so a wait comes
+// first the mistakes of a bank put on a bus warm and of more banks at COOL than the
+// battery is good for, then as it should be, and last the torch on both buses, with two
+// banks on each.
+// "press" takes what the middle of the view was on in the frame before, so a wait comes
 // between looking and pressing. Physics steps once a frame, and "settle" ends on a tick
 // of the ship's systems, so the captures repeat.
 {
@@ -11,20 +12,26 @@
         { "op": "knob", "knob": "battery", "to": "ON" },
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
 
-        // Bus A, on the cells, and bank 1 straight to ON.
-        { "op": "look", "left": 43.2, "up": -23.3 },
-        { "op": "wait" },
-        { "op": "action", "action": "press" },
-        { "op": "look", "left": 48.5, "up": -22.5 },
+        // Bank 1 straight to bus A.
+        { "op": "look", "left": 49.7, "up": -22.4 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "capture", "file": "hot_leads.png" },
 
-        // RESET, and PRE until the leads are cold.
+        // RESET, and three banks at COOL.
         { "op": "look", "left": 38.6, "up": -32.2 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": 50.7, "up": -22.5 },
+        { "op": "wait", "frames": 6 },
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
+        { "op": "knob", "knob": "bank_3", "to": "COOL" },
+        { "op": "knob", "knob": "bank_4", "to": "COOL" },
+        { "op": "wait", "frames": 6 },
+        { "op": "capture", "file": "overload.png" },
+
+        // RESET again, and one alone, until its leads are cold.
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": 51.7, "up": -22.4 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "wait", "frames": 180 },
@@ -32,25 +39,18 @@
         { "op": "wait", "frames": 600 },
         { "op": "capture", "file": "ready.png" },
 
-        // ON, then the avionics and the torch's breaker, which one bank does not
-        // satisfy.
-        { "op": "look", "left": 48.5, "up": -22.5 },
+        // Bus A, then avionics and the torch on it, which one bank does not satisfy.
+        { "op": "look", "left": 49.7, "up": -22.4 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": 39.5, "up": -22.2 },
+        { "op": "look", "left": 39.3, "up": -28.4 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": 39.3, "up": -24.1 },
+        { "op": "look", "left": 39.8, "up": -22.1 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "look", "left": 44, "up": -27 },
         { "op": "capture", "file": "side_a.png" },
-
-        // The other bus is on the cells, and avionics are too much for them. Side A
-        // knows nothing of it.
-        { "op": "knob", "knob": "avionics_b", "to": "ON" },
-        { "op": "knob", "knob": "bus_b", "to": "ON" },
-        { "op": "capture", "file": "brown_out.png" },
 
         // The displays, with the lever ahead, and nothing to answer it.
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
@@ -61,22 +61,25 @@
         { "op": "capture", "file": "torch_out.png" },
         { "op": "action", "action": "thrust", "value": [0] },
 
-        // The tie feeds bus B from side A, and two more banks light the torch, with
-        // a coolant loop that has had its half minute of heat.
-        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
-        { "op": "knob", "knob": "power_reset", "to": "RESET" },
-        { "op": "wait" },
-        { "op": "knob", "knob": "bus_b", "to": "ON" },
-        { "op": "knob", "knob": "bank_2", "to": "PRE" },
-        { "op": "knob", "knob": "bank_4", "to": "PRE" },
+        // One more bank for bus A and two for B, with a coolant loop that has had its
+        // half minute of heat. The torch wants three, so bus B is checked for it as
+        // well, by touch.
+        { "op": "knob", "knob": "avionics_2", "to": "B" },
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
+        { "op": "knob", "knob": "bank_3", "to": "COOL" },
+        { "op": "knob", "knob": "bank_4", "to": "COOL" },
         { "op": "knob", "knob": "loop_1", "to": "HEAT" },
         { "op": "wait", "frames": 1920 },
         { "op": "knob", "knob": "pump_1", "to": "ON" },
-        { "op": "knob", "knob": "bank_2", "to": "ON" },
-        { "op": "knob", "knob": "bank_4", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "A" },
+        { "op": "knob", "knob": "bank_3", "to": "B" },
+        { "op": "knob", "knob": "bank_4", "to": "B" },
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 38.0, "up": -22.0 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
         { "op": "look", "left": 44, "up": -27 },
-        { "op": "capture", "file": "tied.png" },
+        { "op": "capture", "file": "both_buses.png" },
         // The torch's own start is torch.json's.
         { "op": "knob", "knob": "nozzle_field", "to": "ON" },
         { "op": "knob", "knob": "pellet_feed", "to": "ON" },

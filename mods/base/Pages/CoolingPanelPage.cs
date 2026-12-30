@@ -125,6 +125,7 @@ internal sealed class CoolingPanelPage : IDisplayPage
         float mark = Hull + HullWidth * (float)(limit / HottestShown);
         canvas.Line(mark, middle - 14, mark, middle + 14, 3, Style.Text);
         canvas.Text(Hull + 8, middle + 18, $"{PowerFormat.Read(in ship, CoolingNames.Carries[loop]) / 1e6:F0} MW", Reading, Style.Text);
+        canvas.Text(Hull + 8, middle + 45, "HEAT IN", Label, Style.Dim);
     }
 
     // The torch's pulses against those the loops keep up with, and the heat it is left
@@ -136,9 +137,9 @@ internal sealed class CoolingPanelPage : IDisplayPage
         double held = PowerFormat.Read(in ship, TorchNames.HeatPort.Held);
         bool tripped = PowerFormat.Read(in ship, TorchNames.HeatPort.Trip) > 0;
         canvas.Line(Left, Foot - 6, canvas.Width - Left, Foot - 6, 2, Style.Dim);
-        canvas.Text(Left, Foot + 6, "TORCH", Label, Style.Dim);
+        canvas.Text(Left, Foot + 6, "TORCH RATE", Label, Style.Dim);
         canvas.Text(Left, Foot + 32, $"{rate:F1} Hz", 34, rate > cooled ? Style.Warning : Style.Text);
-        canvas.Text(170, Foot + 6, "COOLED TO", Label, Style.Dim);
+        canvas.Text(170, Foot + 6, "COOLING LIMIT", Label, Style.Dim);
         canvas.Text(170, Foot + 32, $"{cooled:F1} Hz", 34, Style.Text);
 
         Colour colour = tripped ? Style.Danger : Style.Warning;

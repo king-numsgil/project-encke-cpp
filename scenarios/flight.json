@@ -12,20 +12,23 @@
         // one bus is enough for those, once its leads have cooled for 13 seconds.
         { "op": "settle" },
         { "op": "knob", "knob": "battery", "to": "ON" },
-        { "op": "knob", "knob": "bus_a", "to": "ON" },
-        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
         { "op": "wait", "frames": 780 },
-        { "op": "knob", "knob": "bank_1", "to": "ON" },
-        { "op": "knob", "knob": "avionics_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
         { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
-        // The torch lights on three banks, so two more, and the tie. That takes as
-        // long again, and fills the cells, whose figure would move from run to run
-        // while something settles.
-        { "op": "knob", "knob": "bus_b", "to": "ON" },
-        { "op": "knob", "knob": "bus_tie", "to": "SHUT" },
-        { "op": "knob", "knob": "bank_2", "to": "PRE" },
-        { "op": "knob", "knob": "bank_3", "to": "PRE" },
+        // The torch lights on three banks, so two more, and the fourth is for bus B,
+        // which has the second loop's heater and a pump of each. That takes as long
+        // again, and fills the cells, whose figure would move from run to run while
+        // something settles.
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
+        { "op": "knob", "knob": "bank_3", "to": "COOL" },
+        { "op": "knob", "knob": "bank_4", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "A" },
+        { "op": "knob", "knob": "bank_3", "to": "A" },
+        { "op": "knob", "knob": "bank_4", "to": "B" },
         // And on coolant: two loops, whose lithium melts in half a minute, and one
         // pump each, which is enough without boost.
         { "op": "knob", "knob": "loop_1", "to": "HEAT" },
@@ -33,9 +36,7 @@
         { "op": "wait", "frames": 1920 },
         { "op": "knob", "knob": "pump_1", "to": "ON" },
         { "op": "knob", "knob": "pump_4", "to": "ON" },
-        { "op": "knob", "knob": "bank_2", "to": "ON" },
-        { "op": "knob", "knob": "bank_3", "to": "ON" },
-        { "op": "knob", "knob": "torch_power", "to": "ON" },
+        { "op": "knob", "knob": "torch_power", "to": "A" },
         // The torch's own switches, and ten seconds for its drivers to warm.
         { "op": "knob", "knob": "nozzle_field", "to": "ON" },
         { "op": "knob", "knob": "pellet_feed", "to": "ON" },

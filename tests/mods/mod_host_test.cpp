@@ -106,14 +106,15 @@ namespace encke::mods
         };
 
         // Displays at the pilot's seat and one at the copilot's, and the
-        // pilot's left armrest and both control panels.
-        constexpr array<wire::DisplayInfo, 6> kDisplays{{
+        // pilot's armrests and both control panels.
+        constexpr array<wire::DisplayInfo, 7> kDisplays{{
             {.name = "pilot_mfd_left", .name_length = 14, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_mfd_centre", .name_length = 16, .width = 768.0f, .height = 512.0f},
             {.name = "copilot_mfd_left", .name_length = 16, .width = 486.0f, .height = 512.0f},
             {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f},
             {.name = "pilot_control_left", .name_length = 18, .width = 717.0f, .height = 512.0f},
             {.name = "pilot_control_right", .name_length = 19, .width = 717.0f, .height = 512.0f},
+            {.name = "pilot_armrest_right", .name_length = 19, .width = 654.0f, .height = 512.0f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -222,26 +223,24 @@ namespace encke::mods
             // dark. One bank on one bus, and the avionics on that.
             bool avionics(ModHost const& host)
             {
-                bool fine = host.turn_knob("battery", "ON") && host.turn_knob("bus_a", "ON") &&
-                            host.turn_knob("bank_1", "PRE");
+                bool fine = host.turn_knob("battery", "ON") && host.turn_knob("bank_1", "COOL");
                 // 13 seconds, for its leads to cool.
                 for (int count = 0; count < 13 * 60; ++count)
                 {
                     fine = fine && step(host);
                 }
-                return fine && host.turn_knob("bank_1", "ON") && host.turn_knob("avionics_a", "ON") && tick(host);
+                return fine && host.turn_knob("bank_1", "A") && host.turn_knob("avionics_1", "A") && tick(host);
             }
 
-            // The torch's, after that: two more banks and the tie, since it lights
+            // The torch's, after that: two more banks on its bus, since it lights
             // on three, and meanwhile 32 seconds of heat for a coolant loop. Then
             // its own switches, and ten seconds for its drivers to warm.
             bool torch(ModHost const& host)
             {
-                bool fine = host.turn_knob("bus_b", "ON") && host.turn_knob("bus_tie", "SHUT") &&
-                            host.turn_knob("bank_2", "PRE") && host.turn_knob("bank_3", "PRE") &&
+                bool fine = host.turn_knob("bank_2", "COOL") && host.turn_knob("bank_3", "COOL") &&
                             host.turn_knob("loop_1", "HEAT") && run(host, 32 * 60);
-                fine = fine && host.turn_knob("bank_2", "ON") && host.turn_knob("bank_3", "ON") &&
-                       host.turn_knob("torch_power", "ON") && host.turn_knob("pump_1", "ON") &&
+                fine = fine && host.turn_knob("bank_2", "A") && host.turn_knob("bank_3", "A") &&
+                       host.turn_knob("torch_power", "A") && host.turn_knob("pump_1", "ON") &&
                        host.turn_knob("nozzle_field", "ON") && host.turn_knob("pellet_feed", "ON") &&
                        host.turn_knob("drivers", "WARM") && host.turn_knob("ignite", "ON") &&
                        host.turn_knob("tap", "ON");
@@ -389,22 +388,24 @@ namespace encke::mods
         REQUIRE(start(host, nullptr));
         REQUIRE(Flown::begin(host));
 
-        // Only the armrest's panel has cells of its own.
+        // Only the armrests' panels have cells of their own.
         Frame const cold{host, 0.0};
         REQUIRE(cold.drawn);
         CHECK_FALSE(cold.displays[1].lit);
         CHECK(cold.displays[1].command_count == 0);
         CHECK(cold.displays[3].lit);
         CHECK(cold.text(3).contains("BATTERY"));
-        CHECK(cold.text(3).contains("MFD POWER"));
+        CHECK(cold.text(3).contains("LEVER"));
+        CHECK(cold.displays[6].lit);
+        CHECK(cold.text(6).contains("MFD POWER"));
         CHECK(cold.domes == array<u8, 2>{{0, 0}});
         CHECK_FALSE(cold.displays[4].lit);
 
-        // The displays' own switch, on the right of the lower row, then the
-        // battery's above it, which lights the power panel. Pointing alone
-        // changes nothing.
+        // The displays' own switch, on the right of the right armrest's lower
+        // row, then the battery's in the left one's upper, which lights the
+        // power panel. Pointing alone changes nothing.
         Flown flown;
-        flown.pointed = 3;
+        flown.pointed = 6;
         flown.at      = f32vec2{490.0f, 160.0f};
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
@@ -413,15 +414,16 @@ namespace encke::mods
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
         CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
-        flown.at.y = 160.0f;
+        flown.pointed = 3;
+        flown.at.y    = 160.0f;
         REQUIRE(flown.input(host));
         CHECK_FALSE(Frame{host, 0.0}.displays[4].lit);
         REQUIRE(flown.step(host));
         CHECK(Frame{host, 0.0}.text(4).contains("AVIONICS"));
         CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
 
-        // On that, from left to right: bus A, bank 1 to PRE, and once its leads
-        // are cold to ON, then the avionics.
+        // On that: bank 1 to COOL, off the battery, and once its leads are cold
+        // on bus A, then the torch and the first avionics.
         auto const press = [&](f32 x, f32 y, int steps) {
             flown.pointed = 4;
             flown.at      = f32vec2{x, y};
@@ -435,12 +437,24 @@ namespace encke::mods
             return fine && Frame{host, 0.0}.drawn;
         };
         // Each for a tick of her systems, six steps, at the least.
-        REQUIRE(press(510.0f, 90.0f, 6));
-        REQUIRE(press(274.0f, 58.0f, 13 * 60));
-        REQUIRE(press(342.0f, 58.0f, 6));
-        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
-        REQUIRE(press(635.0f, 58.0f, 6));
+        REQUIRE(press(242.0f, 54.0f, 13 * 60));
+        REQUIRE(press(304.0f, 54.0f, 6));
+        CHECK(Frame{host, 0.0}.text(4).contains("0 OF 2.8 GW"));
+        REQUIRE(press(624.0f, 54.0f, 6));
         CHECK(Frame{host, 0.0}.text(4).contains("1 OF 2.8 GW"));
+
+        // Its two buses are checked each on their own: B on top of A, and A off again.
+        REQUIRE(press(681.0f, 54.0f, 6));
+        CHECK(Frame{host, 0.0}.text(4).contains("1 OF 2.8 GW"));
+        REQUIRE(press(624.0f, 54.0f, 6));
+        CHECK(Frame{host, 0.0}.text(4).contains("0 OF 2.8 GW"));
+        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+
+        // The drives that are still to come turn nothing.
+        CHECK(Frame{host, 0.0}.text(4).contains("SLIPSPACE"));
+        REQUIRE(press(624.0f, 166.0f, 6));
+        CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
+        REQUIRE(press(624.0f, 278.0f, 6));
         flown.presses = 1;
         Frame const lit{host, 0.0};
         CHECK(lit.displays[1].lit);
@@ -713,9 +727,9 @@ namespace encke::mods
         REQUIRE(host.turn_knob("reactor_run", "ON"));
         REQUIRE(flown.run(host, 60));
         CHECK(page().contains("NO BANK ON BUS B"));
-        REQUIRE((host.turn_knob("bus_b", "ON") && host.turn_knob("bank_2", "PRE") && host.turn_knob("loop_1", "HEAT")));
+        REQUIRE((host.turn_knob("bank_2", "COOL") && host.turn_knob("loop_1", "HEAT")));
         REQUIRE(flown.run(host, 32 * 60));
-        REQUIRE((host.turn_knob("bank_2", "ON") && host.turn_knob("pump_1", "ON") && host.turn_knob("bus_tie", "SHUT")));
+        REQUIRE((host.turn_knob("bank_2", "B") && host.turn_knob("pump_1", "ON")));
         REQUIRE(flown.run(host, 60));
         CHECK(page().contains("NO BANK ON BUS B"));
 
@@ -723,11 +737,14 @@ namespace encke::mods
         REQUIRE(host.turn_knob("reactor_breaker", "ON"));
         REQUIRE(flown.run(host, 19 * 60));
         CHECK(page().contains("STARTING"));
-        CHECK_FALSE(Frame{host, 0.0}.text(4).contains("ON TAP"));
+        CHECK_FALSE(Frame{host, 0.0}.text(4).contains("NO LIMIT"));
+        CHECK_FALSE(Frame{host, 0.0}.text(4).contains("DRAW-"));
         REQUIRE(flown.run(host, 2 * 60));
         CHECK(page().contains("RUNNING"));
         CHECK(page().contains("2.0 MW"));
-        CHECK(Frame{host, 0.0}.text(4).contains("ON TAP"));
+        CHECK(Frame{host, 0.0}.text(4).contains("NO LIMIT"));
+        // It gives more than she takes.
+        CHECK(Frame{host, 0.0}.text(4).contains("DRAW-"));
 
         // A minute later its heat has all gone.
         REQUIRE(flown.run(host, 60 * 60));

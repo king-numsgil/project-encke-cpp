@@ -3,9 +3,9 @@ using Encke.Base.Ports;
 namespace Encke.Base.Power;
 
 /// <summary>
-/// The power of one ship: four banks and the cells, two buses that they feed, a
-/// tie to join those, and the ports that all else is connected by. It reads the ship's
-/// knobs, sets its gauges, and turns a knob back itself when a breaker trips.
+/// The power of one ship: four banks, a battery to start them by, and two buses, with every
+/// bank and load put on those by a knob of its own, and the ports that all else is connected by. It reads the
+/// ship's knobs, sets its gauges, and turns a knob back itself when a breaker trips.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,13 +14,14 @@ namespace Encke.Base.Power;
 /// breakers refuse what would warm one. A mistake costs time and nothing else.
 /// </para>
 /// <para>
-/// To start: the battery, a bus, which the cells can feed one of and little more, a
-/// bank on that bus to PRE until its leads are cold, then ON. Now the bus has power
-/// for its avionics, and the cells are free to do the same for the other.
+/// To start: the battery, a bank to COOL until its leads are cold, which that has enough
+/// for, and then the bank on a bus. Now this has power for avionics. The battery feeds no
+/// bus itself, and rests while a bank does.
 /// </para>
 /// <para>
-/// A bank gives only so much at once. The torch, on bus A, wants more to light than
-/// that side's two have, so the tie must bring it the other side's as well.
+/// Nothing joins the buses, so a bus has what is put on it and no more. A load may be on
+/// both, and then takes from each by what that can give. A bank gives only so much at once,
+/// and the torch wants three to light, on one bus or over both.
 /// </para>
 /// <para>
 /// What a port gives, as the lit torch's tap does, carries what its bus feeds and charges
@@ -30,33 +31,37 @@ namespace Encke.Base.Power;
 /// </remarks>
 public sealed class PowerSystem
 {
+    // Of a bus: none.
+    private const int Nowhere = -1;
+
     private sealed class Bank
     {
         public Knob Knob = null!;
-        public int Bus;
         public double Charge;
         public double Leads;
         public double Draw;
-        public bool Closed;
+
+        // The one it feeds, or nowhere.
+        public int Bus = Nowhere;
         public Trip Trip;
     }
 
     private sealed class Bus
     {
-        public Knob Feed = null!;
-        public Knob Avionics = null!;
         public double Load;
         public double Given;
-        public Supply Supply;
-        public Trip Trip;
+
+        // How many are on it. It is dead without any.
+        public int Banks;
     }
 
     private sealed class Port(string name, PowerPortFile file)
     {
         public PowerPortFile File { get; } = file;
         public PowerGauges Gauges { get; } = new(name);
-        public int Bus { get; } = (int)file.Bus;
         public Knob? Breaker;
+
+        public bool IsOn(int bus) => Breaker is not { IsOn: false } && (File.Bus is { } wired ? (int)wired == bus : PowerNames.IsOnBus(Breaker!, bus));
     }
 
     private readonly PowerFile _file;
@@ -64,12 +69,20 @@ public sealed class PowerSystem
     private readonly Bus[] _buses;
     private double _cells;
     private bool _cellsSpent;
+    private Trip _cellsTrip;
+
+    // The bus that what cools a bank's leads runs off, and that the battery is charged
+    // from: the first with a bank, or nowhere, and then it is the battery that cools them.
+    private int _firstBus = Nowhere;
+
+    // What the battery gives, in watts.
+    private double _fromCells;
 
     // Whether it has its knobs, which the first tick finds.
     private bool _found;
     private Knob _battery = null!;
-    private Knob _tie = null!;
     private Knob _reset = null!;
+    private readonly Knob[] _avionics = new Knob[PowerNames.Avionics.Length];
 
     private readonly Port[] _ports;
     private readonly double _reserve;
@@ -84,7 +97,7 @@ public sealed class PowerSystem
         _ports = [.. ports.Select(p => new Port(p.Key, p.Value))];
         _reserve = reserve;
         _cells = file.Cells.Charge;
-        _banks = [.. file.Banks.Charge.Select((charge, i) => new Bank { Bus = i % PowerNames.Buses, Charge = charge, Leads = file.Leads.Warm })];
+        _banks = [.. file.Banks.Charge.Select(charge => new Bank { Charge = charge, Leads = file.Leads.Warm })];
         _buses = [.. Enumerable.Range(0, PowerNames.Buses).Select(_ => new Bus())];
     }
 
@@ -119,12 +132,19 @@ public sealed class PowerSystem
         }
     }
 
+    // The bus that a knob's position is named after.
+    private static int BusOf(Knob knob) => knob.Position switch
+    {
+        PowerNames.BusA => 0,
+        PowerNames.BusB => 1,
+        _ => Nowhere,
+    };
+
     private void Find(SimShip ship)
     {
         // There, or Check would have stopped the game.
         Knob Named(string name) => ship.Knob(name)!;
         _battery = Named(PowerNames.Battery);
-        _tie = Named(PowerNames.Tie);
         _reset = Named(PowerNames.Reset);
         foreach (Port port in _ports)
         {
@@ -134,10 +154,9 @@ public sealed class PowerSystem
         {
             _banks[i].Knob = Named(PowerNames.Bank[i]);
         }
-        for (int i = 0; i < _buses.Length; ++i)
+        for (int i = 0; i < _avionics.Length; ++i)
         {
-            _buses[i].Feed = Named(PowerNames.Bus[i]);
-            _buses[i].Avionics = Named(PowerNames.Avionics[i]);
+            _avionics[i] = Named(PowerNames.Avionics[i]);
         }
     }
 
@@ -152,31 +171,16 @@ public sealed class PowerSystem
             _found = true;
         }
         WorkBreakers(ship);
-        FindSupplies();
-        double fromCells = AddLoads(ship);
-        if (fromCells > _file.Cells.MostOutput)
-        {
-            // Too much for the cells: every bus they feed goes dark. What the
-            // banks feed knows nothing of it.
-            foreach (Bus bus in _buses)
-            {
-                if (bus.Supply == Supply.Cells && bus.Feed.IsOn)
-                {
-                    bus.Trip = Trip.Overload;
-                    ship.Turn(bus.Feed, "OFF");
-                }
-            }
-            FindSupplies();
-            fromCells = AddLoads(ship);
-        }
-
-        double intoCells = ChargeCells(fromCells);
+        CountBanks();
+        UseCells(ship);
+        AddLoads(ship);
+        double intoCells = ChargeCells();
         AddSources(ship);
         SpendBanks(seconds);
         MoveLeads(seconds);
 
         CellsFile cells = _file.Cells;
-        _cells = Math.Clamp(_cells + (intoCells - fromCells) * seconds, 0, cells.Capacity);
+        _cells = Math.Clamp(_cells + (intoCells - _fromCells) * seconds, 0, cells.Capacity);
         _cellsSpent = _cells <= cells.Reserve || (_cellsSpent && _cells < cells.Restart);
 
         SetGauges(ship);
@@ -191,75 +195,90 @@ public sealed class PowerSystem
             {
                 bank.Trip = Trip.None;
             }
-            foreach (Bus bus in _buses)
-            {
-                bus.Trip = Trip.None;
-            }
+            _cellsTrip = Trip.None;
             ship.Turn(_reset, "OFF");
         }
 
-        foreach (Bus bus in _buses)
-        {
-            if (bus.Trip != Trip.None)
-            {
-                ship.Turn(bus.Feed, "OFF");
-            }
-        }
         foreach (Bank bank in _banks)
         {
-            bool on = bank.Knob.Position == "ON";
-            if (on && bank.Trip == Trip.None)
+            int bus = BusOf(bank.Knob);
+            if (bus != Nowhere && bank.Trip == Trip.None)
             {
-                bank.Trip = bank.Charge <= 0 ? Trip.Empty : bank.Closed || bank.Leads <= _file.Leads.Ready ? Trip.None : Trip.HotLeads;
+                // One that feeds already goes over to the other bus as it is.
+                bank.Trip = bank.Charge <= 0 ? Trip.Empty : bank.Bus != Nowhere || bank.Leads <= _file.Leads.Ready ? Trip.None : Trip.HotLeads;
             }
             if (bank.Trip != Trip.None)
             {
                 ship.Turn(bank.Knob, "OFF");
-                on = false;
+                bus = Nowhere;
             }
-            bank.Closed = on;
+            bank.Bus = bus;
         }
     }
 
-    private bool Tied => _tie.IsOn;
-
-    // Whether a bank feeds a bus: through its own bus's feed, and the tie for the other.
-    private bool Feeds(Bank bank, int bus) => bank.Closed && _buses[bank.Bus].Feed.IsOn && (bank.Bus == bus || Tied);
-
-    private void FindSupplies()
+    private void CountBanks()
     {
+        _firstBus = Nowhere;
         for (int i = 0; i < _buses.Length; ++i)
         {
-            bool fed = _buses[i].Feed.IsOn || (Tied && _buses[^(i + 1)].Feed.IsOn);
-            Supply supply = fed && _battery.IsOn && !_cellsSpent ? Supply.Cells : Supply.None;
+            _buses[i].Banks = 0;
             foreach (Bank bank in _banks)
             {
-                supply = Feeds(bank, i) ? Supply.Banks : supply;
+                _buses[i].Banks += bank.Bus == i ? 1 : 0;
             }
-            _buses[i].Supply = supply;
+            _firstBus = _firstBus == Nowhere && _buses[i].Banks > 0 ? i : _firstBus;
+        }
+    }
+
+    // The battery: while no bank is on a bus, it keeps the panels lit and cools the leads of
+    // those at COOL. Too many of them trip it, and until RESET it cools none.
+    private void UseCells(SimShip ship)
+    {
+        _fromCells = 0;
+        if (!_battery.IsOn || _cellsSpent || _firstBus != Nowhere)
+        {
+            return;
+        }
+        double wanted = _file.Loads.Essential;
+        foreach (Bank bank in _banks)
+        {
+            wanted += bank.Knob.Position == PowerNames.BankCools ? _file.Leads.Chiller : 0;
+        }
+        if (wanted > _file.Cells.MostOutput)
+        {
+            _cellsTrip = Trip.Overload;
+        }
+        if (_cellsTrip == Trip.None)
+        {
+            _fromCells = wanted;
+            return;
+        }
+        foreach (Bank bank in _banks)
+        {
+            if (bank.Knob.Position == PowerNames.BankCools)
+            {
+                ship.Turn(bank.Knob, "OFF");
+            }
         }
     }
 
     // The most a bus can give at once.
-    private double LimitOf(int bus)
+    private double LimitOf(int bus) => _buses[bus].Banks * _file.Banks.MostOutput;
+
+    private bool HasPower(Port port, int bus) => port.IsOn(bus) && _buses[bus].Banks > 0;
+
+    // The most that a port's buses can give it at once.
+    private double LimitOf(Port port)
     {
-        double limit = _buses[bus].Supply == Supply.Cells ? _file.Cells.MostOutput : 0;
-        foreach (Bank bank in _banks)
+        double limit = 0;
+        for (int i = 0; i < _buses.Length; ++i)
         {
-            limit += Feeds(bank, bus) ? _file.Banks.MostOutput : 0;
+            limit += HasPower(port, i) ? LimitOf(i) : 0;
         }
         return limit;
     }
 
-    // An engine asks more than the cells ever give, so most ports do not take from those.
-    private bool HasPower(Port port) => port.Breaker is null or { IsOn: true } && _buses[port.Bus].Supply switch
-    {
-        Supply.Banks => true,
-        Supply.Cells => port.File.Cells,
-        _ => false,
-    };
-
-    // What the ports give, each to its bus. Only banks can take it in.
+    // What the ports give, each to its buses by the banks on them. Only banks can take it in.
     private void AddSources(SimShip ship)
     {
         foreach (Bus bus in _buses)
@@ -268,59 +287,62 @@ public sealed class PowerSystem
         }
         foreach (Port port in _ports)
         {
-            Bus bus = _buses[port.Bus];
-            bus.Given += bus.Supply == Supply.Banks && HasPower(port) ? Math.Max(0, ship.Gauge(port.Gauges.Gives)!.Value) : 0;
+            double all = LimitOf(port);
+            for (int i = 0; i < _buses.Length; ++i)
+            {
+                if (HasPower(port, i))
+                {
+                    _buses[i].Given += Math.Max(0, ship.Gauge(port.Gauges.Gives)!.Value) * (LimitOf(i) / all);
+                }
+            }
         }
     }
 
-    // Each bus's load. Returns what the cells give of it.
-    private double AddLoads(SimShip ship)
+    // Each bus's load.
+    private void AddLoads(SimShip ship)
     {
         LoadsFile loads = _file.Loads;
-        double fromCells = 0;
         for (int i = 0; i < _buses.Length; ++i)
         {
             Bus bus = _buses[i];
             bus.Load = 0;
-            if (bus.Supply == Supply.None)
+            if (bus.Banks == 0)
             {
                 continue;
             }
-            bus.Load = loads.Essential + (bus.Avionics.IsOn ? loads.Avionics : 0) + (bus.Supply == Supply.Banks ? loads.House : 0);
+            bus.Load = loads.Essential + loads.House;
+            foreach (Knob avionics in _avionics)
+            {
+                bus.Load += BusOf(avionics) == i ? loads.Avionics : 0;
+            }
             foreach (Port port in _ports)
             {
-                bus.Load += port.Bus == i && HasPower(port) ? Math.Max(0, ship.Gauge(port.Gauges.Draw)!.Value) : 0;
+                // One on both buses takes from each by what that can give, so that no
+                // bank is asked for more than another.
+                bus.Load += HasPower(port, i) ? Math.Max(0, ship.Gauge(port.Gauges.Draw)!.Value) * (LimitOf(i) / LimitOf(port)) : 0;
             }
             foreach (Bank bank in _banks)
             {
-                bus.Load += bank.Bus == i && bank.Knob.Position == "PRE" ? _file.Leads.Chiller : 0;
+                bus.Load += _firstBus == i && bank.Knob.Position == PowerNames.BankCools ? _file.Leads.Chiller : 0;
             }
-            fromCells += bus.Supply == Supply.Cells ? bus.Load : 0;
         }
-        return fromCells;
     }
 
-    // What goes into the cells. From a bus if the banks feed one; and cells that are
-    // spent, with nothing on them, get enough from a ring to try again, or a ship
-    // left on her battery could never be started.
-    private double ChargeCells(double fromCells)
+    // What goes into the battery. While it is on, from a bus that has a bank; and one that
+    // is spent gets enough from a ring to try again, or a ship left on her battery could
+    // never be started.
+    private double ChargeCells()
     {
         foreach (Bank bank in _banks)
         {
             bank.Draw = _file.Banks.Cryocooler;
         }
-        if (_battery.IsOn && _cells < _file.Cells.Capacity)
+        if (_cells < _file.Cells.Capacity && _battery.IsOn && _firstBus != Nowhere)
         {
-            foreach (Bus bus in _buses)
-            {
-                if (bus.Supply == Supply.Banks)
-                {
-                    bus.Load += _file.Cells.ChargeRate;
-                    return _file.Cells.ChargeRate;
-                }
-            }
+            _buses[_firstBus].Load += _file.Cells.ChargeRate;
+            return _file.Cells.ChargeRate;
         }
-        if (_cellsSpent && fromCells == 0)
+        if (_cellsSpent)
         {
             foreach (Bank bank in _banks)
             {
@@ -334,21 +356,16 @@ public sealed class PowerSystem
         return 0;
     }
 
-    // Every bank that feeds a bus gives an equal part of its load. What the ports give
+    // Every bank on a bus gives an equal part of its load. What the ports give
     // takes that over, and fills those banks with what is left.
     private void SpendBanks(double seconds)
     {
         for (int i = 0; i < _buses.Length; ++i)
         {
             double load = Math.Max(0, _buses[i].Load - _buses[i].Given);
-            int feeding = 0;
             foreach (Bank bank in _banks)
             {
-                feeding += Feeds(bank, i) ? 1 : 0;
-            }
-            foreach (Bank bank in _banks)
-            {
-                bank.Draw += Feeds(bank, i) ? load / feeding : 0;
+                bank.Draw += bank.Bus == i ? load / _buses[i].Banks : 0;
             }
         }
         for (int i = 0; i < _buses.Length; ++i)
@@ -361,7 +378,7 @@ public sealed class PowerSystem
         }
     }
 
-    // Those that feed a bus, in equal parts, but what a full bank does not take goes to the
+    // Those on a bus, in equal parts, but what a full bank does not take goes to the
     // others, and what it spends is made up.
     private void FillBanks(int bus, double spare, double seconds)
     {
@@ -371,25 +388,26 @@ public sealed class PowerSystem
             int taking = 0;
             foreach (Bank bank in _banks)
             {
-                taking += Feeds(bank, bus) && Room(bank) > 0 ? 1 : 0;
+                taking += bank.Bus == bus && Room(bank) > 0 ? 1 : 0;
             }
             double share = taking > 0 ? spare / taking : 0;
             foreach (Bank bank in _banks)
             {
-                double takes = Feeds(bank, bus) ? Math.Min(share, Math.Max(0, Room(bank))) : 0;
+                double takes = bank.Bus == bus ? Math.Min(share, Math.Max(0, Room(bank))) : 0;
                 bank.Draw -= takes;
                 spare -= takes;
             }
         }
     }
 
-    // PRE cools them from the bus. A bank that is on keeps its own cold.
+    // COOL cools them, off a bus or the battery. A bank that feeds a bus keeps its own cold.
     private void MoveLeads(double seconds)
     {
         LeadsFile leads = _file.Leads;
+        bool chilled = _firstBus != Nowhere || (_battery.IsOn && !_cellsSpent);
         foreach (Bank bank in _banks)
         {
-            bool cooled = bank.Closed || (bank.Knob.Position == "PRE" && _buses[bank.Bus].Supply != Supply.None);
+            bool cooled = bank.Bus != Nowhere || (bank.Knob.Position == PowerNames.BankCools && chilled);
             double way = 1 - Math.Exp(-seconds / (cooled ? leads.CoolSeconds : leads.WarmSeconds));
             bank.Leads += ((cooled ? leads.Cold : leads.Warm) - bank.Leads) * way;
         }
@@ -398,12 +416,10 @@ public sealed class PowerSystem
     private void SetGauges(SimShip ship)
     {
         double charge = 0;
-        double spent = 0;
         for (int i = 0; i < _banks.Length; ++i)
         {
             Bank bank = _banks[i];
             charge += bank.Charge;
-            spent += bank.Draw;
             ship.SetGauge(PowerNames.BankCharge[i], bank.Charge);
             ship.SetGauge(PowerNames.BankLeads[i], bank.Leads);
             ship.SetGauge(PowerNames.BankReady[i], bank.Leads <= _file.Leads.Ready ? 1 : 0);
@@ -415,41 +431,59 @@ public sealed class PowerSystem
         }
         double load = 0;
         double given = 0;
-        bool avionics = false;
         for (int i = 0; i < _buses.Length; ++i)
         {
-            avionics |= _buses[i].Supply != Supply.None && _buses[i].Avionics.IsOn;
             load += _buses[i].Load;
             given += _buses[i].Given;
-            ship.SetGauge(PowerNames.BusSupply[i], (int)_buses[i].Supply);
-            ship.SetGauge(PowerNames.BusTrip[i], (int)_buses[i].Trip);
             ship.SetGauge(PowerNames.BusLimit[i], LimitOf(i));
+            ship.SetGauge(PowerNames.BusLasts[i], LastsOf(i));
+        }
+        bool live = false;
+        foreach (Knob avionics in _avionics)
+        {
+            int bus = BusOf(avionics);
+            live |= bus != Nowhere && _buses[bus].Banks > 0;
         }
         ship.SetGauge(PowerNames.Given, given);
-        double usable = Math.Max(0, charge - _reserve);
         ship.SetGauge(PowerNames.BankCapacity, _file.Banks.Capacity);
         ship.SetGauge(PowerNames.CellsCharge, _cells / _file.Cells.Capacity);
-        ship.SetGauge(PowerNames.Draw, load + _banks.Length * _file.Banks.Cryocooler);
-        ship.SetGauge(PowerNames.Usable, usable);
-        ship.SetGauge(PowerNames.Lasts, spent > 0 ? usable / spent : 0);
-        ship.SetGauge(PowerNames.AvionicsLive, avionics ? 1 : 0);
+        ship.SetGauge(PowerNames.CellsTrip, (int)_cellsTrip);
+        ship.SetGauge(PowerNames.CellsLasts, _fromCells > 0 ? Math.Max(0, _cells - _file.Cells.Reserve) / _fromCells : 0);
+        ship.SetGauge(PowerNames.Draw, load + _fromCells + _banks.Length * _file.Banks.Cryocooler);
+        ship.SetGauge(PowerNames.Usable, Math.Max(0, charge - _reserve));
+        ship.SetGauge(PowerNames.AvionicsLive, live ? 1 : 0);
     }
 
-    // What a port has behind it.
+    // How long a bus's banks last, until they are empty.
+    private double LastsOf(int bus)
+    {
+        double charge = 0;
+        double spent = 0;
+        foreach (Bank bank in _banks)
+        {
+            if (bank.Bus == bus)
+            {
+                charge += bank.Charge;
+                spent += bank.Draw;
+            }
+        }
+        return spent > 0 ? charge / spent : 0;
+    }
+
+    // What a port has behind it, on all the buses it is on.
     private void SetGauges(SimShip ship, Port port)
     {
-        bool powered = HasPower(port);
         double all = 0;
         double emptiest = double.MaxValue;
         foreach (Bank bank in _banks)
         {
-            if (powered && Feeds(bank, port.Bus))
+            if (bank.Bus != Nowhere && HasPower(port, bank.Bus))
             {
                 all += bank.Charge;
                 emptiest = Math.Min(emptiest, bank.Charge);
             }
         }
-        ship.SetGauge(port.Gauges.Feed, powered ? LimitOf(port.Bus) : 0);
+        ship.SetGauge(port.Gauges.Feed, LimitOf(port));
         ship.SetGauge(port.Gauges.Banks, all);
         ship.SetGauge(port.Gauges.Emptiest, emptiest < double.MaxValue ? emptiest : 0);
     }

@@ -57,6 +57,29 @@ internal static class KnobButton
         Face(canvas, x, y, width, height, edge, text, knob.Label, knob.IsOn, pointed, lit);
     }
 
+    /// <summary>
+    /// Draws one of several boxes that are checked each on its own, for a knob with a
+    /// position for every set of them. It is filled while checked.
+    /// </summary>
+    /// <param name="canvas">What to draw on.</param>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="height">How high it is.</param>
+    /// <param name="edge">The width of its edge.</param>
+    /// <param name="text">The height of the label.</param>
+    /// <param name="knob">What it turns.</param>
+    /// <param name="to">The position with this box changed, and the others as they are.</param>
+    /// <param name="label">What is written on it.</param>
+    /// <param name="isChecked">Whether it is.</param>
+    /// <param name="lit">Its colour while checked, as for <see cref="Draw"/>.</param>
+    public static void Check(
+        DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, Knob knob, string to, string label, bool isChecked, Colour lit)
+    {
+        bool pointed = canvas.Touch(x, y, width, height, knob, to);
+        Face(canvas, x, y, width, height, edge, text, label, isChecked, pointed, lit);
+    }
+
     /// <summary>Draws one button that turns a knob on by some positions, and stops at its ends.</summary>
     /// <param name="canvas">What to draw on.</param>
     /// <param name="x">Its left edge.</param>
@@ -104,6 +127,21 @@ internal static class KnobButton
         {
             canvas.Outline(x, y, width, height, 1.5f * edge, Style.Danger);
         }
+    }
+
+    /// <summary>Draws one that turns nothing, greyed out, for a control that is not there yet.</summary>
+    /// <param name="canvas">What to draw on.</param>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="height">How high it is.</param>
+    /// <param name="edge">The width of its edge.</param>
+    /// <param name="text">The height of what is written on it.</param>
+    /// <param name="label">What that is.</param>
+    public static void Blank(DisplayCanvas canvas, float x, float y, float width, float height, float edge, float text, string label)
+    {
+        canvas.Outline(x, y, width, height, edge, Style.Absent);
+        canvas.Text(x + width / 2, y + (height - text) / 2, label, text, Style.Absent, TextAlign.Centre);
     }
 
     private static void Face(

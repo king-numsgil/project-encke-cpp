@@ -11,7 +11,7 @@
         { "op": "capture", "file": "cold.png" },
 
         // The left armrest: the battery, which lights the control panel over it,
-        // then the displays' own switch, which waits for the avionics.
+        // then which engine the lever beside it works.
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
         { "op": "look", "left": 40.9, "up": -52.4 },
         { "op": "capture", "file": "armrest_cold.png" },
@@ -20,16 +20,20 @@
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "capture", "file": "armrest_on.png" },
+
+        // The right armrest: the displays' own switch, which waits for the avionics.
+        { "op": "look", "left": -46.7, "up": -52.3 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
         { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
-        { "op": "knob", "knob": "bus_a", "to": "ON" },
-        { "op": "knob", "knob": "bank_1", "to": "PRE" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
         { "op": "wait", "frames": 780 },
-        { "op": "knob", "knob": "bank_1", "to": "ON" },
-        { "op": "knob", "knob": "avionics_a", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
         { "op": "look", "left": 0, "up": -12 },
         { "op": "capture", "file": "displays_on.png" },
 
-        // The right armrest: the dome.
+        // And the dome's over it.
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
         { "op": "look", "left": -44.3, "up": -51.1 },
         { "op": "wait" },

@@ -1,52 +1,42 @@
 // The Vera Rubin's candles, on the other tab of the pilot's right control panel: their
-// start by touch, idle and full, one lost, the nozzles of two that are short of neon
-// from outside, and last those going out by themselves. The power comes first, by knob, from side B alone,
+// start by touch, heated behind shut doors, idle, one back at HEAT, full, one lost, the
+// nozzles of two that are short of neon from outside, and last those going out by themselves. The power comes first, by knob, on bus B alone,
 // which is all they need. Physics steps once a frame, so the captures repeat.
 {
     "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
     "steps": [
-        // Both of side B's banks, with its avionics.
+        // Two banks on bus B, with avionics and the candles.
         { "op": "settle" },
         { "op": "knob", "knob": "battery", "to": "ON" },
-        { "op": "knob", "knob": "bus_b", "to": "ON" },
-        { "op": "knob", "knob": "bank_2", "to": "PRE" },
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
         { "op": "wait", "frames": 780 },
-        { "op": "knob", "knob": "bank_2", "to": "ON" },
-        { "op": "knob", "knob": "bank_4", "to": "PRE" },
+        { "op": "knob", "knob": "bank_2", "to": "B" },
+        { "op": "knob", "knob": "bank_4", "to": "COOL" },
         { "op": "wait", "frames": 780 },
-        { "op": "knob", "knob": "bank_4", "to": "ON" },
-        { "op": "knob", "knob": "avionics_b", "to": "ON" },
-        { "op": "knob", "knob": "candle_power", "to": "ON" },
+        { "op": "knob", "knob": "bank_4", "to": "B" },
+        { "op": "knob", "knob": "avionics_2", "to": "B" },
+        { "op": "knob", "knob": "candle_power", "to": "B" },
         { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
 
-        // The panel's other tab, by touch, and the doors, the neon and the magnets,
-        // caught on the way.
+        // The panel's other tab, by touch, and the magnets, which are all that heating
+        // waits for.
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
         { "op": "look", "left": -49.4, "up": -34.5 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "look", "left": -44, "up": -27 },
         { "op": "capture", "file": "cold.png" },
-        { "op": "look", "left": -39.6, "up": -22.1 },
-        { "op": "wait" },
-        { "op": "action", "action": "press" },
-        { "op": "look", "left": -45.6, "up": -22.2 },
-        { "op": "wait" },
-        { "op": "action", "action": "press" },
         { "op": "look", "left": -51.5, "up": -22.4 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": -44, "up": -27 },
-        { "op": "wait", "frames": 90 },
-        { "op": "capture", "file": "opening.png" },
-        { "op": "wait", "frames": 360 },
+        { "op": "wait", "frames": 240 },
 
         // Candle A by touch, HEAT and then LIGHT too soon, which goes back to that, and
-        // the others by knob.
-        { "op": "look", "left": -42.3, "up": -25.8 },
+        // the others by knob, with the doors still shut.
+        { "op": "look", "left": -42.3, "up": -26.3 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
-        { "op": "look", "left": -44.7, "up": -25.8 },
+        { "op": "look", "left": -44.7, "up": -26.3 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "knob", "knob": "candle_b", "to": "HEAT" },
@@ -56,7 +46,19 @@
         { "op": "wait", "frames": 300 },
         { "op": "capture", "file": "heating.png" },
         { "op": "wait", "frames": 330 },
-        { "op": "look", "left": -44.7, "up": -25.8 },
+
+        // Hot, and now the doors and the neon, caught on the way, to light them.
+        { "op": "look", "left": -39.6, "up": -22.1 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -45.6, "up": -22.2 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 90 },
+        { "op": "capture", "file": "opening.png" },
+        { "op": "wait", "frames": 330 },
+        { "op": "look", "left": -44.7, "up": -26.3 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "knob", "knob": "candle_b", "to": "LIGHT" },
@@ -66,8 +68,17 @@
         { "op": "wait", "frames": 30 },
         { "op": "capture", "file": "idle.png" },
 
-        // The lever handed over by touch, and full.
-        { "op": "look", "left": -55.8, "up": -23.8 },
+        // A back to HEAT by touch, out and kept hot, and lit again.
+        { "op": "look", "left": -42.3, "up": -26.3 },
+        { "op": "wait" },
+        { "op": "action", "action": "press" },
+        { "op": "look", "left": -44, "up": -27 },
+        { "op": "wait", "frames": 30 },
+        { "op": "capture", "file": "kept_hot.png" },
+        { "op": "knob", "knob": "candle_a", "to": "LIGHT" },
+
+        // The lever handed over by touch, on the left armrest beside it, and full.
+        { "op": "look", "left": 43.3, "up": -53.6 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "action", "action": "thrust", "value": [1], "frames": 240, "hold": true },

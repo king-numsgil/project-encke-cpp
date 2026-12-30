@@ -23,7 +23,7 @@ internal sealed class FlightPage : IDisplayPage
         canvas.Clear(Style.Back);
         float y = Style.Margin / 2;
         canvas.Text(Style.Margin, y, "FLIGHT", Style.TitleHeight, Style.Dim);
-        canvas.Text(canvas.Width - Style.Margin, y, now.Assist ? "ASSIST" : "RAW", Style.TitleHeight,
+        canvas.Text(canvas.Width - Style.Margin, y, now.Assist ? "ASSIST" : "ASSIST OFF", Style.TitleHeight,
             now.Assist ? Style.Good : Style.Warning, TextAlign.Right);
         y += Style.Row + 0.4f * Style.Margin;
 

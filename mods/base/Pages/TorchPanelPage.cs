@@ -80,13 +80,7 @@ internal sealed class TorchPanelPage : IDisplayPage
         Percent(canvas, 0, Under, field, "DOWN", "UP");
         canvas.Text(Column(1), Under, pellets ? feeds ? "READY" : "SHUT" : "EMPTY", Reading, !pellets ? Style.Warning : feeds ? Style.Good : Style.Dim);
         Percent(canvas, 2, Under, warm, "COLD", "WARM");
-        if (stage == TorchStage.Out)
-        {
-            // Each light costs the banks, so what is left of those counts.
-            double lights = PowerFormat.Read(in ship, TorchNames.Lights);
-            canvas.Text(Column(3), Under, $"{lights:F0} LEFT", Reading, lights > 0 ? Style.Text : Style.Warning);
-        }
-        else
+        if (stage != TorchStage.Out)
         {
             canvas.Text(Column(3), Under, lit ? "LIT" : "LIGHTING", Reading, lit ? Style.Good : Style.Warning);
         }
@@ -157,7 +151,7 @@ internal sealed class TorchPanelPage : IDisplayPage
     {
         const float Buttons = Doping + 26;
         Knob? doping = ship.Knob(TorchNames.Doping);
-        canvas.Text(Left, Doping, "DOPING", Label, Style.Dim);
+        canvas.Text(Left, Doping, "NEON", Label, Style.Dim);
         for (int i = 0; doping is not null && i < doping.Positions.Count; ++i)
         {
             KnobButton.Draw(canvas, Left + i * DopingStep, Buttons, DopingWidth, ButtonHeight, Edge, ButtonText, doping, i, i == 0 ? KnobButton.Off : Style.Good);
@@ -173,13 +167,13 @@ internal sealed class TorchPanelPage : IDisplayPage
         double takes = PowerFormat.Read(in ship, TorchNames.Ratio);
         if (takes < 10)
         {
-            canvas.Text(Steps + 106, Buttons + 9, $"{takes:F1}", Figure, Style.Text, TextAlign.Centre);
+            canvas.Text(Steps + 106, Buttons + 9, $"{takes:F1}:1", Figure, Style.Text, TextAlign.Centre);
         }
         else
         {
-            canvas.Text(Steps + 106, Buttons + 9, $"{takes:F0}", Figure, Style.Text, TextAlign.Centre);
+            canvas.Text(Steps + 106, Buttons + 9, $"{takes:F0}:1", Figure, Style.Text, TextAlign.Centre);
         }
-        canvas.Text(Right, Doping, "FULL LEVER", Label, Style.Dim);
+        canvas.Text(Right, Doping, "FULL THRUST", Label, Style.Dim);
         canvas.Text(Right, Buttons + 9, $"{PowerFormat.Read(in ship, TorchNames.FullG):F2} g", Figure, Style.Text);
     }
 
@@ -205,11 +199,11 @@ internal sealed class TorchPanelPage : IDisplayPage
     private static void Totals(DisplayCanvas canvas, in ShipInstruments ship)
     {
         canvas.Line(Left, Foot - 6, canvas.Width - Left, Foot - 6, 2, Style.Dim);
-        canvas.Text(Left, Foot + 6, "SHIP", Label, Style.Dim);
+        canvas.Text(Left, Foot + 6, "SHIP MASS", Label, Style.Dim);
         canvas.Text(Left, Foot + 32, $"{PowerFormat.Read(in ship, TankNames.ShipMass) / 1000:F1} t", Figure, Style.Text);
 
         // At the rate it burns at, or the full lever's.
-        canvas.Text(Steps, Foot + 6, TorchFormat.StageOf(in ship) == TorchStage.Lit ? "TANKS LAST" : "TANKS LAST, FULL LEVER", Label, Style.Dim);
+        canvas.Text(Steps, Foot + 6, TorchFormat.StageOf(in ship) == TorchStage.Lit ? "TANKS LAST" : "TANKS LAST, FULL THRUST", Label, Style.Dim);
         double hours = PowerFormat.Read(in ship, TorchNames.Lasts) / 3600;
         if (hours < 1)
         {

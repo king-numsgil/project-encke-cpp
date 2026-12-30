@@ -73,25 +73,22 @@ public abstract class VeraRubinTests
 
     protected void Lever(double thrust, bool boost = false) => _controls = _controls with { Thrust = thrust, Boost = boost };
 
-    /// <summary>All four banks, tied, and the torch's breaker.</summary>
+    /// <summary>Banks 1 to 3 and the torch on bus A, and bank 4 on bus B, for that half of the pumps.</summary>
     protected void StartPower()
     {
         Press("battery", "ON");
-        Press("bus_a", "ON");
-        Press("bank_1", "PRE");
+        Press("bank_1", "COOL");
         Run(13);
-        Press("bank_1", "ON");
-        Press("bus_tie", "SHUT");
-        Press("bus_b", "ON");
+        Press("bank_1", "A");
         foreach (string bank in (string[])["bank_2", "bank_3", "bank_4"])
         {
-            Press(bank, "PRE");
+            Press(bank, "COOL");
         }
         Run(13);
-        foreach (string bank in (string[])["bank_2", "bank_3", "bank_4", "torch_power"])
-        {
-            Press(bank, "ON");
-        }
+        Press("bank_2", "A");
+        Press("bank_3", "A");
+        Press("bank_4", "B");
+        Press("torch_power", "A");
     }
 
     protected void StartLoops(params int[] pumps)

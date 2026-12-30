@@ -273,11 +273,12 @@ The order is decided. Each ends on something that can be checked.
    - displays and pages of each seat's own, tabs, and touching both displays and panels;
    - knobs and gauges, the bus that panels and systems talk through, and switches on the
      armrests, with a guide for mods (`docs/modding/switches.md`);
-   - power: four banks, two buses and a tie, started by hand from cold and dark;
+   - power: four banks and two buses, with the crew deciding what goes on which, started by
+     hand from cold and dark;
    - cooling: two loops of lithium, four pumps, and a hull that heats up and glows;
    - the torch: its start, relights paid by the banks, neon, tanks that drain and a ship
      that gets lighter, and the tap that charges the banks;
-   - the candles: their start from side B, a lever that works them or the torch, and the
+   - the candles: their start from a single bank, a lever that works them or the torch, and the
      neon that is both their thrust and their coolant.
 
    And last, planned and decided on 2026-12-29:

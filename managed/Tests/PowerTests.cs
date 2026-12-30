@@ -41,9 +41,9 @@ public class PowerTests
     private void Turn(string knob, string position) => _ship.Turn(_ship.Knob(knob)!, position);
     private string Position(string knob) => _ship.Knob(knob)!.Position;
     private double Read(string gauge) => _ship.Gauge(gauge)!.Value;
-    private Supply SupplyOf(int bus) => (Supply)Read(PowerNames.BusSupply[bus]);
+    private bool Live(int bus) => Read(PowerNames.BusLimit[bus]) > 0;
     private Trip BankTrip(int bank) => (Trip)Read(PowerNames.BankTrip[bank - 1]);
-    private Trip BusTrip(int bus) => (Trip)Read(PowerNames.BusTrip[bus]);
+    private Trip CellsTrip => (Trip)Read(PowerNames.CellsTrip);
 
     private void Run(double seconds)
     {
@@ -60,164 +60,181 @@ public class PowerTests
     }
 
     // Up to bank 1 on bus A.
-    private void StartSideA()
+    private void StartBusA()
     {
         Press("battery", "ON");
-        Press("bus_a", "ON");
-        Press("bank_1", "PRE");
+        Press("bank_1", "COOL");
         Run(13);
-        Press("bank_1", "ON");
+        Press("bank_1", "A");
     }
 
     [Fact]
     public void SheStartsInOrder()
     {
+        // Nothing cools the leads without the battery.
+        Press("bank_1", "COOL");
         Run(1);
-        Assert.Equal((Supply.None, Supply.None), (SupplyOf(0), SupplyOf(1)));
+        Assert.Equal((291, 0), (Read("bank_1_leads"), Read("cells_lasts")));
+        Press("bank_1", "OFF");
         Press("battery", "ON");
-        Assert.Equal(Supply.None, SupplyOf(0));
-        Press("bus_a", "ON");
-        Assert.Equal(Supply.Cells, SupplyOf(0));
+        Assert.Equal((false, false), (Live(0), Live(1)));
         // 20 kW of it is the banks' cryocoolers, which are always on.
         Assert.Equal(23000, Read("power_draw"));
+        Assert.InRange(Read("cells_lasts") / 60, 26.9, 27);
 
         // Twelve seconds or so, and no less than ten.
-        Press("bank_1", "PRE");
+        Press("bank_1", "COOL");
         Run(10);
         Assert.Equal(0, Read("bank_1_ready"));
         Run(3);
         Assert.Equal(1, Read("bank_1_ready"));
-        Press("bank_1", "ON");
-        Assert.Equal((Supply.Banks, Supply.None), (SupplyOf(0), SupplyOf(1)));
+        Press("bank_1", "A");
+        Assert.Equal((true, false, 0), (Live(0), Live(1), Read("cells_lasts")));
         Assert.Equal(0, Read("avionics_live"));
-        Press("avionics_a", "ON");
+        Press("avionics_1", "A");
         Assert.Equal(1, Read("avionics_live"));
 
-        // The other side likewise.
-        Press("bus_b", "ON");
-        Press("bank_2", "PRE");
+        // The other bus, with a bank that cools off the first.
+        Press("bank_2", "COOL");
         Run(13);
-        Press("bank_2", "ON");
-        Press("avionics_b", "ON");
+        Press("bank_2", "B");
+        Press("avionics_2", "B");
         Run(60);
-        Assert.Equal((Supply.Banks, Supply.Banks), (SupplyOf(0), SupplyOf(1)));
+        Assert.Equal((true, true), (Live(0), Live(1)));
         Assert.Equal(220000, Read("power_draw"));
         Assert.Equal(1, Read("cells_charge"));
-        Assert.InRange(Read("power_lasts") / 3600, 23, 24);
-        Assert.Equal(Read("power_usable") / Read("power_draw"), Read("power_lasts"), 1e-3);
-        Assert.All(PowerNames.BankTrip.Concat(PowerNames.BusTrip), g => Assert.Equal(0, Read(g)));
+        // A bank on each, with 100 kW to carry and its own cold.
+        Assert.Equal(Read("bank_1_charge") / 105e3, Read("bus_a_lasts"), 1e-3);
+        Assert.Equal(Read("bank_2_charge") / 105e3, Read("bus_b_lasts"), 1e-3);
+        Assert.All([.. PowerNames.BankTrip, PowerNames.CellsTrip], g => Assert.Equal(0, Read(g)));
+    }
+
+    [Fact]
+    public void EitherBusCanBeTheFirst()
+    {
+        Press("battery", "ON");
+        Press("bank_3", "COOL");
+        Run(13);
+        Press("bank_3", "B");
+        Press("avionics_1", "B");
+        Assert.Equal((false, true, 1), (Live(0), Live(1), Read("avionics_live")));
     }
 
     [Fact]
     public void ABankWithWarmLeadsTripsUntilReset()
     {
         Press("battery", "ON");
-        Press("bus_a", "ON");
-        Press("bank_1", "ON");
+        Press("bank_1", "A");
         Assert.Equal(("OFF", Trip.HotLeads), (Position("bank_1"), BankTrip(1)));
 
         // It stays off, whatever is asked of it.
-        Press("bank_1", "PRE");
+        Press("bank_1", "COOL");
         Assert.Equal("OFF", Position("bank_1"));
         Press("power_reset", "RESET");
         Assert.Equal(("OFF", Trip.None), (Position("power_reset"), BankTrip(1)));
 
         // Too soon is the same mistake.
-        Press("bank_1", "PRE");
+        Press("bank_1", "COOL");
         Run(5);
-        Press("bank_1", "ON");
+        Press("bank_1", "B");
         Assert.Equal(Trip.HotLeads, BankTrip(1));
     }
 
     [Fact]
-    public void TheCellsFeedOneBusAndLittleElse()
+    public void TheBatteryCoolsTwoBanksAndFeedsNoBus()
     {
         Press("battery", "ON");
-        Press("bus_a", "ON");
-        Press("bank_1", "PRE");
-        Press("bank_3", "PRE");
-        Assert.Equal(Supply.Cells, SupplyOf(0));
+        Press("avionics_1", "A");
+        Press("bank_1", "COOL");
+        Press("bank_3", "COOL");
+        Assert.Equal((Trip.None, 25000, 0), (CellsTrip, Read("power_draw"), Read("avionics_live")));
 
-        // The second bus browns out both.
-        Press("bus_b", "ON");
-        Assert.Equal((Trip.Overload, Trip.Overload), (BusTrip(0), BusTrip(1)));
-        Assert.Equal(("OFF", "OFF"), (Position("bus_a"), Position("bus_b")));
-        Assert.Equal((Supply.None, Supply.None), (SupplyOf(0), SupplyOf(1)));
-
-        // So do avionics.
+        // A third is too much, and it lets go of them all until RESET.
+        Press("bank_2", "COOL");
+        Assert.Equal((Trip.Overload, "OFF", "OFF", "OFF"), (CellsTrip, Position("bank_1"), Position("bank_2"), Position("bank_3")));
+        Press("bank_1", "COOL");
+        Assert.Equal(("OFF", 0), (Position("bank_1"), Read("cells_lasts")));
         Press("power_reset", "RESET");
+        Press("bank_1", "COOL");
+        Run(13);
+        Assert.Equal((Trip.None, "COOL", 1), (CellsTrip, Position("bank_1"), Read("bank_1_ready")));
+
+        // Off a bank there is enough for all.
+        Press("bank_1", "A");
+        foreach (int bank in (int[])[2, 3, 4])
+        {
+            Press($"bank_{bank}", "COOL");
+        }
+        Run(13);
+        Assert.Equal((Trip.None, 1, 1, 1), (CellsTrip, Read("bank_2_ready"), Read("bank_3_ready"), Read("bank_4_ready")));
+
+        // Without that, all three are the battery's again.
         Press("bank_1", "OFF");
-        Press("bank_3", "OFF");
-        Press("bus_a", "ON");
-        Press("avionics_a", "ON");
-        Assert.Equal(Trip.Overload, BusTrip(0));
-        Assert.Equal(0, Read("avionics_live"));
+        Assert.Equal((Trip.Overload, "OFF"), (CellsTrip, Position("bank_4")));
     }
 
     [Fact]
-    public void WhatTheBanksFeedKnowsNothingOfABrownOut()
+    public void ABankGoesOverToTheOtherBusWithAllItFeeds()
     {
-        StartSideA();
-        Press("avionics_a", "ON");
-        Press("avionics_b", "ON");
-        Press("bus_b", "ON");
-        Assert.Equal((Supply.Banks, Supply.None), (SupplyOf(0), SupplyOf(1)));
-        Assert.Equal((Trip.None, Trip.Overload), (BusTrip(0), BusTrip(1)));
-        Assert.Equal(1, Read("avionics_live"));
-    }
-
-    [Fact]
-    public void TheTieLetsOneBankFeedBothBuses()
-    {
-        StartSideA();
+        StartBusA();
+        Press("avionics_1", "A");
+        Run(60);
         double before = Read("bank_1_charge");
-        Press("bus_tie", "SHUT");
-        Assert.Equal((Supply.Banks, Supply.Banks), (SupplyOf(0), SupplyOf(1)));
-        Press("avionics_b", "ON");
-        Assert.Equal(1, Read("avionics_live"));
         Run(100);
-        Assert.InRange(before - Read("bank_1_charge"), 100 * 190e3, 101 * 200e3);
+        Assert.Equal(100 * 105e3, before - Read("bank_1_charge"), 1e3);
 
         // The others spend only what keeps them cold.
-        Assert.InRange(5e9 - Read("bank_2_charge"), 5000 * 110, 5000 * 120);
+        Assert.InRange(5e9 - Read("bank_2_charge"), 5000 * 170, 5000 * 180);
 
-        Press("bus_tie", "OPEN");
-        Assert.Equal(Supply.None, SupplyOf(1));
+        // Its leads are cold enough for B at once. What it leaves on A is dark.
+        Press("bank_1", "B");
+        Assert.Equal((Trip.None, false, true), (BankTrip(1), Live(0), Live(1)));
+        Assert.Equal((Trip.None, 0), (CellsTrip, Read("avionics_live")));
+        Press("avionics_1", "B");
+        Assert.Equal(1, Read("avionics_live"));
     }
 
     [Fact]
-    public void TheTorchHasWhatTheBanksBehindBusAGive()
+    public void TheTorchHasWhatTheBanksOnItsBusGive()
     {
-        // Nothing of the cells, though its breaker is shut.
+        // Nothing of the battery.
         Press("battery", "ON");
-        Press("bus_a", "ON");
-        Press("torch_power", "ON");
+        Press("torch_power", "A");
         _ship.SetGauge("torch_draw", 1e6);
         Run(1);
-        Assert.Equal((Supply.Cells, 0), (SupplyOf(0), Read("torch_feed")));
+        Assert.Equal((0, 23000), (Read("torch_feed"), Read("power_draw")));
 
-        Press("bank_1", "PRE");
-        Press("bank_3", "PRE");
+        Press("bank_1", "COOL");
+        Press("bank_3", "COOL");
         Run(13);
-        Press("bank_1", "ON");
-        Press("bank_3", "ON");
+        Press("bank_1", "A");
+        Press("bank_3", "A");
         Assert.Equal((2e9, 0, 2e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
         Assert.Equal(Read("bank_1_charge") + Read("bank_3_charge"), Read("torch_banks"));
         Assert.InRange(Read("power_draw"), 1.11e6, 1.12e6);
 
-        // A third, over the tie.
-        Press("bus_tie", "SHUT");
-        Press("bus_b", "ON");
-        Press("bank_2", "PRE");
+        // A third, which on the other bus is no help.
+        Press("bank_2", "COOL");
         Run(13);
-        Press("bank_2", "ON");
-        Assert.Equal((3e9, 3e9, 3e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
+        Press("bank_2", "B");
+        Assert.Equal((2e9, 1e9, 2e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
+        Press("bank_2", "A");
+        Assert.Equal((3e9, 0, 3e9), (Read("bus_a_limit"), Read("bus_b_limit"), Read("torch_feed")));
+
+        // It goes with the torch, not the bus.
+        Press("torch_power", "B");
+        Assert.Equal((0, 0), (Read("torch_feed"), Read("torch_banks")));
+        foreach (int bank in (int[])[1, 2, 3])
+        {
+            Press($"bank_{bank}", "B");
+        }
+        Assert.Equal(3e9, Read("torch_feed"));
         Press("torch_power", "OFF");
         Assert.Equal((0, 0), (Read("torch_feed"), Read("torch_banks")));
     }
 
     [Fact]
-    public void TheTapFillsTheBanksOnBusA()
+    public void TheTapFillsTheBanksOnItsBus()
     {
         BuiltShip built = Build();
         PowerFile low = _file with { Banks = _file.Banks with { Charge = [4.999e9, 1e9, 1e9, 1e9] } };
@@ -232,47 +249,82 @@ public class PowerTests
         }
         double Charge(int bank) => ship.Gauge($"bank_{bank}_charge")!.Value;
         Go("battery", "ON", 0.1);
-        Go("bus_a", "ON", 0.1);
-        Go("bank_1", "PRE", 0.1);
-        Go("bank_3", "PRE", 13);
-        Go("bank_1", "ON", 0.1);
-        Go("bank_3", "ON", 0.1);
-        Go("torch_power", "ON", 0.1);
+        Go("bank_1", "COOL", 0.1);
+        Go("bank_3", "COOL", 13);
+        Go("bank_1", "A", 0.1);
+        Go("bank_3", "A", 0.1);
+        Go("torch_power", "A", 0.1);
         double before = Charge(3);
         ship.SetGauge("torch_gives", 1e8);
-        Go("bus_b", "ON", 10);
+        Go("bank_2", "COOL", 10);
 
-        // The first is soon full, and stays so, and the other gets the rest. Those on
-        // bus B get nothing while the tie is open.
+        // The first is soon full, and stays so, and the other gets the rest. One on no
+        // bus gets nothing.
         Assert.Equal(5e9, Charge(1), 1.0);
         Assert.InRange(Charge(3) - before, 9.9e8, 1e9);
         Assert.True(Charge(2) < 1e9);
-        Assert.InRange(ship.Gauge("power_lasts")!.Value, 0, 0);
-        Go("bank_2", "PRE", 13);
-        Go("bank_2", "ON", 0.1);
+        Assert.Equal(0, ship.Gauge("bus_a_lasts")!.Value);
+
+        // Nor does one on the other bus, which runs down by itself.
+        Go("bank_2", "COOL", 3);
+        Go("bank_2", "B", 1);
+        Assert.True(Charge(2) < 1e9);
+        Assert.Equal((0, true), (ship.Gauge("bus_a_lasts")!.Value, ship.Gauge("bus_b_lasts")!.Value > 0));
+
+        // On both, the tap gives to each by its banks: a third of it to that one.
         before = Charge(2);
-        Go("bus_tie", "SHUT", 10);
-        Assert.InRange(Charge(2) - before, 4.5e8, 5.5e8);
+        Go("torch_power", "A+B", 10);
+        Assert.InRange(Charge(2) - before, 3.3e8, 3.34e8);
+        Assert.Equal((0, 0), (ship.Gauge("bus_a_lasts")!.Value, ship.Gauge("bus_b_lasts")!.Value));
+    }
+
+    [Fact]
+    public void ALoadOnBothBusesTakesFromEachByItsBanksAndJoinsNothing()
+    {
+        StartBusA();
+        foreach (int bank in (int[])[2, 3])
+        {
+            Press($"bank_{bank}", "COOL");
+        }
+        Run(13);
+        Press("bank_2", "A");
+        Press("torch_power", "A+B");
+        _ship.SetGauge("torch_draw", 3e8);
+        Run(1);
+
+        // While the other is dead, one bus gives it all.
+        Assert.Equal((2e9, 0), (Read("torch_feed"), Read("bus_b_limit")));
+        Press("bank_3", "B");
+        Assert.Equal((3e9, 2e9, 1e9), (Read("torch_feed"), Read("bus_a_limit"), Read("bus_b_limit")));
+        Assert.Equal(Read("bank_1_charge") + Read("bank_2_charge") + Read("bank_3_charge"), Read("torch_banks"));
+
+        // A hundred megawatts from each of the three, and from bus B nothing else of A's.
+        double[] before = [Read("bank_1_charge"), Read("bank_2_charge"), Read("bank_3_charge")];
+        Run(10);
+        for (int i = 0; i < before.Length; ++i)
+        {
+            Assert.InRange(before[i] - Read($"bank_{i + 1}_charge"), 1e9, 1.002e9);
+        }
+        Press("bank_3", "OFF");
+        Assert.Equal((false, 2e9), (Live(1), Read("torch_feed")));
     }
 
     [Fact]
     public void SpentCellsLetGoAndComeBack()
     {
         Press("battery", "ON");
-        Press("bus_a", "ON");
         Run(26.9 * 60);
-        Assert.Equal(Supply.Cells, SupplyOf(0));
+        Assert.True(Read("cells_lasts") > 0);
         Run(12);
-        Assert.Equal(Supply.None, SupplyOf(0));
+        Assert.Equal(0, Read("cells_lasts"));
 
-        // A ring brings them back far enough for a bus, in under a minute, and
-        // to start by.
+        // A ring brings them back far enough to start by, in under a minute.
         Run(60);
-        Assert.Equal(Supply.Cells, SupplyOf(0));
-        Press("bank_1", "PRE");
+        Assert.True(Read("cells_lasts") > 0);
+        Press("bank_1", "COOL");
         Run(13);
-        Press("bank_1", "ON");
-        Assert.Equal(Supply.Banks, SupplyOf(0));
+        Press("bank_1", "A");
+        Assert.True(Live(0));
     }
 
     [Fact]
@@ -290,18 +342,18 @@ public class PowerTests
             }
         }
         Go("battery", "ON", 1);
-        Go("bus_a", "ON", 1);
-        Go("bank_1", "PRE", 130);
-        Go("bank_1", "ON", 200);
+        Go("bank_1", "COOL", 130);
+        Go("bank_1", "A", 200);
         Assert.Equal((double)Trip.Empty, ship.Gauge("bank_1_trip")!.Value);
         Assert.Equal("OFF", ship.Knob("bank_1")!.Position);
-        Assert.Equal((double)Supply.Cells, ship.Gauge("bus_a_supply")!.Value);
+        // The battery is back at work.
+        Assert.Equal((0, true), (ship.Gauge("bus_a_limit")!.Value, ship.Gauge("cells_lasts")!.Value > 0));
     }
 
     [Fact]
     public void SteppingMakesNoGarbage()
     {
-        StartSideA();
+        StartBusA();
         Run(5);
         long before = GC.GetAllocatedBytesForCurrentThread();
         Run(5);
@@ -317,6 +369,6 @@ public class PowerTests
             Assert.Contains(complaint, Assert.Throws<InvalidDataException>(() => PowerSystem.Check(file, with)).Message);
         Refused(_file with { Banks = _file.Banks with { Charge = [1, 2, 3] } }, knobs, "4 numbers");
         Refused(_file with { Leads = _file.Leads with { Ready = 300 } }, knobs, "the leads'");
-        Refused(_file, [.. knobs.Where(k => k.Name != "bus_tie")], "a knob \"bus_tie\" with the positions OPEN, SHUT");
+        Refused(_file, [.. knobs.Where(k => k.Name != "avionics_1")], "a knob \"avionics_1\" with the positions OFF, A, B");
     }
 }

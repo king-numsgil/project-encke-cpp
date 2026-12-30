@@ -13,7 +13,7 @@ namespace Encke.Base.Drive;
 /// </summary>
 /// <remarks>
 /// <para>
-/// To start, with three banks behind bus A and coolant flowing: the nozzle's field, the
+/// To start, with three banks on its bus and coolant flowing: the nozzle's field, the
 /// pellet feed, the drivers to WARM, then IGNITE and the tap. From there the lever does
 /// it: off zero it lights the torch, which the banks pay for, and back at zero the
 /// pulses stop.

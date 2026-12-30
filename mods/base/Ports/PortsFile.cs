@@ -12,13 +12,13 @@ public sealed record PortsFile(
     OrderedDictionary<string, PowerPortFile>? Power = null, OrderedDictionary<string, HeatPortFile>? Heat = null,
     OrderedDictionary<string, PropellantPortFile>? Propellant = null);
 
-/// <summary>One of a ship's two buses.</summary>
+/// <summary>One of a ship's two buses. What feeds each is up to the crew.</summary>
 public enum PowerBus
 {
-    /// <summary>Banks 1 and 3 are on it.</summary>
+    /// <summary>Bus A.</summary>
     A = 0,
 
-    /// <summary>Banks 2 and 4 are on it.</summary>
+    /// <summary>Bus B.</summary>
     B = 1,
 }
 
@@ -33,10 +33,14 @@ public enum Tank
 }
 
 /// <summary>A connection to a bus, for a load, a source or both. It goes by <see cref="PowerGauges"/>.</summary>
-/// <param name="Bus">Which.</param>
-/// <param name="Breaker">The knob that connects it while it is on, one of the ship's or the module's, or none for one that always is.</param>
-/// <param name="Cells">Whether the emergency battery may feed it as well as the banks. That gives little, and too much of a load browns out the bus.</param>
-public sealed record PowerPortFile(PowerBus Bus, string? Breaker = null, bool Cells = false);
+/// <param name="Bus">Which, for one that is wired to it for good, or none for one that the crew connects with <paramref name="Breaker"/>.</param>
+/// <param name="Breaker">
+/// The knob that connects it while it is on, one of the ship's or the module's. Without a
+/// <paramref name="Bus"/> its positions are <c>OFF</c>, <c>A</c>, <c>B</c> and <c>A+B</c>, or the first
+/// three for one that goes on a single bus. With one it may be left out, for a port that
+/// always is connected.
+/// </param>
+public sealed record PowerPortFile(PowerBus? Bus = null, string? Breaker = null);
 
 /// <summary>Where heat goes into the ship's cooling. It goes by <see cref="HeatGauges"/>.</summary>
 /// <param name="MostHeld">The heat that the module can hold of what the cooling does not take, in joules, before it trips.</param>

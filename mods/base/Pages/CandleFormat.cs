@@ -5,14 +5,21 @@ namespace Encke.Base.Pages;
 /// <summary>How the pages write what the <see cref="CandleSystem"/> says.</summary>
 internal static class CandleFormat
 {
-    /// <summary>What a candle is doing, or what keeps it from starting: eleven characters at most, for the smallest displays.</summary>
+    /// <summary>What each candle is called.</summary>
+    public static readonly string[] Letters = ["A", "B", "C", "D"];
+
+    // For one that is lit alone: the candle across from it, which it needs. In a field,
+    // so that no frame makes strings.
+    private static readonly string[] s_needs = ["NEEDS C", "NEEDS D", "NEEDS A", "NEEDS B"];
+
+    /// <summary>What a candle is doing, what it can do next, or what keeps it from starting: eleven characters at most, for the smallest displays.</summary>
     /// <param name="ship">The ship.</param>
     /// <param name="candle">Which, from 0.</param>
     public static string NameOf(in ShipInstruments ship, int candle) => StageOf(in ship, candle) switch
     {
         CandleStage.Heating => "HEATING",
-        CandleStage.Hot => "HOT",
-        CandleStage.Lit => IsPaired(in ship, candle) ? "LIT" : "NO PAIR",
+        CandleStage.Lit => IsPaired(in ship, candle) ? "LIT" : s_needs[candle],
+        CandleStage.Hot when HoldOf(in ship, candle) == CandleHold.None => "CAN LIGHT",
         _ => HoldOf(in ship, candle) switch
         {
             CandleHold.Overheat => "OVERHEAT",
@@ -20,9 +27,9 @@ internal static class CandleFormat
             CandleHold.Doors => "DOORS",
             CandleHold.Neon => "NO NEON",
             CandleHold.Empty => "TANK EMPTY",
-            CandleHold.Field => "NO FIELD",
+            CandleHold.Field => "NO MAGNETS",
             CandleHold.Banks => "BANKS LOW",
-            _ => "READY",
+            _ => "CAN HEAT",
         },
     };
 

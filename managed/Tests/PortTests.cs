@@ -53,7 +53,7 @@ public sealed class PortTests : IDisposable
     [Fact]
     public void ASourceOnBusBCarriesItAndChargesItsBanks()
     {
-        var ports = new ShipPorts { Power = { ["plant"] = new PowerPortFile(PowerBus.B), ["lamp"] = new PowerPortFile(PowerBus.B, "torch_power") } };
+        var ports = new ShipPorts { Power = { ["plant"] = new PowerPortFile(PowerBus.B), ["lamp"] = new PowerPortFile(Breaker: "torch_power") } };
         PowerFile low = _built.Power! with { Banks = _built.Power.Banks with { Charge = [1e9, 1e9, 1e9, 1e9] } };
         var power = new PowerSystem(low, ports.Power, 0);
         SimShip ship = Ship(ports);
@@ -63,26 +63,28 @@ public sealed class PortTests : IDisposable
         ship.SetGauge("plant_gives", 1e6);
         ship.SetGauge("lamp_draw", 2e5);
         Turn(ship, "battery", "ON");
-        Turn(ship, "bus_b", "ON");
-        Turn(ship, "bank_2", "PRE");
+        Turn(ship, "bank_2", "COOL");
         Run(130);
-        Assert.Equal((0, 0, (double)Supply.Cells), (Read(ship, "power_given"), Read(ship, "plant_feed"), Read(ship, "bus_b_supply")));
-        Turn(ship, "bank_2", "ON");
+        Assert.Equal((0, 0, 0), (Read(ship, "power_given"), Read(ship, "plant_feed"), Read(ship, "bus_b_limit")));
+        Turn(ship, "bank_2", "B");
         Run(600);
         Assert.Equal((1e6, 1e9), (Read(ship, "power_given"), Read(ship, "plant_feed")));
         Assert.Equal(Read(ship, "bank_2_charge"), Read(ship, "plant_emptiest"));
 
-        // A megawatt, less what the bus takes: 90 kW, and the lamp's once its breaker is on.
+        // A megawatt, less what the bus takes: 90 kW, and the lamp's once that is put on it.
         double before = Read(ship, "bank_2_charge");
         Run(100);
         Assert.Equal(1e7 - 10 * (90e3 + 5e3), Read(ship, "bank_2_charge") - before, 1e4);
         Assert.Equal((0, 0), (Read(ship, "lamp_feed"), Read(ship, "lamp_banks")));
-        Turn(ship, "torch_power", "ON");
+        Turn(ship, "torch_power", "A");
+        Run(1);
+        Assert.Equal(0, Read(ship, "lamp_feed"));
+        Turn(ship, "torch_power", "B");
         before = Read(ship, "bank_2_charge");
         Run(100);
         Assert.Equal(1e7 - 10 * (290e3 + 5e3), Read(ship, "bank_2_charge") - before, 1e4);
 
-        // The other side's have none of it until the tie is shut.
+        // A bank on no bus has none of it.
         Assert.True(Read(ship, "bank_1_charge") < 1e9);
     }
 
@@ -186,7 +188,9 @@ public sealed class PortTests : IDisposable
 
     [Theory]
     [InlineData("""{ "power": { "p": { "bus": "a", "breaker": "nothing" } } }""", "the breaker of its port \"p\" is \"nothing\", and there is no such knob")]
-    [InlineData("""{ "power": { "cooling_a": { "bus": "a" } } }""", "the ship has a port \"cooling_a\" for power already")]
+    [InlineData("""{ "power": { "p": {} } }""", "its port \"p\" names no bus, so it needs a breaker with the positions OFF, A, B, A+B, or the first three")]
+    [InlineData("""{ "power": { "p": { "breaker": "battery" } } }""", "its port \"p\" names no bus")]
+    [InlineData("""{ "power": { "cooling_a": { "bus": "a" } } }""","the ship has a port \"cooling_a\" for power already")]
     [InlineData("""{ "heat": { "h": { "most_held": 0 } } }""", "the most_held of its port \"h\" must be over 0")]
     public void AModulesPortsAreCheckedAgainstTheShip(string ports, string complaint)
     {

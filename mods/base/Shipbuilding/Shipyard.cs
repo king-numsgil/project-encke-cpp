@@ -233,6 +233,12 @@ public sealed class Shipyard(ModContext mod)
             {
                 throw new InvalidDataException($"{moduleName}: the breaker of its port \"{name}\" is \"{port.Breaker}\", and there is no such knob");
             }
+            IReadOnlyList<string> positions = knobs.FirstOrDefault(k => k.Name == port.Breaker)?.Positions ?? [];
+            if (port.Bus is null && !positions.SequenceEqual(PowerNames.Connector) && !positions.SequenceEqual(PowerNames.Selector))
+            {
+                throw new InvalidDataException(
+                    $"{moduleName}: its port \"{name}\" names no bus, so it needs a breaker with the positions {string.Join(", ", PowerNames.Connector)}, or the first three");
+            }
         });
         Add("cooling", ports?.Heat, all.Heat, ship.Cooling is not null, (name, port) =>
         {

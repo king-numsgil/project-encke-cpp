@@ -14,9 +14,9 @@ public sealed record PowerFile(CellsFile Cells, BanksFile Banks, LeadsFile Leads
 /// <summary>The emergency battery.</summary>
 /// <param name="Capacity">What it holds.</param>
 /// <param name="Charge">What is in it as the game begins.</param>
-/// <param name="MostOutput">More than this browns out every bus it feeds.</param>
-/// <param name="Reserve">Down to this it lets go of the buses, and keeps the rest for the panel and the breakers.</param>
-/// <param name="Restart">Back up to this it takes them again.</param>
+/// <param name="MostOutput">More than this trips it.</param>
+/// <param name="Reserve">Down to this it cools no leads, and keeps the rest for the panel and the breakers.</param>
+/// <param name="Restart">Back up to this it does again.</param>
 /// <param name="ChargeRate">What it takes from the banks to fill up.</param>
 public sealed record CellsFile(double Capacity, double Charge, double MostOutput, double Reserve, double Restart, double ChargeRate);
 
@@ -33,11 +33,11 @@ public sealed record BanksFile(double Capacity, double[] Charge, double Cryocool
 /// <param name="Ready">The warmest a bank may be switched on at.</param>
 /// <param name="CoolSeconds">How long cooling takes to close all but 1/e of the way.</param>
 /// <param name="WarmSeconds">The same for warming up.</param>
-/// <param name="Chiller">What cooling them takes from the bus.</param>
+/// <param name="Chiller">What cooling them takes, from a bus or the cells.</param>
 public sealed record LeadsFile(double Warm, double Cold, double Ready, double CoolSeconds, double WarmSeconds, double Chiller);
 
 /// <summary>What each of the two buses feeds.</summary>
-/// <param name="Essential">Always, while it is live.</param>
-/// <param name="House">The rest of the ship, which only the banks can feed.</param>
+/// <param name="Essential">Always, while it is live. The cells feed one bus's worth while neither is.</param>
+/// <param name="House">The rest of the ship.</param>
 /// <param name="Avionics">While they are switched on.</param>
 public sealed record LoadsFile(double Essential, double House, double Avionics);

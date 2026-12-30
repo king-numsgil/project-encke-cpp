@@ -18,7 +18,7 @@ public class CandleTests : VeraRubinTests
     private void Prepare()
     {
         StartPower();
-        Press("candle_power", "ON");
+        Press("candle_power", "B");
         Press("candle_doors", "OPEN");
         Press("candle_neon", "AUTO");
         Press("candle_field", "ON");
@@ -40,40 +40,78 @@ public class CandleTests : VeraRubinTests
     }
 
     [Fact]
-    public void EachSaysWhatItWaitsForFromLeftToRight()
+    public void OneIsHeatedBehindShutDoorsAndLitOnceTheyAreOpen()
     {
         Run(0.2);
         Assert.Equal(CandleHold.Power, Hold('a'));
         StartPower();
         Assert.Equal(CandleHold.Power, Hold('a'));
-        Press("candle_power", "ON");
-        Assert.Equal(CandleHold.Doors, Hold('a'));
+        Press("candle_power", "B");
+        Assert.Equal(CandleHold.Field, Hold('a'));
+        Press("candle_field", "ON");
+        Run(3);
+        Assert.Equal((CandleHold.None, 1), (Hold('a'), Read("candle_field_checked")));
+
+        // LIGHT before it is hot goes back to HEAT, and so it does behind the doors.
+        double tank = Read("tank_neon");
+        Press("candle_a", "LIGHT");
+        Assert.Equal(("HEAT", CandleStage.Heating), (Position("candle_a"), Stage('a')));
+        Run(10);
+        Assert.Equal((CandleStage.Hot, CandleHold.Doors), (Stage('a'), Hold('a')));
+        Press("candle_a", "LIGHT");
+        Assert.Equal(("HEAT", CandleStage.Hot), (Position("candle_a"), Stage('a')));
+
+        // It waits there, and takes no neon, though that is on.
+        Press("candle_neon", "AUTO");
+        Run(60);
+        Assert.Equal((CandleStage.Hot, 0, tank, 0), (Stage('a'), Read("candle_doors_open"), Read("tank_neon"), Thrust));
+        Press("candle_neon", "OFF");
         Press("candle_doors", "OPEN");
         Run(5);
         Assert.Equal(CandleHold.Doors, Hold('a'));
         Run(1);
         Assert.Equal((CandleHold.Neon, 1), (Hold('a'), Read("candle_doors_open")));
         Press("candle_neon", "AUTO");
-        Assert.Equal(CandleHold.Field, Hold('a'));
-        Press("candle_field", "ON");
-        Run(3);
-        Assert.Equal((CandleHold.None, 1), (Hold('a'), Read("candle_field_checked")));
-
-        // LIGHT before it is hot goes back to HEAT.
-        Press("candle_a", "LIGHT");
-        Assert.Equal(("HEAT", CandleStage.Heating), (Position("candle_a"), Stage('a')));
-        Run(10);
-        Assert.Equal(CandleStage.Hot, Stage('a'));
+        Assert.Equal(CandleHold.None, Hold('a'));
         Press("candle_a", "LIGHT");
         Assert.Equal(("LIGHT", CandleStage.Lit, CandleStage.Out), (Position("candle_a"), Stage('a'), Stage('b')));
 
-        // The doors do not shut on it.
+        // They do not shut on it.
         Press("candle_doors", "SHUT");
         Assert.Equal(("OPEN", 1), (Position("candle_doors"), Read("candle_doors_open")));
-        Press("candle_a", "OFF");
+    }
+
+    [Fact]
+    public void BackAtHeatTheyGoOutAndAreKeptHot()
+    {
+        Prepare();
+        Light("abcd");
+        Press("engine_lever", "CANDLES");
+        Lever(1);
+        Run(4);
+        Assert.InRange(Thrust, 9.26e6, 9.28e6);
+        foreach (string candle in CandleNames.Candle)
+        {
+            Turn(candle, "HEAT");
+        }
+        Run(0.2);
+        double tank = Read("tank_neon");
+
+        // At idle and held at once with the least that takes, though the lever is full.
+        Assert.All("abcd", c => Assert.Equal((CandleStage.Hot, 0.08), (Stage(c), Math.Round(Read($"candle_{c}_density"), 9))));
+        Assert.Equal((0, 0), (Thrust, Read("candle_flow_now")));
+        Assert.InRange(Read("candle_draw"), 0.037e9, 0.0371e9);
+
+        // The doors shut on them now, and they stay hot.
         Press("candle_doors", "SHUT");
+        Run(10);
+        Assert.Equal((0, CandleStage.Hot, CandleHold.Doors, tank), (Read("candle_doors_open"), Stage('a'), Hold('a'), Read("tank_neon")));
+
+        // And they light again with nothing to wait for but the doors.
+        Press("candle_doors", "OPEN");
         Run(6);
-        Assert.Equal((0, CandleHold.Doors), (Read("candle_doors_open"), Hold('a')));
+        Press("candle_a", "LIGHT");
+        Assert.Equal(CandleStage.Lit, Stage('a'));
     }
 
     [Theory]
@@ -108,22 +146,21 @@ public class CandleTests : VeraRubinTests
         Run(0.2);
         Assert.Equal(0, Read("candle_draw"));
 
-        // They burn on without bus B.
-        Press("bus_b", "OFF");
-        Press("bus_tie", "OPEN");
+        // They burn on without their bus.
+        Press("bank_4", "OFF");
         Run(5);
         Assert.Equal((0, CandleStage.Lit), (Read("candle_feed"), Stage('a')));
     }
 
     [Theory]
-    [InlineData(true, 8.2)]
-    [InlineData(false, 3.3)]
-    public void HeldHotTheyLeaveTheBanksEnoughToLightTheTorch(bool tied, double minutes)
+    [InlineData(new[] { 1, 2, 3, 4 }, 8.2)]
+    [InlineData(new[] { 2, 4 }, 3.3)]
+    public void HeldHotTheyLeaveTheBanksEnoughToLightTheTorch(int[] banks, double minutes)
     {
         Prepare();
-        if (!tied)
+        foreach (int bank in banks)
         {
-            Press("bus_tie", "OPEN");
+            Press($"bank_{bank}", "B");
         }
         foreach (string candle in CandleNames.Candle)
         {
@@ -146,13 +183,15 @@ public class CandleTests : VeraRubinTests
         Assert.Equal(CandleStage.Lit, Stage('b'));
         Press("candle_a", "HEAT");
         Assert.Equal(("OFF", CandleStage.Out), (Position("candle_a"), Stage('a')));
-        // By the emptiest: bank 1 has filled the cells as well, if it is behind bus B.
-        double emptiest = Math.Min(Read("bank_2_charge"), Read("bank_4_charge"));
-        Assert.InRange(tied ? Math.Min(emptiest, Math.Min(Read("bank_1_charge"), Read("bank_3_charge"))) : emptiest, 0.9e9, 0.92e9);
+        // By the emptiest of those on their bus.
+        Assert.InRange(banks.Min(b => Read($"bank_{b}_charge")), 0.9e9, 0.92e9);
 
         // Three banks still light the torch, whichever they are.
-        Press("bus_tie", "SHUT");
-        Press("bank_1", "OFF");
+        Press("bank_1", "B");
+        foreach (int bank in (int[])[2, 3, 4])
+        {
+            Press($"bank_{bank}", "A");
+        }
         StartLoops(1, 2, 3, 4);
         ArmTorch();
         Press("engine_lever", "TORCH");
@@ -162,11 +201,13 @@ public class CandleTests : VeraRubinTests
     }
 
     [Fact]
-    public void SideBAloneLightsAllFour()
+    public void OneBankLightsAllFour()
     {
         Prepare();
-        Press("bus_tie", "OPEN");
-        Press("bus_a", "OFF");
+        foreach (int bank in (int[])[1, 2, 3])
+        {
+            Press($"bank_{bank}", "OFF");
+        }
         Light("abcd");
         Assert.All("abcd", c => Assert.Equal(CandleStage.Lit, Stage(c)));
     }
@@ -371,7 +412,7 @@ public class EmptyCandleTests() : VeraRubinTests(t => t with { Neon = t.Neon wit
     public void TheyBurnTheReserveToTheLastAndThenOverheat()
     {
         StartPower();
-        foreach ((string knob, string position) in new[] { ("candle_power", "ON"), ("candle_doors", "OPEN"), ("candle_neon", "AUTO"), ("candle_field", "ON") })
+        foreach ((string knob, string position) in new[] { ("candle_power", "B"), ("candle_doors", "OPEN"), ("candle_neon", "AUTO"), ("candle_field", "ON") })
         {
             Press(knob, position);
         }
@@ -390,6 +431,8 @@ public class EmptyCandleTests() : VeraRubinTests(t => t with { Neon = t.Neon wit
         Run(700);
         Assert.Equal((double)CandleStage.Out, Read("candle_a_stage"));
         Press("candle_a", "HEAT");
-        Assert.Equal((double)CandleHold.Empty, Read("candle_a_hold"));
+        Run(10);
+        Press("candle_a", "LIGHT");
+        Assert.Equal(((double)CandleHold.Empty, "HEAT"), (Read("candle_a_hold"), Position("candle_a")));
     }
 }
