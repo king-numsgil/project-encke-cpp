@@ -6,7 +6,7 @@ triggers and encoders. What exists: the device layer, the tools for looking
 at devices, and the action layer with plain pressed, released and held
 triggers. The keyboard and mouse drive the engine through it, the ship
 included; the one default binding on a joystick is `boost`, the throttle's
-button 0, but the `ship` context's
+button 0, which Space does too, but the `ship` context's
 actions (`attitude`, `thrust`, `strafe`) carry the names and signs of the
 author's own HOTAS bindings, which replace the keyboard's.
 
@@ -134,7 +134,7 @@ value and the range reached since it was opened, buttons lit while held
 with their press count on hover, hats by direction.
 
 "Start log" writes `input-YYYYMMDD-HHMMSS.jsonl` beside the executable,
-flushed per line so it can be read while the engine runs. One JSON object
+or in the user's folder in a package, flushed per line so it can be read while the engine runs. One JSON object
 per line, tagged by `type` (`platform/input_log`, pinned by
 `tests/platform/input_log_test`):
 

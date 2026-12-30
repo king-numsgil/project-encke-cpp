@@ -4,17 +4,12 @@
 
 #include "core/log.hpp"
 #include "mods/dotnet.hpp"
+#include "platform/paths.hpp"
 
 #include <cstdlib>
 #include <utility>
 
 #include <process.h>   // _cexit
-
-#ifndef NOMINMAX
-#   define NOMINMAX   // libstdc++ defines it already, libc++ does not
-#endif
-#define WIN32_LEAN_AND_MEAN   // see dotnet.cpp
-#include <windows.h>
 
 namespace encke::mods
 {
@@ -83,26 +78,12 @@ namespace encke::mods
             return g_world != nullptr && g_world->on_ground(*pose);
         }
 
-        // Not SDL_GetBasePath: this runs before SDL has its allocator, and SDL
-        // would keep the path to free with the other one.
-        std::filesystem::path executable_directory()
-        {
-            std::wstring path(MAX_PATH, L'\0');
-            for (;;)
-            {
-                DWORD const length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
-                if (length < path.size())
-                {
-                    path.resize(length);
-                    return std::filesystem::path{path}.parent_path();
-                }
-                path.resize(path.size() * 2);
-            }
-        }
     }
 
     ModPaths ModPaths::beside_executable()
     {
+        // Not SDL_GetBasePath: this runs before SDL has its allocator, and SDL
+        // would keep the path to free with the other one.
         std::filesystem::path const here = executable_directory();
         return ModPaths{.managed = here / "managed", .mods = here / "mods"};
     }

@@ -112,12 +112,13 @@ Microsoft.NET.Test.Sdk.
 
 ## Building
 
-Three configure presets live in `CMakePresets.json`:
+Four configure presets live in `CMakePresets.json`:
 
 | Preset | Compiler | For |
 | --- | --- | --- |
 | `gcc-debug` | GCC (UCRT64) | debug build |
 | `release` | GCC (UCRT64) | `RelWithDebInfo`, for measuring performance |
+| `package` | GCC (UCRT64) | a zip to send to people; see *Packaging* |
 | `clang-sanitize` | Clang (CLANG64) | ASan and UBSan; the everyday build |
 
 **The toolchain's `bin` directory must be on `PATH`** when building from a
@@ -196,7 +197,7 @@ walking, and the jetpack.
 | A, D | roll |
 | Q, E | yaw |
 | Left Shift, Left Ctrl | main drive ahead, RCS astern |
-| throttle button 0, held | boost: the main drive up to 6 g instead of 3 |
+| Space or throttle button 0, held | boost: half as much thrust again; the torchship's drive up to 6 g instead of 3 |
 | arrows | strafe |
 | Z | flight assist, which stops a turn when you let go |
 | 7, 8, 9 | the next page on the left, centre and right display |
@@ -245,6 +246,21 @@ spawn bodies, capture) that runs, writes its captures to
 `scenarios/out/<name>/` and quits. `--out dir` puts the captures elsewhere.
 `scenarios/compare.ps1` compares the captures with the reference archive in
 `scenarios/reference/`, offline; `-Accept` makes them the reference.
+
+### Packaging
+
+`package\package.ps1` makes `build/dist/encke-dev-<yyyymmdd>-win64.zip`, to send
+to people who have none of the above: the game, its assets, the .NET runtime
+installed here, everybody's licences and a readme for players
+(`package/README.txt`). It needs PowerShell 7. `-Toolchain` says where UCRT64
+is.
+
+It builds the `package` preset, which is `release` with `ENCKE_PACKAGED` on.
+That build reads `assets/` and `dotnet/` beside the executable, has no console
+and logs to `encke.log` there, keeps everything else it writes in
+`%APPDATA%\encke`, starts with the overlay hidden, and says in a box why it
+could not start. The other presets are as they were. The `.debug` file beside
+the zip has the symbols of that build: keep it, to read a crash with.
 
 ## Modding
 

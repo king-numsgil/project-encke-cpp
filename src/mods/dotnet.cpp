@@ -3,6 +3,7 @@
 #include "mods/dotnet.hpp"
 
 #include "core/log.hpp"
+#include "platform/paths.hpp"
 
 #include <charconv>
 #include <compare>
@@ -77,7 +78,7 @@ namespace encke::mods
 
         string utf8(fs::path const& path)
         {
-            return utf8(std::wstring_view{path.native()});
+            return encke::utf8(path);
         }
 
         // hostfxr explaining what it wanted and what it found.
@@ -119,10 +120,13 @@ namespace encke::mods
             return status == ERROR_SUCCESS ? optional<fs::path>{buffer.data()} : nullopt;
         }
 
-        // In the order nethost looks.
+        // A package's own runtime first, then in the order nethost looks.
         optional<fs::path> find_dotnet_root()
         {
             vector<optional<fs::path>> candidates{
+#if ENCKE_PACKAGED
+                executable_directory() / "dotnet",
+#endif
                 environment_path(L"DOTNET_ROOT_X64"),
                 environment_path(L"DOTNET_ROOT"),
                 registered_path(),

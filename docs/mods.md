@@ -31,9 +31,10 @@ never start .NET.
 - hostfxr.dll is found by hand, in nethost's order: `DOTNET_ROOT_X64`,
   `DOTNET_ROOT`, the installer's registry key, Program Files. The newest one
   starts any runtime installed. Nothing of .NET's is linked.
-- `ModHost.runtimeconfig.json` asks for .NET 10. Shipping a runtime of our own
-  is a packaging job for later; it needs another route through hostfxr, which
-  `clr-test` has tried.
+- `ModHost.runtimeconfig.json` asks for .NET 10. A package brings its own, in
+  `dotnet/` beside the executable, laid out as an installation is (`host/fxr`
+  and `shared/Microsoft.NETCore.App`). A packaged build looks there first, so
+  it goes through hostfxr like any other and nobody has to install .NET.
 - ModHost and Encke.Api go into .NET's default load context. The engine looks
   up one method by name, `Bridge.Bootstrap`; the rest crosses in tables of
   function pointers.

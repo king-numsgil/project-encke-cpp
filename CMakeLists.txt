@@ -11,6 +11,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # for allocator throughput, which is the wrong way round in a debug build.
 option(ENCKE_USE_MIMALLOC "Route allocations through mimalloc" ON)
 
+# A build to send to people: assets/ and .NET beside the executable, a log file
+# instead of a console, and the rest of what it writes in the user's folder
+# (src/platform/paths.hpp). The `package` preset turns it on, for the target
+# encke alone, and package/package.ps1 puts the files together.
+option(ENCKE_PACKAGED "Build for a package instead of this machine" OFF)
+
 # How far a Debug build is optimised, with GCC and Clang. -Og keeps variables
 # and steps readable in a debugger; clang-sanitize, which runs the scenarios,
 # asks for -O2.
@@ -232,6 +238,7 @@ add_library(encke_core OBJECT
     src/platform/input_log.cpp
     src/platform/input_probe.cpp
     src/platform/joysticks.cpp
+    src/platform/paths.cpp
     src/platform/thread.cpp
     src/platform/user_directory.cpp
     src/platform/window.cpp
@@ -336,16 +343,23 @@ target_include_directories(encke_core SYSTEM PRIVATE ${BS_THREAD_POOL_INCLUDE_DI
 # Textures are read from the source tree, not copied beside the executable the
 # way SPIR-V is: they are tens of megabytes, change rarely, and a copy per
 # build directory would buy nothing on a development machine.
+# A package does have a copy, and must not know this path.
 target_compile_definitions(encke_core PUBLIC
-    ENCKE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    ENCKE_PACKAGED=$<BOOL:${ENCKE_PACKAGED}>
+    $<$<NOT:$<BOOL:${ENCKE_PACKAGED}>>:ENCKE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets">
 )
+if(ENCKE_PACKAGED)
+    # No console, and no DLL of the toolchain's: libwinpthread is one otherwise.
+    set_target_properties(encke PROPERTIES WIN32_EXECUTABLE ON)
+    target_link_options(encke PRIVATE -static)
+endif()
 
 # What a run computes once and keeps: baked surface maps. In the source tree,
 # gitignored, so every preset shares it: the GCC and clang builds bake the
 # same bytes, and a file from a build that did not would fail its canaries
 # and be baked over. `encke --clear-cache` empties it.
 target_compile_definitions(encke_core PUBLIC
-    ENCKE_CACHE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/cache"
+    $<$<NOT:$<BOOL:${ENCKE_PACKAGED}>>:ENCKE_CACHE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/cache">
 )
 
 # --- shaders -----------------------------------------------------------------

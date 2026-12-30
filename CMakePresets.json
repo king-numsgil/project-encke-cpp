@@ -36,10 +36,19 @@
         "CMAKE_CXX_FLAGS": "-fdiagnostics-color=always",
         "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O3 -g -DNDEBUG"
       }
+    },
+    {
+      "name": "package",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/package",
+      "cacheVariables": {
+        "ENCKE_PACKAGED": "ON"
+      }
     }
   ],
   "buildPresets": [
     { "name": "gcc-debug", "configurePreset": "gcc-debug" },
-    { "name": "release", "configurePreset": "release" }
+    { "name": "release", "configurePreset": "release" },
+    { "name": "package", "configurePreset": "package", "targets": ["encke"] }
   ]
 }

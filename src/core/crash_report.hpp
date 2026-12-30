@@ -24,4 +24,9 @@ namespace encke
     // where the report is. Waits until it is closed, so never under a
     // scenario, and only with the game's window gone.
     void show_crash(string_view fault, optional<std::filesystem::path> const& report);
+
+    // The same for a start or a run that failed without a mod's fault, such as
+    // for want of a graphics card that will do: the last error in the log. For
+    // a package, which has no console to read it in.
+    void show_failure();
 }

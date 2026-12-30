@@ -3,6 +3,7 @@
 #include "render/pixels.hpp"
 
 #include "core/log.hpp"
+#include "platform/paths.hpp"
 
 #include <SDL3_image/SDL_image.h>
 
@@ -88,6 +89,11 @@ namespace encke
 
     string asset_path(string_view relative)
     {
-        return string{ENCKE_ASSET_DIR} + "/" + string{relative};
+        // Forward slashes throughout: a model's textures are found by its path.
+        static string const root = [] {
+            std::u8string const text = asset_directory().generic_u8string();
+            return string{reinterpret_cast<char const*>(text.data()), text.size()};
+        }();
+        return root + "/" + string{relative};
     }
 }

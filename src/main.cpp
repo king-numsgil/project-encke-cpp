@@ -6,6 +6,7 @@
 #include "core/log.hpp"
 #include "mods/mod_host.hpp"
 #include "platform/input_probe.hpp"
+#include "platform/paths.hpp"
 #include "platform/user_directory.hpp"
 #include "terrain/benchmark.hpp"
 
@@ -18,6 +19,18 @@ int main(int argc, char** argv)
 
     // First: the options below log their mistakes.
     encke::log::init();
+
+    // A package has no console, so its log is a file beside it, or in the
+    // user's folder if it was unpacked where it may not write.
+    if constexpr (ENCKE_PACKAGED)
+    {
+        std::filesystem::path const here = encke::executable_directory();
+        if (!encke::log::open_file(here / "encke.log", here / "encke-previous.log"))
+        {
+            std::filesystem::path const user = encke::user_directory();
+            encke::log::open_file(user / "encke.log", user / "encke-previous.log");
+        }
+    }
 
     // --headless and --sweep run the benchmarks without a window or a
     // Vulkan device.
@@ -60,15 +73,17 @@ int main(int argc, char** argv)
         // run bakes its own.
         if (string_view{argv[i]} == "--clear-cache")
         {
-            std::error_code  error;
-            std::uintmax_t const removed = std::filesystem::remove_all(ENCKE_CACHE_DIR, error);
+            std::filesystem::path const cache = encke::cache_directory();
+            std::error_code             error;
+            std::uintmax_t const        removed = std::filesystem::remove_all(cache, error);
             if (error)
             {
-                encke::log::error("could not clear %s: %s", ENCKE_CACHE_DIR, error.message().c_str());
+                encke::log::error("could not clear %s: %s", encke::utf8(cache).c_str(), error.message().c_str());
             }
             else
             {
-                encke::log::info("cleared %s, %llu entries", ENCKE_CACHE_DIR, static_cast<unsigned long long>(removed));
+                encke::log::info("cleared %s, %llu entries", encke::utf8(cache).c_str(),
+                                 static_cast<unsigned long long>(removed));
             }
             continue;
         }
@@ -105,8 +120,12 @@ int main(int argc, char** argv)
     }
 
     // Before the App, whose members are made from it.
-    if (!encke::config::load(std::filesystem::path{ENCKE_ASSET_DIR} / "config"))
+    if (!encke::config::load(encke::asset_directory() / "config"))
     {
+        if constexpr (ENCKE_PACKAGED)
+        {
+            encke::show_failure();
+        }
         return EXIT_FAILURE;
     }
 
@@ -149,6 +168,10 @@ int main(int argc, char** argv)
             crash_report = encke::write_crash_report(encke::user_directory() / "crashes", fault, {});
         }
         encke::show_crash(fault, crash_report);
+    }
+    else if (ENCKE_PACKAGED && options.scenarios.empty() && code != EXIT_SUCCESS)
+    {
+        encke::show_failure();
     }
 
     // Not a return: .NET's own shutdown runs only if it ends the process.

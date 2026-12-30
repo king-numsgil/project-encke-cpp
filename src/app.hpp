@@ -284,7 +284,7 @@ namespace encke
         instruments::Instruments instruments_;
 
         StatsWindow stats_;
-        bool        show_ui_    = true;
+        bool        show_ui_    = !ENCKE_PACKAGED;   // F1 brings it up
         bool        show_stats_ = true;
 
         // After the window, so its devices close before SDL quits. F7 shows

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 // GCC's `printf` archetype validates against MSVCRT when targeting MinGW, and
 // MSVCRT has no %z -- so %zu draws "unknown conversion type character 'z'"
 // followed by a bogus "too many arguments". This project targets UCRT, whose
@@ -20,6 +22,11 @@ namespace encke::log
     // Makes diagnostics unbuffered. Without this a crash mid-frame eats the
     // last few lines, which are usually the interesting ones.
     void init();
+
+    // Writes every line from here on to a file as well, which the last run's
+    // makes way for, renamed. For a build without a console. False if the file
+    // cannot be written.
+    bool open_file(std::filesystem::path const& path, std::filesystem::path const& previous);
 
     // Milliseconds since init(). Also drives the log timestamps.
     i64 elapsed_ms();

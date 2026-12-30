@@ -67,7 +67,8 @@ fuse multiply-adds. Its target adds `-mbmi -mlzcnt -mf16c`.
   `Vulkan::Vulkan`, which collides with volk. Docking and multi-viewport are
   not enabled. `IMGUI_DISABLE_OBSOLETE_FUNCTIONS` is set, publicly, so a
   renamed API is a compile error rather than a redirect. Their headers are
-  `SYSTEM` and their sources build with `-w`. `imgui.ini` lands beside the executable. Avoid
+  `SYSTEM` and their sources build with `-w`. `imgui.ini` lands beside the executable,
+  or in the user's folder in a package. Avoid
   `ImGuiTableFlags_SizingStretchProp` on a table with no measured content:
   UBSan catches the NaN it produces.
 - **volk** owns every Vulkan entry point: `VK_NO_PROTOTYPES` is global and

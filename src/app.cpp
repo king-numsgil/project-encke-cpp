@@ -11,6 +11,7 @@
 #include "input/sdl_input.hpp"
 #include "mods/mod_host.hpp"
 #include "platform/cpu.hpp"
+#include "platform/paths.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -46,7 +47,7 @@ namespace encke
             .map_layout   = terrain::SurfaceMapLayout{.face = config::kSurfaceMapFace, .border = config::kSurfaceMapBorder},
             .map_lod      = tuning.surface_map_lod,
             .impostor_hysteresis = tuning.impostor_hysteresis,
-            .map_cache           = ENCKE_CACHE_DIR,
+            .map_cache           = cache_directory(),
         };
     }
 
@@ -135,11 +136,8 @@ namespace encke
             joysticks_.handle(event);
         });
 
-        // Input logs land beside the executable, as imgui.ini does.
-        if (char const* const base = SDL_GetBasePath())
-        {
-            input_log_directory_ = std::filesystem::path{base};
-        }
+        // Input logs land where imgui.ini does.
+        input_log_directory_ = settings_directory();
 
         assets_.start();
         scene_kind_ = runner_.empty() ? options.scene : runner_.startup().scene.value_or(SceneKind::Field);

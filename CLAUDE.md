@@ -129,6 +129,8 @@ shaders/              Slang: one file per pass family; lib/ holds what several s
 tests/                Catch2, mirroring src/
 scenarios/            scenario files, tracked; compare.ps1; out/ and reference/ gitignored
 docs/                 subsystem design; see above
+package/              package.ps1, which zips a build for players (`package` preset, ENCKE_PACKAGED;
+                      README, Packaging), and the readme in it
 ports/                vcpkg overlay ports: fastnoise2 (three patches), joltphysics
 assets/               textures/ (ambientCG), models/, input/ (default bindings);
                       config/ (tuning values); binaries in Git LFS
@@ -337,6 +339,28 @@ build\clang-sanitize\encke_tests.exe "[camera]"    # one test tag
   into the preset's directory. Its xUnit tests are one ctest, `managed`; what
   needs the real runtime is Catch2, `[mods]`.
 - `compile_commands.json` is exported per preset, for clangd.
+
+### Making a package
+
+When the user asks for a new package, a build for their friends:
+
+1. Read `package/README.txt` against what changed since the last one: the
+   cold start's steps and labels, the keys, the requirements. It speaks as the
+   user, so write changes with the humanizer skill and show them.
+2. `package\package.ps1` builds the `package` preset and writes
+   `build/dist/encke-dev-<yyyymmdd>-win64.zip`. The preset's first configure
+   takes minutes. A second package on the same day replaces the first.
+3. Try the zip, not the build directory: unpack it outside the repository, in
+   a folder with an accent in its name, with a bare PATH. Run `flight.json` and
+   `walk.json` from it, and start it plainly once. It must load .NET from its
+   own `dotnet/`. It writes to the user's real `%APPDATA%\encke`: remove what
+   the test added there, never `input.json`.
+4. Show the user the zip and **ask before uploading**: the repository is public.
+5. Commit and push first, so that the tag has the source of the zip. Then a
+   GitHub pre-release, dated and without a version number:
+   `gh release create encke-dev-<yyyymmdd> <zip> --prerelease --target <commit>`,
+   with notes on what is new and how to start. The `.debug` file is not
+   uploaded; keep it for reading that build's crashes.
 
 ### The PATH trap
 

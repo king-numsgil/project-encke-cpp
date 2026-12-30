@@ -3,6 +3,7 @@
 #include "app.hpp"
 
 #include "core/log.hpp"
+#include "platform/paths.hpp"
 #include "platform/user_directory.hpp"
 
 // The bindings, which contexts are on, and what the engine's actions do.
@@ -52,7 +53,7 @@ namespace encke
         // A scenario runs the repo's bindings alone: what a user has bound
         // must not change what it captures. With no path, the user's layer
         // is empty and cannot be saved.
-        std::filesystem::path const defaults = std::filesystem::path{ENCKE_ASSET_DIR} / "input" / "default.json";
+        std::filesystem::path const defaults = asset_directory() / "input" / "default.json";
         std::filesystem::path const user =
             runner_.empty() ? user_directory() / "input.json" : std::filesystem::path{};
         return bindings_.load(defaults, user) && apply_bindings();

@@ -4,7 +4,9 @@
 
 #include <chrono>
 #include <cstdarg>
+#include <fstream>
 #include <mutex>
+#include <system_error>
 
 namespace encke::log
 {
@@ -17,6 +19,7 @@ namespace encke::log
         std::mutex       g_recent_mutex;
         vector<string>   g_recent;
         size_t           g_recent_next = 0;
+        std::ofstream    g_file;   // under the same lock
 
         // Formatted whole, then written in one call: stderr is unbuffered,
         // so three separate writes from two threads could interleave
@@ -41,6 +44,12 @@ namespace encke::log
             std::fputs(line, stderr);
 
             std::lock_guard const lock{g_recent_mutex};
+            if (g_file.is_open())
+            {
+                // Flushed, or a crash would eat the lines that say why.
+                g_file.write(line, static_cast<std::streamsize>(end + 1));
+                g_file.flush();
+            }
             if (g_recent.size() < kRecentLines)
             {
                 g_recent.emplace_back(line, end);
@@ -78,6 +87,16 @@ namespace encke::log
         // Everything goes to stderr so the ordering between levels is real
         // rather than an artefact of two independently buffered streams.
         std::setvbuf(stderr, nullptr, _IONBF, 0);
+    }
+
+    bool open_file(std::filesystem::path const& path, std::filesystem::path const& previous)
+    {
+        std::error_code error;
+        std::filesystem::rename(path, previous, error);   // nothing to rename the first time
+
+        std::lock_guard const lock{g_recent_mutex};
+        g_file.open(path, std::ios::binary | std::ios::trunc);
+        return g_file.is_open();
     }
 
     void info(char const* fmt, ...)

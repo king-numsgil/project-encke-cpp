@@ -327,25 +327,10 @@ API.
   (`docs/renderer.md`, Planetshine). The bay cannot be `indoors`, or the Sun
   would not reach it.
 
-- **A build to give to friends.** A folder they can unzip and run, on a machine
-  with no toolchain and no .NET. Today's build runs only beside its source:
-  - `assets/` and `cache/` are absolute paths into the source tree, fixed when
-    CMake configures (`ENCKE_ASSET_DIR`, `ENCKE_CACHE_DIR`). A shipped build
-    finds its assets beside the executable and keeps its cache in the user's
-    folder. Development keeps reading the source tree.
-  - A folder whose name has letters outside ASCII has not been tried: paths to
-    models go through narrow strings.
-  - `encke.exe` loads `libwinpthread-1.dll` from whichever MSYS2 is on PATH.
-    Link it in, or ship it.
-  - .NET 10 has to be installed. Ship the runtime in the folder, which needs
-    another route through hostfxr; `clr-test` has tried one.
-  - The log goes to stderr only. It should go to a file too, since a crash of
-    the engine itself leaves nothing else to send back.
-  - A CPU without AVX2 or a GPU without the features used should be told so in
-    words, not stop without any.
-  - `assets/CREDITS.md` goes with it, and the licences of what is linked in.
-  - A target that puts the folder together, from the release build, tried on a
-    machine that has never built Encke.
+- **What the build for friends still lacks.** `package/package.ps1` makes it
+  (README, Packaging). It has not been tried on a machine that never built
+  Encke. A CPU without AVX2 stops it without a word: everything is compiled for
+  AVX2, so a check would have to run before any of that code does.
 - **C# compiled ahead of time**, in that build. The JIT compiles each method as
   it first runs, which can hitch. ReadyToRun for ModHost, Encke.Api and
   `mods/base`, with `--instruction-set:x86-64-v3` as in `clr-test`: precompiled

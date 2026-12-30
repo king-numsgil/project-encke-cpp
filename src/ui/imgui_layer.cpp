@@ -4,6 +4,7 @@
 
 #include "core/log.hpp"
 #include "core/memory.hpp"
+#include "platform/paths.hpp"
 #include "platform/window.hpp"
 #include "vulkan/swapchain.hpp"
 
@@ -32,11 +33,11 @@ namespace encke
         ImGuiIO& io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 
-        // Beside the executable, which lives in the gitignored build tree,
-        // rather than wherever the working directory happens to be.
-        char const* const base = SDL_GetBasePath();
-        ini_path_              = string{base != nullptr ? base : ""} + "imgui.ini";
-        io.IniFilename         = ini_path_.c_str();
+        // Beside the executable, which lives in the gitignored build tree, or
+        // in the user's folder in a package, rather than wherever the working
+        // directory happens to be.
+        ini_path_      = utf8(settings_directory() / "imgui.ini");
+        io.IniFilename = ini_path_.c_str();
 
         ImGui::StyleColorsDark();
 

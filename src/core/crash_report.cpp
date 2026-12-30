@@ -4,21 +4,17 @@
 
 #include "core/log.hpp"
 #include "core/memory.hpp"
+#include "platform/paths.hpp"
 
 #include <ctime>
 #include <fstream>
+#include <ranges>
 #include <system_error>
 
 namespace encke
 {
     namespace
     {
-        string utf8(std::filesystem::path const& path)
-        {
-            std::u8string const text = path.u8string();
-            return string{reinterpret_cast<char const*>(text.data()), text.size()};
-        }
-
         string now(char const* format)
         {
             std::time_t const time = std::time(nullptr);
@@ -85,6 +81,23 @@ namespace encke
         text += first_line(fault);
         text += report.has_value() ? "\n\nThe full report, to send to whoever can fix it, is in\n" + utf8(*report)
                                    : string{"\n\nThe report could not be written; the log has it."};
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Encke", text.c_str(), nullptr);
+    }
+
+    void show_failure()
+    {
+        string text{"Encke could not go on.\n\n"};
+        for (string const& line : std::views::reverse(log::recent()))
+        {
+            constexpr string_view kLevel = "[error] ";
+            if (size_t const at = line.find(kLevel); at != string::npos)
+            {
+                text += line.substr(at + kLevel.size()) + "\n\n";
+                break;
+            }
+        }
+        text += "If that is about Vulkan or the GPU, try a newer graphics driver first. Otherwise, send encke.log, which "
+                "is beside encke.exe, to whoever gave you the game.";
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Encke", text.c_str(), nullptr);
     }
 }
