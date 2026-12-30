@@ -265,6 +265,10 @@ Then:
   under a density of 0.0515 would go out, which nothing here can bring about.
 - **They are heated behind shut doors**, by decision, for a reentry, which wants those shut.
   Until it is lit a candle takes no neon and pushes nothing, so waiting costs the banks alone.
+- **HOT is under fusion temperature**: the plasma is formed and warm, and LIGHT is the final
+  push. It has the density of a lit candle at idle, so at fusion temperature all four would
+  make 667 MW (104.3 GW × 0.08²) with no neon to cool them, and the doors maybe shut. This is
+  what the stage means, and changes nothing in the code: LIGHT is still instant and free.
 - **LIGHT back to HEAT puts one out and keeps it hot**, on the least power from the start. It
   lights again at once, and the doors can shut on it.
 - **HEAT costs 2.5 GJ for all four**, 1.85 to hold the plasma on the way and 0.64 to fill it, at
