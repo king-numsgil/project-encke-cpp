@@ -49,7 +49,7 @@ public sealed class Helm
         }
     }
 
-    /// <summary>Moves a ship's controls.</summary>
+    /// <summary>Moves a ship's controls, all but the switch for flight assist.</summary>
     /// <returns>Whether they moved: not unless the player is its pilot.</returns>
     public bool Fly(ShipId ship, PlayerId player, in FlightControls controls)
     {
@@ -58,8 +58,28 @@ public sealed class Helm
         {
             return false;
         }
-        post.Controls = controls;
+        post.Controls = controls with { Assist = post.Controls.Assist };
         return true;
+    }
+
+    /// <summary>Switches flight assist over.</summary>
+    /// <returns>Whether it did: not unless the player is its pilot.</returns>
+    public bool ToggleAssist(ShipId ship, PlayerId player)
+    {
+        Post post = PostOf(ship);
+        if (post.Pilot != player || player == PlayerId.None)
+        {
+            return false;
+        }
+        SetAssist(ship, !post.Controls.Assist);
+        return true;
+    }
+
+    /// <summary>Sets that switch, whoever is in the seat, as when a game is loaded.</summary>
+    public void SetAssist(ShipId ship, bool on)
+    {
+        Post post = PostOf(ship);
+        post.Controls = post.Controls with { Assist = on };
     }
 
     private Post PostOf(ShipId ship)

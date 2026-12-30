@@ -14,12 +14,26 @@ public sealed class BaseSimMod : ISimMod
     private readonly Helm _helm = new();
 
     // The ships this mod built. Looked up, and never gone through.
-    private Dictionary<ShipId, FlyingShip> _flying = [];
+    private readonly Dictionary<ShipId, FlyingShip> _flying = [];
+
+    // The same and those that do not fly, in the order they came, for a save.
+    private BuiltScene _scene = new([], []);
 
     /// <inheritdoc/>
     public void OnSimStart(SimContext context)
     {
-        _flying = SceneBuilder.Build(context.Mod, context.World);
+        _scene = SceneBuilder.Build(context.Mod, context.World, context.Saved);
+        foreach (PlacedShip ship in _scene.Ships)
+        {
+            if (ship.Flying is not null)
+            {
+                _flying.Add(ship.Id, ship.Flying);
+            }
+        }
+        foreach (SavedShip ship in context.Saved?.Ships ?? [])
+        {
+            _helm.SetAssist(ship.Id, ship.Read("assist", true));
+        }
 
         ModLog log = context.Mod.Log;
         context.Commands.Handle("take_seat", (PlayerId from, in TakeSeat command) =>
@@ -30,10 +44,29 @@ public sealed class BaseSimMod : ISimMod
             }
         });
         context.Commands.Handle("leave_seat", (PlayerId from, in LeaveSeat command) => _helm.Leave(command.Ship, from));
+        context.Commands.Handle("toggle_assist", (PlayerId from, in ToggleAssist command) =>
+        {
+            if (_helm.ToggleAssist(command.Ship, from))
+            {
+                log.Info($"flight assist: {(_helm.Controls(command.Ship).Assist ? "on" : "off")}");
+            }
+        });
         // Sent every frame, so one that is refused is not worth a line: it is
         // also what a player sends in the moment before hearing they are not
         // the pilot.
         context.Commands.Handle("fly_ship", (PlayerId from, in FlyShip command) => _helm.Fly(command.Ship, from, command.Controls));
+    }
+
+    /// <inheritdoc/>
+    public void OnSave(SaveWriter save)
+    {
+        _scene.Save(save);
+
+        // Who is in a seat is not saved: they sit down again as the game is loaded.
+        foreach (PlacedShip ship in _scene.Ships)
+        {
+            save.Write(ship.Id, "assist", _helm.Controls(ship.Id).Assist);
+        }
     }
 
     /// <inheritdoc/>

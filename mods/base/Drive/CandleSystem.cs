@@ -84,6 +84,38 @@ public sealed class CandleSystem
         _bankFloor = bankFloor;
     }
 
+    /// <summary>What a save has of them. Those that were lit still are, and the lever takes them from there.</summary>
+    /// <param name="Doors">How far the tail doors are open, 0 to 1.</param>
+    /// <param name="Field">How far the check of the magnets is, 0 to 1.</param>
+    /// <param name="NeonUsed">Since the game began, in kilograms.</param>
+    /// <param name="Thrust">Over the last step, in newtons, for the gauges.</param>
+    /// <param name="Candles">Each of them.</param>
+    public sealed record State(double Doors, double Field, double NeonUsed, double Thrust, [FixedCount] CandleState[] Candles);
+
+    /// <summary>A candle in a <see cref="State"/>.</summary>
+    /// <param name="Stage">How far its start is.</param>
+    /// <param name="Density">Of its plasma, 0 to 1.</param>
+    /// <param name="Settled">How far what holds that has come down, 0 to 1.</param>
+    /// <param name="Kelvin">How hot its structure is.</param>
+    /// <param name="Tripped">Whether that was too hot.</param>
+    public sealed record CandleState(CandleStage Stage, double Density, double Settled, double Kelvin, bool Tripped);
+
+    /// <summary>How they are now, for a save.</summary>
+    public State Save() => new(
+        _doors, _field, _used, _thrust, [.. _candles.Select(c => new CandleState(c.Stage, c.Density, c.Settled, c.Kelvin, c.Tripped))]);
+
+    /// <summary>Goes on from a save.</summary>
+    /// <param name="state">With as many candles as <see cref="Save"/> gives.</param>
+    public void Restore(State state)
+    {
+        (_doors, _field, _used, _thrust, CandleState[] candles) = state;
+        for (int i = 0; i < _candles.Length; ++i)
+        {
+            Candle candle = _candles[i];
+            (candle.Stage, candle.Density, candle.Settled, candle.Kelvin, candle.Tripped) = candles[i];
+        }
+    }
+
     /// <summary>Whether a ship's files make sense: the numbers, and the ports and knobs it has to have.</summary>
     /// <param name="file">Its candles.</param>
     /// <param name="ports">All of its ports.</param>

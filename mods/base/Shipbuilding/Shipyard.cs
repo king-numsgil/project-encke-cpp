@@ -15,9 +15,10 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Torch">Its main drive, or null for one that is not simulated.</param>
 /// <param name="Tanks">What that and the candles burn, or null for a ship without either.</param>
 /// <param name="Candles">Its landing engines, or null for one without.</param>
+/// <param name="Modules">What is in its slots, by their names.</param>
 public sealed record BuiltShip(
     ShipPlan Plan, ShipPorts Ports, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null,
-    CandlesFile? Candles = null)
+    CandlesFile? Candles = null, OrderedDictionary<string, string>? Modules = null)
 {
     /// <summary>What the banks must keep between them to light the torch that is fitted, in joules, or 0 without one.</summary>
     public double RelightReserve => Torch?.LightEnergy ?? 0;
@@ -53,13 +54,28 @@ public sealed class Shipyard(ModContext mod)
 
     /// <summary>Builds a ship.</summary>
     /// <param name="loadout">Its loadout, such as <c>base:torchship</c> for <c>loadouts/torchship.json</c>, which says what kind of ship it is.</param>
+    /// <param name="saved">
+    /// What was in her slots when she was saved, by their names, or null for a new ship. It goes
+    /// before the loadout's, unless the slot or the module is gone since, which the log says.
+    /// </param>
     /// <exception cref="InvalidDataException">A file does not read, or they do not fit together.</exception>
-    public BuiltShip Build(string loadout)
+    public BuiltShip Build(string loadout, OrderedDictionary<string, string>? saved = null)
     {
         string loadoutName = FileOf("loadouts", loadout);
         LoadoutFile fit = mod.ReadJson<LoadoutFile>(loadoutName);
         string shipName = FileOf("ships", fit.Ship);
         ShipFile ship = mod.ReadJson<ShipFile>(shipName);
+        foreach ((string slot, string module) in saved ?? [])
+        {
+            if (StillFits(ship, slot, module))
+            {
+                fit.Modules[slot] = module;
+            }
+            else
+            {
+                mod.Log.Warn($"{module} no longer goes in the slot \"{slot}\" of {shipName}, where a saved ship had it; she has what {loadoutName} says");
+            }
+        }
 
         foreach (string slot in fit.Modules.Keys)
         {
@@ -137,7 +153,25 @@ public sealed class Shipyard(ModContext mod)
         ];
         return new BuiltShip(
             new ShipPlan(fitted.Mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
-            fitted.Ports, fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File);
+            fitted.Ports, fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File, fit.Modules);
+    }
+
+    private bool StillFits(ShipFile ship, string slot, string module)
+    {
+        if (!ship.Slots.TryGetValue(slot, out SlotFile? there))
+        {
+            return false;
+        }
+        string file = FileOf("modules", module);
+        try
+        {
+            mod.FindFile(file);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+        return mod.ReadJson<ModuleFile>(file).Fits == there.Fits;
     }
 
     /// <summary>The file that something's id names: <c>base:torchship</c> among ships is <c>base:ships/torchship.json</c>.</summary>

@@ -10,7 +10,7 @@ public readonly ref struct SimStep
         Ships = ships;
     }
 
-    /// <summary>How many steps came before this one.</summary>
+    /// <summary>How many steps came before this one, those before the game was saved and loaded included.</summary>
     public ulong Number { get; }
 
     /// <summary>How much time the step covers, always the same: a sixtieth of a second.</summary>
@@ -43,6 +43,9 @@ public sealed class SimShip
 
     /// <summary>Which ship it is.</summary>
     public ShipId Id { get; private set; }
+
+    /// <summary>Where its origin is, in metres and the world's frame.</summary>
+    public Vec3 Position { get; private set; }
 
     /// <summary>How its centre of mass moves, in metres a second and the world's frame.</summary>
     public Vec3 Velocity { get; private set; }
@@ -178,6 +181,7 @@ public sealed class SimShip
     {
         _flown = false;
         Id = new ShipId(ship.Ship);
+        Position = new Vec3(ship.PositionX, ship.PositionY, ship.PositionZ);
         Velocity = new Vec3(ship.VelocityX, ship.VelocityY, ship.VelocityZ);
         Spin = new Vec3(ship.SpinX, ship.SpinY, ship.SpinZ);
         Rotation = new Quat(ship.RotationW, ship.RotationX, ship.RotationY, ship.RotationZ);

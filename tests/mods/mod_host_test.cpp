@@ -3,6 +3,9 @@
 #include "mods/mod_host.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -835,6 +838,136 @@ namespace encke::mods
         }
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a saved game goes on in a new one, other mods' ships and systems and all", "[mods]")
+    {
+        std::filesystem::path const saves = std::filesystem::temp_directory_path() / "encke-test-sauvées";
+        std::filesystem::remove_all(saves);
+
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        host.set_saves(saves);
+        CHECK(host.saves().empty());
+        REQUIRE(Flown::begin(host));
+
+        // The reactor is half way through its start, and the autopilot holds.
+        Flown      flown;
+        auto const page = [&] { return Frame{host, 0.0}.text(5); };
+        REQUIRE(host.show_page("pilot_control_right", "reactor:reactor"));
+        REQUIRE(flown.power(host));
+        REQUIRE(host.show_page("pilot_mfd_centre", "base:drive"));
+        REQUIRE((host.turn_knob("bank_2", "COOL") && host.turn_knob("loop_1", "HEAT")));
+        REQUIRE(flown.run(host, 32 * 60));
+        REQUIRE((host.turn_knob("bank_2", "B") && host.turn_knob("pump_1", "ON") && host.turn_knob("reactor_run", "ON") &&
+                 host.turn_knob("reactor_breaker", "ON") && host.turn_knob("prograde_hold", "HOLD")));
+        REQUIRE(flown.run(host, 10 * 60));
+        REQUIRE(page().contains("STARTING"));
+
+        // As the engine has the ships: the player's has moved, the tug not.
+        array<wire::ShipStep, 2> ships{flown.ship, flown.ship};
+        ships[0].position_x = 1.0 / 3.0;
+        ships[0].velocity_y = 7800.25;
+        ships[0].rotation_w = 0.6;
+        ships[0].rotation_x = 0.8;
+        ships[1].ship       = 2;
+        ships[1].position_x = -5.0;
+        ships[1].rotation_w = 1.0;
+        string const folder = host.new_universe("Première: essai");
+        CHECK(folder == "Première_ essai");
+        wire::SimStep const now{
+            .number = flown.steps, .seconds = 1.0 / 60.0, .ships = ships.data(), .ship_count = static_cast<i32>(ships.size())};
+        REQUIRE(host.save(now, folder, "Première: essai") == SaveResult::Saved);
+        REQUIRE(host.save(now, folder, "Première: essai") == SaveResult::Saved);
+        vector<Save> const list = host.saves();
+        REQUIRE(list.size() == 2);
+        CHECK(list[0].name == "Première: essai");
+        CHECK(list[0].folder == folder);
+        CHECK(list[1].older == 1);
+        CHECK((list[0].problem + list[0].note).empty());
+        string const drawn = page();
+
+        // Another game meanwhile, and then the save, once.
+        CHECK_FALSE(host.read_save("nowhere", 0));
+        REQUIRE(Flown::begin(host));
+        CHECK_FALSE(page().contains("STARTING"));
+        REQUIRE(host.read_save(folder, 0));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(g_ships.size() == 2);
+        CHECK(g_ships[0].id == 1);
+        CHECK(g_ships[0].owner == 1);
+        CHECK(g_ships[0].position.x == 1.0 / 3.0);
+        CHECK(std::abs(g_ships[0].rotation.x - 0.8) < 1e-15);
+        CHECK(g_ships[1].id == 2);
+        CHECK(g_ships[1].position.x == -5.0);
+        CHECK(g_stars == 1);
+        CHECK(g_bodies == 2);
+
+        // All of it before a step, the pages too, and then it goes on.
+        CHECK(page() == drawn);
+        CHECK(Frame{host, 0.0}.text(1).contains("PITCH"));
+        Flown again;
+        again.ship.rotation_w = 1.0;
+        REQUIRE(again.run(host, 9 * 60));
+        CHECK(page().contains("STARTING"));
+        REQUIRE(again.run(host, 2 * 60));
+        CHECK(page().contains("RUNNING"));
+
+        // A page that is gone leaves the display as it starts.
+        std::filesystem::path const file = saves / std::filesystem::path{u8"Première_ essai"} / "universe.json";
+        string                      text;
+        {
+            std::ifstream in{file, std::ios::binary};
+            text.assign(std::istreambuf_iterator<char>{in}, {});
+        }
+        size_t const at = text.find("\"base:drive\"");
+        REQUIRE(at != string::npos);
+        text.replace(at, 12, "\"gone:drive\"");
+        std::ofstream{file, std::ios::binary} << text;
+        REQUIRE(host.read_save(folder, 0));
+        REQUIRE(Flown::begin(host));
+        CHECK(said("gone:drive on pilot_mfd_centre of ship 1", wire::LogLevel::Warn));
+        CHECK(Frame{host, 0.0}.text(1).contains("FLIGHT"));
+
+        // The next game is a new one again.
+        REQUIRE(Flown::begin(host));
+        CHECK(g_ships[0].position.x > 1.0);
+        CHECK(host.delete_save(folder));
+        CHECK(host.saves().empty());
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+        std::filesystem::remove_all(saves);
+    }
+
+    TEST_CASE("the guide's horn rests on through a save", "[mods]")
+    {
+        std::filesystem::path const saves = std::filesystem::temp_directory_path() / "encke-test-horn";
+        std::filesystem::remove_all(saves);
+        ModHost host;
+        REQUIRE(start(host, "good"));
+        host.set_saves(saves);
+        REQUIRE(Flown::begin(host));
+        auto const sounded = [] {
+            return std::ranges::count_if(
+                g_lines, [](Line const& line) { return line.text.contains("[horn] player 1 sounds the horn"); });
+        };
+        Flown flown;
+        flown.action("boost").fired = 1;
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.run(host, 60));
+        CHECK(sounded() == 1);
+        REQUIRE(host.save(wire::SimStep{.number = flown.steps, .seconds = 1.0 / 60.0, .ships = nullptr, .ship_count = 0},
+                          "one", "one") == SaveResult::Saved);
+        REQUIRE(host.read_save("one", 0));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.run(host, 62));
+        CHECK(sounded() == 1);
+        REQUIRE(flown.input(host));
+        REQUIRE(flown.step(host));
+        CHECK(sounded() == 2);
+        CHECK(host.shutdown());
+        std::filesystem::remove_all(saves);
     }
 
     TEST_CASE("a mod's command reaches its simulation half, which may refuse it", "[mods]")

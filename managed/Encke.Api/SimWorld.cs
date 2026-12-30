@@ -16,10 +16,73 @@ namespace Encke;
 /// </remarks>
 public sealed unsafe class SimWorld
 {
+    private readonly List<PlacedShip> _placed = [];
+
+    // The highest id given out.
     private uint _ships;
     private bool _closed;
 
-    internal SimWorld(string scene) => Scene = scene;
+    /// <param name="scene">Which scene it is.</param>
+    /// <param name="saved">What the game goes on from, or null. Its ships' ids are kept for them.</param>
+    internal SimWorld(string scene, SaveDocument? saved = null)
+    {
+        Scene = scene;
+        _ships = saved is null ? 0 : saved.Ships.Select(s => s.Id).Append(saved.LastShip).Max();
+    }
+
+    /// <summary>The highest id a ship has had in this game, before it was saved included.</summary>
+    internal uint LastShip => _ships;
+
+    // Planets and moons by their names, the mod's id before them, in the order they came.
+    private readonly List<(string Name, Vec3 Position, double Radius)> _bodies = [];
+
+    /// <summary>The planet or moon whose surface is nearest to a place, for a save, or null if there is none.</summary>
+    internal NearDocument? Near(Vec3 place)
+    {
+        NearDocument? near = null;
+        double least = double.PositiveInfinity;
+        foreach ((string name, Vec3 position, double radius) in _bodies)
+        {
+            double height = (place - position).Length - radius;
+            if (height < least)
+            {
+                least = height;
+                near = new NearDocument(name, position);
+            }
+        }
+        return near;
+    }
+
+    // Where a saved ship belongs now. To the last bit where she was if her planet still is.
+    private ShipState Follow(SavedShip saved)
+    {
+        ShipState state = saved.State;
+        if (saved.Document.Near is not { } near)
+        {
+            return state;
+        }
+        int index = _bodies.FindIndex(b => b.Name == near.Body);
+        if (index < 0)
+        {
+            Engine.Log(LogLevel.Warn, "saves: ", $"{saved.Id} was near {near.Body}, which is not there now; she stays where she was");
+            return state;
+        }
+        Vec3 moved = _bodies[index].Position - near.At;
+        return moved == default ? state : state with { Pose = state.Pose with { Position = state.Pose.Position + moved } };
+    }
+
+    /// <summary>A ship in the world.</summary>
+    /// <param name="Id">Which.</param>
+    /// <param name="Mod">The mod that put it there.</param>
+    /// <param name="Flown">Whether it can be flown.</param>
+    /// <param name="State">How it was as the game began.</param>
+    internal sealed record PlacedShip(ShipId Id, string Mod, bool Flown, ShipState State);
+
+    /// <summary>Every ship, in the order they came.</summary>
+    internal IReadOnlyList<PlacedShip> Placed => _placed;
+
+    /// <summary>The mod whose turn it is to add things.</summary>
+    internal string Adding { get; set; } = "";
 
     /// <summary>Which scene the game starts in: <c>space</c>, or <c>field</c>, which has terrain, a Sun and a Moon already.</summary>
     public string Scene { get; }
@@ -50,12 +113,22 @@ public sealed unsafe class SimWorld
     }
 
     /// <summary>Adds a planet or a moon.</summary>
+    /// <param name="name">
+    /// What saves call it, with your mod's id before it: a ship that was saved near it is put
+    /// back near it, wherever it is by then. So keep the name from one version to the next.
+    /// </param>
     /// <param name="body">What and where.</param>
-    /// <exception cref="ArgumentException">A number makes no sense.</exception>
+    /// <exception cref="ArgumentException">A number makes no sense, or your mod has added one of that name.</exception>
     /// <exception cref="InvalidOperationException">The game has begun.</exception>
-    public void AddBody(BodyPlan body)
+    public void AddBody(string name, BodyPlan body)
     {
         CheckOpen();
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        string fullName = $"{Adding}:{name}";
+        if (_bodies.Any(b => b.Name == fullName))
+        {
+            throw new ArgumentException($"there is a body {fullName} already", nameof(name));
+        }
         Check(body.Position.IsFinite && body.Colour.IsFinite && Positive(body.Radius) && double.IsFinite(body.SurfaceGravity)
             && double.IsFinite(body.Roughness) && double.IsFinite(body.SkyFill) && body.Segments is >= 8 and <= 4096, "a body", body);
 
@@ -98,6 +171,7 @@ public sealed unsafe class SimWorld
             Atmosphere = body.Atmosphere is null ? null : &air,
         };
         Engine.AddBody(&spawn);
+        _bodies.Add((fullName, body.Position, body.Radius));
     }
 
     /// <summary>
@@ -120,6 +194,80 @@ public sealed unsafe class SimWorld
     /// <exception cref="ArgumentException">Something in it makes no sense, or a model's file is not there.</exception>
     /// <exception cref="InvalidOperationException">The game has begun.</exception>
     public ShipId AddShip(ShipPlan ship, ShipState state, bool flown = true)
+    {
+        var id = new ShipId(_ships + 1);
+        Add(id, ship, state, flown);
+        _ships = id.Value;
+        return id;
+    }
+
+    /// <summary>
+    /// Puts back a ship that was saved, as <see cref="AddShip"/> does a new one: where she
+    /// was, moving as she did, with her knobs, gauges and displays as they stood.
+    /// </summary>
+    /// <remarks>
+    /// Add planets and moons before: if the one she was nearest to is elsewhere than it was,
+    /// she is as far from it as before. The plan may have changed since. A knob, a position, a gauge or a display that it no
+    /// longer has is left out, and the log says so. One that is new is as in a new game.
+    /// </remarks>
+    /// <param name="saved">Which, from <see cref="SavedGame.Ships"/>.</param>
+    /// <param name="ship">What she is, built anew.</param>
+    /// <returns>Her id, the same as before.</returns>
+    /// <exception cref="ArgumentException">She has been put back already, or as for <see cref="AddShip"/>.</exception>
+    /// <exception cref="InvalidOperationException">The game has begun.</exception>
+    public ShipId RestoreShip(SavedShip saved, ShipPlan ship)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (_placed.Any(p => p.Id == saved.Id))
+        {
+            throw new ArgumentException($"{saved.Id} has been put back already", nameof(saved));
+        }
+        Add(saved.Id, ship, Follow(saved), saved.Flown);
+
+        ShipDocument from = saved.Document;
+        var dropped = new List<string>();
+        foreach ((string name, string position) in from.Knobs)
+        {
+            Knob? knob = Bus.Sim.Knobs.Find(saved.Id, name);
+            int index = knob?.Find(position) ?? -1;
+            if (index < 0)
+            {
+                dropped.Add(knob is null ? $"the knob {name}" : $"{position} of the knob {name}");
+                continue;
+            }
+            knob!.Set(index);
+        }
+        foreach ((string name, double value) in from.Gauges)
+        {
+            if (Bus.Sim.Gauges.Find(saved.Id, name) is { } gauge)
+            {
+                gauge.Set(value);
+            }
+            else
+            {
+                dropped.Add($"the gauge {name}");
+            }
+        }
+        foreach ((string name, string? page) in from.Pages)
+        {
+            // Whether there is such a page the client halves know. A panel has its own.
+            int place = Bus.Sim.Displays.Find(saved.Id, name);
+            ShipDisplay? display = place < 0 ? null : Bus.Sim.Displays.Of(saved.Id)[place];
+            if (display is null || (display.IsPanel && page != display.Page && !display.Pages.Contains(page)))
+            {
+                dropped.Add(display is null ? $"the display {name}" : $"{page} on the panel {name}");
+                continue;
+            }
+            display.Show(page);
+        }
+        if (dropped.Count > 0)
+        {
+            Engine.Log(LogLevel.Warn, "saves: ", $"{saved.Id} no longer has {string.Join(", ", dropped)}");
+        }
+        return saved.Id;
+    }
+
+    private void Add(ShipId id, ShipPlan ship, ShipState state, bool flown)
     {
         CheckOpen();
         Check(Positive(ship.Mass) && double.IsFinite(ship.Luminance), "a ship", ship);
@@ -236,7 +384,7 @@ public sealed unsafe class SimWorld
 
             var spawn = new ShipSpawn
             {
-                Id = _ships + 1,
+                Id = id.Value,
                 Owner = state.Owner.Value,
                 Flown = flown,
                 Luminance = (float)ship.Luminance,
@@ -270,9 +418,8 @@ public sealed unsafe class SimWorld
             };
             Engine.AddShip(&spawn);
         }
-        var id = new ShipId(++_ships);
         Bus.Add(id, knobs, gauges, screens, domePlans, glowPlans);
-        return id;
+        _placed.Add(new PlacedShip(id, Adding, flown, state));
     }
 
     /// <summary>

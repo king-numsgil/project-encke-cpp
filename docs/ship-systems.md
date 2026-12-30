@@ -331,4 +331,12 @@ Then:
 - The hookup to a station or another ship waits for docking.
 - Only the pilot's seat has the panels. The knobs are the ship's, so a copilot's needs an
   entry in the ship's file alone.
-- How the power stands is not saved, as nothing is until step 6.
+
+## Saving
+
+Every system has a `State` record with what a tick starts from and does not work out again,
+and `FlyingShip` writes and restores them all (`docs/saves.md`). A new field that a tick
+carries over goes in there too: `ShipSaveTests` saves a ship at each stage of her start and
+checks that she runs on like one that never was. The torch is loaded out and waits for the
+lever at zero. Lit candles stay lit. Flight assist is a switch of the ship's, which the
+simulation keeps and the pilot's client asks to have thrown.

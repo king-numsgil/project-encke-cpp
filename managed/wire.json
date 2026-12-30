@@ -279,6 +279,9 @@
                 { "name": "ship", "type": "u32", "doc": "Its id, from 1." },
                 { "name": "boost", "type": "bool", "doc": "As throttle." },
                 { "name": "assist", "type": "bool", "doc": "As throttle." },
+                { "name": "position_x", "type": "f64", "doc": "Its origin: metres, in the world's frame, as are the two after." },
+                { "name": "position_y", "type": "f64", "doc": "See position_x." },
+                { "name": "position_z", "type": "f64", "doc": "See position_x." },
                 { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s in the world's frame." },
                 { "name": "velocity_y", "type": "f64", "doc": "See velocity_x." },
                 { "name": "velocity_z", "type": "f64", "doc": "See velocity_x." },
@@ -303,6 +306,31 @@
                 { "name": "seconds", "type": "f64", "doc": "How long it is." },
                 { "name": "ships", "type": "ShipStep*", "doc": "Every flown ship with a body, in the order they step in." },
                 { "name": "ship_count", "type": "i32", "doc": "How many." }
+            ]
+        },
+        {
+            "name": "SaveInfo",
+            "doc": "One file of a universe that was saved. Its texts are UTF-8, not terminated, and .NET's until the next save_list.",
+            "fields": [
+                { "name": "folder", "type": "utf8 const*", "doc": "The universe's folder, which every other call names it by." },
+                { "name": "folder_length", "type": "i32", "doc": "In bytes." },
+                { "name": "older", "type": "i32", "doc": "0 for the universe as it was left, and 1 and up for the saves before that." },
+                { "name": "name", "type": "utf8 const*", "doc": "What the player called it." },
+                { "name": "name_length", "type": "i32", "doc": "In bytes." },
+                { "name": "when", "type": "utf8 const*", "doc": "The date and time it was saved, here, for people." },
+                { "name": "when_length", "type": "i32", "doc": "In bytes." },
+                { "name": "problem", "type": "utf8 const*", "doc": "Why it cannot be loaded, for people. Empty if it can." },
+                { "name": "problem_length", "type": "i32", "doc": "In bytes." },
+                { "name": "note", "type": "utf8 const*", "doc": "What to know before loading it, likewise: mods in another version. Empty for nothing." },
+                { "name": "note_length", "type": "i32", "doc": "In bytes." }
+            ]
+        },
+        {
+            "name": "SaveList",
+            "doc": "Every universe there is, filled in by .NET.",
+            "fields": [
+                { "name": "saves", "type": "SaveInfo const*", "doc": "The last saved first, and each followed by its older ones. .NET's until the next save_list." },
+                { "name": "count", "type": "i32", "doc": "How many." }
             ]
         },
         {
@@ -448,7 +476,7 @@
             "functions": [
                 {
                     "name": "sim_start",
-                    "doc": "Begins a game: new simulation halves of the mods, in place of any there were, which put the ships and all else in the world. client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called fault.",
+                    "doc": "Begins a game: new simulation halves of the mods, in place of any there were, which put the ships and all else in the world. After a save_read it goes on from that save, once, in the scene that says. client_start follows, on all but a server. Returns 0, or -1 if a mod threw, having called fault.",
                     "returns": "i32",
                     "parameters": [
                         { "name": "scene", "type": "utf8 const*" },
@@ -461,6 +489,65 @@
                     "returns": "i32",
                     "parameters": [
                         { "name": "step", "type": "SimStep const*" }
+                    ]
+                },
+                {
+                    "name": "saves_at",
+                    "doc": "Says which folder the universes are in, for the calls below. It need not be there yet.",
+                    "returns": "void",
+                    "parameters": [
+                        { "name": "directory", "type": "utf8 const*" },
+                        { "name": "length", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "save_list",
+                    "doc": "Reads every universe there is. False if the folder cannot be read, which is logged.",
+                    "returns": "bool",
+                    "parameters": [
+                        { "name": "list", "type": "SaveList*" }
+                    ]
+                },
+                {
+                    "name": "save_new",
+                    "doc": "Finds a folder for a new universe of a name, which no other has, and makes nothing. Writes it to folder and returns its length in bytes, or 0 if the name has nothing to go by or folder is too short.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "name", "type": "utf8 const*" },
+                        { "name": "name_length", "type": "i32" },
+                        { "name": "folder", "type": "utf8*" },
+                        { "name": "capacity", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "save_write",
+                    "doc": "Saves the game, between two steps. The step has every ship, flown or not, as it is now, and as its number the steps so far. Returns 0, -1 if the file could not be written, which is logged and leaves the one before, or -2 if a mod threw, having called fault.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "now", "type": "SimStep const*" },
+                        { "name": "folder", "type": "utf8 const*" },
+                        { "name": "folder_length", "type": "i32" },
+                        { "name": "name", "type": "utf8 const*" },
+                        { "name": "name_length", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "save_read",
+                    "doc": "Reads and checks a save, for the next sim_start to go on from. The game that runs is left alone. False if it cannot be loaded, which is logged. An empty folder forgets the one read.",
+                    "returns": "bool",
+                    "parameters": [
+                        { "name": "folder", "type": "utf8 const*" },
+                        { "name": "folder_length", "type": "i32" },
+                        { "name": "older", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "save_delete",
+                    "doc": "Deletes a universe, older saves and all. False if it could not, which is logged.",
+                    "returns": "bool",
+                    "parameters": [
+                        { "name": "folder", "type": "utf8 const*" },
+                        { "name": "folder_length", "type": "i32" }
                     ]
                 },
                 {

@@ -45,7 +45,12 @@ public sealed class HornSimMod : ISimMod
         _log = context.Mod.Log;
         _config = context.Mod.ReadJson<HornConfig>("config/horn.json");
         context.Commands.Handle<SoundHorn>("sound", Sound);
+
+        // A game that goes on from a save has what OnSave wrote, and a new one has none.
+        _rest = context.Saved?.Read("rest", 0.0) ?? 0;
     }
+
+    public void OnSave(SaveWriter save) => save.Write("rest", _rest);
 
     // Called before a step, for every such command since the last.
     private void Sound(PlayerId from, in SoundHorn command)

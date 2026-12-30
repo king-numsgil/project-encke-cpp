@@ -27,7 +27,8 @@ namespace encke::physics
     struct ShipStep
     {
         u32     id = 0;
-        f64vec3 velocity{0.0};                  // world, m/s
+        f64vec3 position{0.0};                  // its origin, world
+        f64vec3 velocity{0.0};                  // of its centre of mass, world, m/s
         f64quat rotation{1.0, 0.0, 0.0, 0.0};   // from the ship's frame to the world's
 
         // In the ship's frame, rad/s: as the step begins, and to be set to

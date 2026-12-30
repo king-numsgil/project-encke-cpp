@@ -143,27 +143,9 @@ namespace encke
 
     void App::reset_for_next_scenario()
     {
-        if (movement_ != Movement::Jetpack)
-        {
-            set_movement(Movement::Jetpack);
-        }
-
-        // Physics from nothing, as at startup: the spawned bodies gone, then a
-        // new game, whose ships are where they start, taken in again with the
-        // scene. The ground is built again around what needs it.
-        physics_.rebuild(scene_.registry, pool_);
-        for (entt::entity const entity : spawned_)
-        {
-            if (scene_.registry.valid(entity))
-            {
-                scene_.registry.destroy(entity);
-            }
-        }
-        spawned_.clear();
-        start_game(runner_.at(runner_.index() + 1).settings.game);
+        new_game(runner_.at(runner_.index() + 1).settings.game);
         terrain_.set_frozen(false);
         frozen_pose_.reset();
-        scene_.registry.get<Transform>(scene_.camera) = scene_.start_camera;
 
         // This frame has them already, injected before the last step ran. Left
         // so, a held thrust pushes the ship just put back, which then never
@@ -237,6 +219,29 @@ namespace encke
             }
         }
         log::info("physics: %u bodies spawned, %u in all", index, physics_.bodies());
+    }
+
+    bool App::keep_or_restore(bool save)
+    {
+        if (scene_kind_ != SceneKind::Space)
+        {
+            log::error("scenario: only the space scene can be saved");
+            return false;
+        }
+        // Beside the captures, never among the user's.
+        static constexpr char kFolder[] = "scenario";
+        mods_->set_saves(runner_.output() / "saves");
+        if (save)
+        {
+            return write_save(Universe{.folder = kFolder, .name = runner_.current().name}) == mods::SaveResult::Saved;
+        }
+
+        Movement const movement = movement_;
+        if (!mods_->read_save(kFolder, 0) || !new_game(nullopt))
+        {
+            return false;
+        }
+        return movement == movement_ || set_movement(movement);
     }
 
     StepResult App::run_step(scenario::Step const& step)
@@ -363,6 +368,11 @@ namespace encke
                         return StepResult::Failed;
                     }
                     return StepResult::Done;
+                }
+                else if constexpr (std::is_same_v<S, scenario::SaveGame> || std::is_same_v<S, scenario::LoadGame>)
+                {
+                    return keep_or_restore(std::is_same_v<S, scenario::SaveGame>) ? StepResult::Done
+                                                                                  : StepResult::Failed;
                 }
                 else if constexpr (std::is_same_v<S, scenario::Look>)
                 {

@@ -33,6 +33,24 @@ namespace encke::mods
         virtual bool on_ground(wire::GroundPose& pose) = 0;
     };
 
+    // One file of a universe that was saved, as SaveInfo.
+    struct Save
+    {
+        string folder;
+        i32    older = 0;   // 0 as it was left, 1 and up the saves before
+        string name;
+        string when;
+        string problem;   // why it cannot be loaded, or empty
+        string note;      // what to know before loading it, or empty
+    };
+
+    enum class SaveResult
+    {
+        Saved,
+        Failed,    // not written, logged; the save before it stands
+        Faulted,   // a mod threw, and the game is to stop
+    };
+
     // The engine's functions, for .NET to call.
     wire::EngineApi const& engine_api();
 
@@ -65,6 +83,30 @@ namespace encke::mods
         // null, for tests whose engine never asks for it.
         bool start_sim(string_view scene, World* world) const;
         bool start_client(u32 ship, span<wire::DisplayInfo const> displays) const;
+
+        // Which folder the universes are in, before any of the calls below.
+        void set_saves(std::filesystem::path const& directory) const;
+
+        // Every universe, the last saved first, each followed by its older
+        // saves.
+        vector<Save> saves() const;
+
+        // A folder for a new universe of that name, or empty if the name will
+        // not do. Nothing is made until it is saved.
+        string new_universe(string_view name) const;
+
+        // Saves the game between two steps: `now` has every ship, flown or
+        // not, and as its number the steps so far.
+        SaveResult save(wire::SimStep const& now, string_view folder, string_view name) const;
+
+        // Reads a save, for the next start_sim() to go on from. The game that
+        // runs is left alone. False if it cannot be loaded, which is logged.
+        // forget_save() takes that back.
+        bool read_save(string_view folder, i32 older) const;
+        void forget_save() const;
+
+        // The universe and its older saves. False if it could not, logged.
+        bool delete_save(string_view folder) const;
 
         // Has one of those displays show a page, both by name, from the next
         // step on. False if there is no such display or page.

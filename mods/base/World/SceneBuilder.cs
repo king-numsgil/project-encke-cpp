@@ -2,21 +2,70 @@ using Encke.Base.Shipbuilding;
 
 namespace Encke.Base.World;
 
+/// <summary>What a save has of how a ship is made: names, so that she gets whatever changes in the files.</summary>
+/// <param name="Loadout">The loadout she began with, which says what kind of ship she is.</param>
+/// <param name="Modules">What is in her slots, by their names.</param>
+public sealed record ShipFit(string Loadout, OrderedDictionary<string, string> Modules);
+
+/// <summary>A ship that this mod put in the world.</summary>
+/// <param name="Id">Which.</param>
+/// <param name="Fit">How she is made.</param>
+/// <param name="Flying">Her systems, or null for one that does not fly.</param>
+public sealed record PlacedShip(ShipId Id, ShipFit Fit, FlyingShip? Flying)
+{
+    /// <summary>Writes her down.</summary>
+    /// <param name="save">Where to.</param>
+    public void Save(SaveWriter save)
+    {
+        save.Write(Id, "fit", Fit);
+        Flying?.Save(save, Id);
+    }
+}
+
+/// <summary>What this mod put in the world.</summary>
+/// <param name="Ships">Each ship, in the order they came.</param>
+/// <param name="Entries">
+/// The scene's ships that this universe has had, by their names in its file, those that are
+/// gone since included. A save has them, so that a ship added to the file later comes to
+/// universes that began without it, and one that was lost does not come back.
+/// </param>
+public sealed record BuiltScene(List<PlacedShip> Ships, List<string> Entries)
+{
+    private const string EntriesName = "scene_ships";
+
+    /// <summary>Writes it all down.</summary>
+    /// <param name="save">Where to.</param>
+    public void Save(SaveWriter save)
+    {
+        save.Write(EntriesName, Entries);
+        foreach (PlacedShip ship in Ships)
+        {
+            ship.Save(save);
+        }
+    }
+
+    /// <summary>The <see cref="Entries"/> of a save.</summary>
+    /// <param name="saved">The save.</param>
+    /// <param name="all">What to say if it does not tell: better a ship too few than the player's twice.</param>
+    public static List<string> EntriesOf(SavedGame saved, IEnumerable<string> all) => saved.Read(EntriesName, new List<string>(all));
+}
+
 /// <summary>Puts a scene's file in the world.</summary>
 public static class SceneBuilder
 {
     /// <summary>Builds the scene the game starts in.</summary>
     /// <param name="mod">The game's mod, to read files with.</param>
     /// <param name="world">Where to build it.</param>
-    /// <returns>Each ship that flies, by its id.</returns>
+    /// <param name="saved">What the game goes on from, whose ships come before those of the scene that it has not had, or null for a new one.</param>
+    /// <returns>What is in it.</returns>
     /// <exception cref="InvalidDataException">A file does not read, or makes no sense; the message says which and why.</exception>
-    public static Dictionary<ShipId, FlyingShip> Build(ModContext mod, SimWorld world)
+    public static BuiltScene Build(ModContext mod, SimWorld world, SavedGame? saved = null)
     {
         string file = $"scenes/{world.Scene}.json";
         SceneFile scene = mod.ReadJson<SceneFile>(file);
         var shipyard = new Shipyard(mod);
         var bodies = new Dictionary<string, BodyPlan>();
-        var flying = new Dictionary<ShipId, FlyingShip>();
+        var placed = new List<PlacedShip>();
 
         // Says which entry of the file was at fault.
         void Each<T>(string kind, IEnumerable<KeyValuePair<string, T>>? entries, Action<string, T> add)
@@ -49,12 +98,29 @@ public static class SceneBuilder
         {
             var plan = new BodyPlan(Place(body.At, body.Around), body.Radius, body.SurfaceGravity, body.Colour,
                 body.Roughness, body.SkyFill, body.Segments, body.Atmosphere);
-            world.AddBody(plan);
+            world.AddBody(name, plan);
             bodies.Add(name, plan);
         });
         Each("stars", scene.Stars, (_, star) => world.AddStar(new StarPlan(Place(star.At, star.Around), star.LuminousIntensity, star.Colour)));
-        Each("ships", scene.Ships, (_, ship) =>
+        List<string> entries = [];
+        if (saved is not null)
         {
+            entries = BuiltScene.EntriesOf(saved, scene.Ships?.Select(s => s.Key) ?? []);
+            foreach (SavedShip ship in saved.Ships)
+            {
+                if (ship.Mod == mod.Id)
+                {
+                    placed.Add(Restore(shipyard, world, ship));
+                }
+            }
+        }
+        Each("ships", scene.Ships, (name, ship) =>
+        {
+            if (entries.Contains(name))
+            {
+                return;
+            }
+            entries.Add(name);
             BuiltShip built = shipyard.Build(ship.Loadout);
             if (ship.Flown && built.Limits is null)
             {
@@ -78,11 +144,30 @@ public static class SceneBuilder
             }
 
             ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, ship.Velocity), ship.Flown);
+            placed.Add(new PlacedShip(id, new ShipFit(ship.Loadout, built.Modules!), ship.Flown ? new FlyingShip(built) : null));
+        });
+        return new BuiltScene(placed, entries);
+    }
+
+    // A ship as her files make her today, and as she was left.
+    private static PlacedShip Restore(Shipyard shipyard, SimWorld world, SavedShip ship)
+    {
+        ShipFit fit = ship.Read("fit", new ShipFit("", []));
+        try
+        {
+            BuiltShip built = shipyard.Build(fit.Loadout, fit.Modules);
+            ShipId id = world.RestoreShip(ship, built.Plan);
+            FlyingShip? flying = null;
             if (ship.Flown)
             {
-                flying.Add(id, new FlyingShip(built));
+                flying = new FlyingShip(built);
+                flying.Restore(ship);
             }
-        });
-        return flying;
+            return new PlacedShip(id, new ShipFit(fit.Loadout, built.Modules!), flying);
+        }
+        catch (Exception e) when (e is InvalidDataException or ArgumentException)
+        {
+            throw new InvalidDataException($"the saved {ship.Id} cannot be built from her files: {e.Message}", e);
+        }
     }
 }

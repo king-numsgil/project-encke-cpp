@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0xfa9eaab0ebeb59aa;
+    inline constexpr u64 kVersion = 0x2ebe0bedefede32f;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -25,6 +25,8 @@ namespace encke::mods::wire
     struct ShipData;
     struct ShipStep;
     struct SimStep;
+    struct SaveInfo;
+    struct SaveList;
     struct ActionName;
     struct ActionValue;
     struct ClientInput;
@@ -582,6 +584,12 @@ namespace encke::mods::wire
         bool boost;
         // As throttle.
         bool assist;
+        // Its origin: metres, in the world's frame, as are the two after.
+        f64 position_x;
+        // See position_x.
+        f64 position_y;
+        // See position_x.
+        f64 position_z;
         // Of its centre of mass, m/s in the world's frame.
         f64 velocity_x;
         // See velocity_x.
@@ -611,24 +619,27 @@ namespace encke::mods::wire
         // In and out: how its lever stands, for its instruments, as in ShipData.
         f64 throttle;
     };
-    static_assert(sizeof(ShipStep) == 120);
+    static_assert(sizeof(ShipStep) == 144);
     static_assert(offsetof(ShipStep, ship) == 0);
     static_assert(offsetof(ShipStep, boost) == 4);
     static_assert(offsetof(ShipStep, assist) == 5);
-    static_assert(offsetof(ShipStep, velocity_x) == 8);
-    static_assert(offsetof(ShipStep, velocity_y) == 16);
-    static_assert(offsetof(ShipStep, velocity_z) == 24);
-    static_assert(offsetof(ShipStep, rotation_w) == 32);
-    static_assert(offsetof(ShipStep, rotation_x) == 40);
-    static_assert(offsetof(ShipStep, rotation_y) == 48);
-    static_assert(offsetof(ShipStep, rotation_z) == 56);
-    static_assert(offsetof(ShipStep, spin_x) == 64);
-    static_assert(offsetof(ShipStep, spin_y) == 72);
-    static_assert(offsetof(ShipStep, spin_z) == 80);
-    static_assert(offsetof(ShipStep, acceleration_x) == 88);
-    static_assert(offsetof(ShipStep, acceleration_y) == 96);
-    static_assert(offsetof(ShipStep, acceleration_z) == 104);
-    static_assert(offsetof(ShipStep, throttle) == 112);
+    static_assert(offsetof(ShipStep, position_x) == 8);
+    static_assert(offsetof(ShipStep, position_y) == 16);
+    static_assert(offsetof(ShipStep, position_z) == 24);
+    static_assert(offsetof(ShipStep, velocity_x) == 32);
+    static_assert(offsetof(ShipStep, velocity_y) == 40);
+    static_assert(offsetof(ShipStep, velocity_z) == 48);
+    static_assert(offsetof(ShipStep, rotation_w) == 56);
+    static_assert(offsetof(ShipStep, rotation_x) == 64);
+    static_assert(offsetof(ShipStep, rotation_y) == 72);
+    static_assert(offsetof(ShipStep, rotation_z) == 80);
+    static_assert(offsetof(ShipStep, spin_x) == 88);
+    static_assert(offsetof(ShipStep, spin_y) == 96);
+    static_assert(offsetof(ShipStep, spin_z) == 104);
+    static_assert(offsetof(ShipStep, acceleration_x) == 112);
+    static_assert(offsetof(ShipStep, acceleration_y) == 120);
+    static_assert(offsetof(ShipStep, acceleration_z) == 128);
+    static_assert(offsetof(ShipStep, throttle) == 136);
 
     // One step of the simulation.
     struct SimStep
@@ -647,6 +658,59 @@ namespace encke::mods::wire
     static_assert(offsetof(SimStep, seconds) == 8);
     static_assert(offsetof(SimStep, ships) == 16);
     static_assert(offsetof(SimStep, ship_count) == 24);
+
+    // One file of a universe that was saved. Its texts are UTF-8, not terminated, and .NET's until
+    // the next save_list.
+    struct SaveInfo
+    {
+        // The universe's folder, which every other call names it by.
+        char const* folder;
+        // In bytes.
+        i32 folder_length;
+        // 0 for the universe as it was left, and 1 and up for the saves before that.
+        i32 older;
+        // What the player called it.
+        char const* name;
+        // In bytes.
+        i32 name_length;
+        // The date and time it was saved, here, for people.
+        char const* when;
+        // In bytes.
+        i32 when_length;
+        // Why it cannot be loaded, for people. Empty if it can.
+        char const* problem;
+        // In bytes.
+        i32 problem_length;
+        // What to know before loading it, likewise: mods in another version. Empty for nothing.
+        char const* note;
+        // In bytes.
+        i32 note_length;
+    };
+    static_assert(sizeof(SaveInfo) == 80);
+    static_assert(offsetof(SaveInfo, folder) == 0);
+    static_assert(offsetof(SaveInfo, folder_length) == 8);
+    static_assert(offsetof(SaveInfo, older) == 12);
+    static_assert(offsetof(SaveInfo, name) == 16);
+    static_assert(offsetof(SaveInfo, name_length) == 24);
+    static_assert(offsetof(SaveInfo, when) == 32);
+    static_assert(offsetof(SaveInfo, when_length) == 40);
+    static_assert(offsetof(SaveInfo, problem) == 48);
+    static_assert(offsetof(SaveInfo, problem_length) == 56);
+    static_assert(offsetof(SaveInfo, note) == 64);
+    static_assert(offsetof(SaveInfo, note_length) == 72);
+
+    // Every universe there is, filled in by .NET.
+    struct SaveList
+    {
+        // The last saved first, and each followed by its older ones. .NET's until the next
+        // save_list.
+        SaveInfo const* saves;
+        // How many.
+        i32 count;
+    };
+    static_assert(sizeof(SaveList) == 16);
+    static_assert(offsetof(SaveList, saves) == 0);
+    static_assert(offsetof(SaveList, count) == 8);
 
     // An action of the bindings.
     struct ActionName
@@ -843,12 +907,31 @@ namespace encke::mods::wire
     struct ManagedApi
     {
         // Begins a game: new simulation halves of the mods, in place of any there were, which put
-        // the ships and all else in the world. client_start follows, on all but a server. Returns
-        // 0, or -1 if a mod threw, having called fault.
+        // the ships and all else in the world. After a save_read it goes on from that save, once,
+        // in the scene that says. client_start follows, on all but a server. Returns 0, or -1 if a
+        // mod threw, having called fault.
         i32 (*sim_start)(char const* scene, i32 length) noexcept;
         // One step of the simulation, before the physics' own. Returns 0, or -1 if a mod threw,
         // having called fault: the game stops then, and the ships are as they were.
         i32 (*sim_step)(SimStep const* step) noexcept;
+        // Says which folder the universes are in, for the calls below. It need not be there yet.
+        void (*saves_at)(char const* directory, i32 length) noexcept;
+        // Reads every universe there is. False if the folder cannot be read, which is logged.
+        bool (*save_list)(SaveList* list) noexcept;
+        // Finds a folder for a new universe of a name, which no other has, and makes nothing.
+        // Writes it to folder and returns its length in bytes, or 0 if the name has nothing to go
+        // by or folder is too short.
+        i32 (*save_new)(char const* name, i32 name_length, char* folder, i32 capacity) noexcept;
+        // Saves the game, between two steps. The step has every ship, flown or not, as it is now,
+        // and as its number the steps so far. Returns 0, -1 if the file could not be written, which
+        // is logged and leaves the one before, or -2 if a mod threw, having called fault.
+        i32 (*save_write)(SimStep const* now, char const* folder, i32 folder_length, char const* name, i32 name_length) noexcept;
+        // Reads and checks a save, for the next sim_start to go on from. The game that runs is left
+        // alone. False if it cannot be loaded, which is logged. An empty folder forgets the one
+        // read.
+        bool (*save_read)(char const* folder, i32 folder_length, i32 older) noexcept;
+        // Deletes a universe, older saves and all. False if it could not, which is logged.
+        bool (*save_delete)(char const* folder, i32 folder_length) noexcept;
         // Every action there is. Before client_start, and again whenever the bindings change.
         void (*client_actions)(ActionName const* names, i32 count) noexcept;
         // The player's input, each frame before its steps. Returns 0, or -1 if a mod threw, having
@@ -873,15 +956,21 @@ namespace encke::mods::wire
         // Ends the process through .NET's own shutdown. Does not return.
         void (*exit)(i32 code) noexcept;
     };
-    static_assert(sizeof(ManagedApi) == 80);
+    static_assert(sizeof(ManagedApi) == 128);
     static_assert(offsetof(ManagedApi, sim_start) == 0);
     static_assert(offsetof(ManagedApi, sim_step) == 8);
-    static_assert(offsetof(ManagedApi, client_actions) == 16);
-    static_assert(offsetof(ManagedApi, client_input) == 24);
-    static_assert(offsetof(ManagedApi, client_start) == 32);
-    static_assert(offsetof(ManagedApi, client_show_page) == 40);
-    static_assert(offsetof(ManagedApi, client_turn_knob) == 48);
-    static_assert(offsetof(ManagedApi, client_frame) == 56);
-    static_assert(offsetof(ManagedApi, shutdown) == 64);
-    static_assert(offsetof(ManagedApi, exit) == 72);
+    static_assert(offsetof(ManagedApi, saves_at) == 16);
+    static_assert(offsetof(ManagedApi, save_list) == 24);
+    static_assert(offsetof(ManagedApi, save_new) == 32);
+    static_assert(offsetof(ManagedApi, save_write) == 40);
+    static_assert(offsetof(ManagedApi, save_read) == 48);
+    static_assert(offsetof(ManagedApi, save_delete) == 56);
+    static_assert(offsetof(ManagedApi, client_actions) == 64);
+    static_assert(offsetof(ManagedApi, client_input) == 72);
+    static_assert(offsetof(ManagedApi, client_start) == 80);
+    static_assert(offsetof(ManagedApi, client_show_page) == 88);
+    static_assert(offsetof(ManagedApi, client_turn_knob) == 96);
+    static_assert(offsetof(ManagedApi, client_frame) == 104);
+    static_assert(offsetof(ManagedApi, shutdown) == 112);
+    static_assert(offsetof(ManagedApi, exit) == 120);
 }

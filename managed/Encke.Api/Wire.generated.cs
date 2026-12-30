@@ -760,6 +760,18 @@ internal unsafe struct ShipStep
     /// </summary>
     public bool Assist;
     /// <summary>
+    /// Its origin: metres, in the world's frame, as are the two after.
+    /// </summary>
+    public double PositionX;
+    /// <summary>
+    /// See position_x.
+    /// </summary>
+    public double PositionY;
+    /// <summary>
+    /// See position_x.
+    /// </summary>
+    public double PositionZ;
+    /// <summary>
     /// Of its centre of mass, m/s in the world's frame.
     /// </summary>
     public double VelocityX;
@@ -839,6 +851,75 @@ internal unsafe struct SimStep
     /// How many.
     /// </summary>
     public int ShipCount;
+}
+
+/// <summary>
+/// One file of a universe that was saved. Its texts are UTF-8, not terminated, and .NET's until the
+/// next save_list.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SaveInfo
+{
+    /// <summary>
+    /// The universe's folder, which every other call names it by.
+    /// </summary>
+    public byte* Folder;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int FolderLength;
+    /// <summary>
+    /// 0 for the universe as it was left, and 1 and up for the saves before that.
+    /// </summary>
+    public int Older;
+    /// <summary>
+    /// What the player called it.
+    /// </summary>
+    public byte* Name;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int NameLength;
+    /// <summary>
+    /// The date and time it was saved, here, for people.
+    /// </summary>
+    public byte* When;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int WhenLength;
+    /// <summary>
+    /// Why it cannot be loaded, for people. Empty if it can.
+    /// </summary>
+    public byte* Problem;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int ProblemLength;
+    /// <summary>
+    /// What to know before loading it, likewise: mods in another version. Empty for nothing.
+    /// </summary>
+    public byte* Note;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int NoteLength;
+}
+
+/// <summary>
+/// Every universe there is, filled in by .NET.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct SaveList
+{
+    /// <summary>
+    /// The last saved first, and each followed by its older ones. .NET's until the next save_list.
+    /// </summary>
+    public SaveInfo* Saves;
+    /// <summary>
+    /// How many.
+    /// </summary>
+    public int Count;
 }
 
 /// <summary>
@@ -1102,8 +1183,9 @@ internal unsafe struct ManagedApi
 {
     /// <summary>
     /// (scene, length) Begins a game: new simulation halves of the mods, in place of any there
-    /// were, which put the ships and all else in the world. client_start follows, on all but a
-    /// server. Returns 0, or -1 if a mod threw, having called fault.
+    /// were, which put the ships and all else in the world. After a save_read it goes on from that
+    /// save, once, in the scene that says. client_start follows, on all but a server. Returns 0, or
+    /// -1 if a mod threw, having called fault.
     /// </summary>
     public delegate* unmanaged<byte*, int, int> SimStart;
     /// <summary>
@@ -1111,6 +1193,39 @@ internal unsafe struct ManagedApi
     /// having called fault: the game stops then, and the ships are as they were.
     /// </summary>
     public delegate* unmanaged<SimStep*, int> SimStep;
+    /// <summary>
+    /// (directory, length) Says which folder the universes are in, for the calls below. It need not
+    /// be there yet.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, void> SavesAt;
+    /// <summary>
+    /// (list) Reads every universe there is. False if the folder cannot be read, which is logged.
+    /// </summary>
+    public delegate* unmanaged<SaveList*, bool> SaveList;
+    /// <summary>
+    /// (name, name_length, folder, capacity) Finds a folder for a new universe of a name, which no
+    /// other has, and makes nothing. Writes it to folder and returns its length in bytes, or 0 if
+    /// the name has nothing to go by or folder is too short.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, byte*, int, int> SaveNew;
+    /// <summary>
+    /// (now, folder, folder_length, name, name_length) Saves the game, between two steps. The step
+    /// has every ship, flown or not, as it is now, and as its number the steps so far. Returns 0,
+    /// -1 if the file could not be written, which is logged and leaves the one before, or -2 if a
+    /// mod threw, having called fault.
+    /// </summary>
+    public delegate* unmanaged<SimStep*, byte*, int, byte*, int, int> SaveWrite;
+    /// <summary>
+    /// (folder, folder_length, older) Reads and checks a save, for the next sim_start to go on
+    /// from. The game that runs is left alone. False if it cannot be loaded, which is logged. An
+    /// empty folder forgets the one read.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, int, bool> SaveRead;
+    /// <summary>
+    /// (folder, folder_length) Deletes a universe, older saves and all. False if it could not,
+    /// which is logged.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, bool> SaveDelete;
     /// <summary>
     /// (names, count) Every action there is. Before client_start, and again whenever the bindings
     /// change.
@@ -1163,7 +1278,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0xfa9eaab0ebeb59aa;
+    public const ulong Version = 0x2ebe0bedefede32f;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1377,24 +1492,27 @@ internal static unsafe class WireLayout
         {
             ShipStep value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 120);
+            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 144);
             Expect(errors, "ShipStep.Ship", (byte*)&value.Ship - start, 0);
             Expect(errors, "ShipStep.Boost", (byte*)&value.Boost - start, 4);
             Expect(errors, "ShipStep.Assist", (byte*)&value.Assist - start, 5);
-            Expect(errors, "ShipStep.VelocityX", (byte*)&value.VelocityX - start, 8);
-            Expect(errors, "ShipStep.VelocityY", (byte*)&value.VelocityY - start, 16);
-            Expect(errors, "ShipStep.VelocityZ", (byte*)&value.VelocityZ - start, 24);
-            Expect(errors, "ShipStep.RotationW", (byte*)&value.RotationW - start, 32);
-            Expect(errors, "ShipStep.RotationX", (byte*)&value.RotationX - start, 40);
-            Expect(errors, "ShipStep.RotationY", (byte*)&value.RotationY - start, 48);
-            Expect(errors, "ShipStep.RotationZ", (byte*)&value.RotationZ - start, 56);
-            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 64);
-            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 72);
-            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 80);
-            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 88);
-            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 96);
-            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 104);
-            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 112);
+            Expect(errors, "ShipStep.PositionX", (byte*)&value.PositionX - start, 8);
+            Expect(errors, "ShipStep.PositionY", (byte*)&value.PositionY - start, 16);
+            Expect(errors, "ShipStep.PositionZ", (byte*)&value.PositionZ - start, 24);
+            Expect(errors, "ShipStep.VelocityX", (byte*)&value.VelocityX - start, 32);
+            Expect(errors, "ShipStep.VelocityY", (byte*)&value.VelocityY - start, 40);
+            Expect(errors, "ShipStep.VelocityZ", (byte*)&value.VelocityZ - start, 48);
+            Expect(errors, "ShipStep.RotationW", (byte*)&value.RotationW - start, 56);
+            Expect(errors, "ShipStep.RotationX", (byte*)&value.RotationX - start, 64);
+            Expect(errors, "ShipStep.RotationY", (byte*)&value.RotationY - start, 72);
+            Expect(errors, "ShipStep.RotationZ", (byte*)&value.RotationZ - start, 80);
+            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 88);
+            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 96);
+            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 104);
+            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 112);
+            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 120);
+            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 128);
+            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 136);
         }
         {
             SimStep value = default;
@@ -1404,6 +1522,29 @@ internal static unsafe class WireLayout
             Expect(errors, "SimStep.Seconds", (byte*)&value.Seconds - start, 8);
             Expect(errors, "SimStep.Ships", (byte*)&value.Ships - start, 16);
             Expect(errors, "SimStep.ShipCount", (byte*)&value.ShipCount - start, 24);
+        }
+        {
+            SaveInfo value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(SaveInfo)", Unsafe.SizeOf<SaveInfo>(), 80);
+            Expect(errors, "SaveInfo.Folder", (byte*)&value.Folder - start, 0);
+            Expect(errors, "SaveInfo.FolderLength", (byte*)&value.FolderLength - start, 8);
+            Expect(errors, "SaveInfo.Older", (byte*)&value.Older - start, 12);
+            Expect(errors, "SaveInfo.Name", (byte*)&value.Name - start, 16);
+            Expect(errors, "SaveInfo.NameLength", (byte*)&value.NameLength - start, 24);
+            Expect(errors, "SaveInfo.When", (byte*)&value.When - start, 32);
+            Expect(errors, "SaveInfo.WhenLength", (byte*)&value.WhenLength - start, 40);
+            Expect(errors, "SaveInfo.Problem", (byte*)&value.Problem - start, 48);
+            Expect(errors, "SaveInfo.ProblemLength", (byte*)&value.ProblemLength - start, 56);
+            Expect(errors, "SaveInfo.Note", (byte*)&value.Note - start, 64);
+            Expect(errors, "SaveInfo.NoteLength", (byte*)&value.NoteLength - start, 72);
+        }
+        {
+            SaveList value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(SaveList)", Unsafe.SizeOf<SaveList>(), 16);
+            Expect(errors, "SaveList.Saves", (byte*)&value.Saves - start, 0);
+            Expect(errors, "SaveList.Count", (byte*)&value.Count - start, 8);
         }
         {
             ActionName value = default;
@@ -1491,17 +1632,23 @@ internal static unsafe class WireLayout
         {
             ManagedApi value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ManagedApi)", Unsafe.SizeOf<ManagedApi>(), 80);
+            Expect(errors, "sizeof(ManagedApi)", Unsafe.SizeOf<ManagedApi>(), 128);
             Expect(errors, "ManagedApi.SimStart", (byte*)&value.SimStart - start, 0);
             Expect(errors, "ManagedApi.SimStep", (byte*)&value.SimStep - start, 8);
-            Expect(errors, "ManagedApi.ClientActions", (byte*)&value.ClientActions - start, 16);
-            Expect(errors, "ManagedApi.ClientInput", (byte*)&value.ClientInput - start, 24);
-            Expect(errors, "ManagedApi.ClientStart", (byte*)&value.ClientStart - start, 32);
-            Expect(errors, "ManagedApi.ClientShowPage", (byte*)&value.ClientShowPage - start, 40);
-            Expect(errors, "ManagedApi.ClientTurnKnob", (byte*)&value.ClientTurnKnob - start, 48);
-            Expect(errors, "ManagedApi.ClientFrame", (byte*)&value.ClientFrame - start, 56);
-            Expect(errors, "ManagedApi.Shutdown", (byte*)&value.Shutdown - start, 64);
-            Expect(errors, "ManagedApi.Exit", (byte*)&value.Exit - start, 72);
+            Expect(errors, "ManagedApi.SavesAt", (byte*)&value.SavesAt - start, 16);
+            Expect(errors, "ManagedApi.SaveList", (byte*)&value.SaveList - start, 24);
+            Expect(errors, "ManagedApi.SaveNew", (byte*)&value.SaveNew - start, 32);
+            Expect(errors, "ManagedApi.SaveWrite", (byte*)&value.SaveWrite - start, 40);
+            Expect(errors, "ManagedApi.SaveRead", (byte*)&value.SaveRead - start, 48);
+            Expect(errors, "ManagedApi.SaveDelete", (byte*)&value.SaveDelete - start, 56);
+            Expect(errors, "ManagedApi.ClientActions", (byte*)&value.ClientActions - start, 64);
+            Expect(errors, "ManagedApi.ClientInput", (byte*)&value.ClientInput - start, 72);
+            Expect(errors, "ManagedApi.ClientStart", (byte*)&value.ClientStart - start, 80);
+            Expect(errors, "ManagedApi.ClientShowPage", (byte*)&value.ClientShowPage - start, 88);
+            Expect(errors, "ManagedApi.ClientTurnKnob", (byte*)&value.ClientTurnKnob - start, 96);
+            Expect(errors, "ManagedApi.ClientFrame", (byte*)&value.ClientFrame - start, 104);
+            Expect(errors, "ManagedApi.Shutdown", (byte*)&value.Shutdown - start, 112);
+            Expect(errors, "ManagedApi.Exit", (byte*)&value.Exit - start, 120);
         }
         return errors;
     }

@@ -56,6 +56,9 @@ namespace encke::physics
         // the ship's frame, rad/s.
         f64vec3 velocity{0.0};
         f64vec3 spin{0.0};
+
+        // Among the game's ships, flown or not, from 1; 0 for one of a test's.
+        u32 id = 0;
     };
 
     // One convex piece of a ship, at its entity's world pose relative to

@@ -44,8 +44,8 @@ namespace encke
     {
         // Held in either movement, as in any first-person game; Alt lets go
         // of it for the UI until pressed again, and losing focus lets go
-        // until the window has it back.
-        set_looking(focused_ && !mouse_free_);
+        // until the window has it back. The menu is for the mouse.
+        set_looking(focused_ && !mouse_free_ && !menu_.open());
     }
 
     bool App::load_input()
@@ -103,8 +103,9 @@ namespace encke
         wanted[contexts_.jetpack.index] = looking_ && movement_ == Movement::Jetpack;
         wanted[contexts_.seat.index]    = looking_ && movement_ == Movement::Seat;
         // Whether or not the mouse is held: freeing it for the UI, or losing
-        // focus, must not drop the throttle.
-        wanted[contexts_.ship.index] = !scripted && movement_ == Movement::Seat;
+        // focus, must not drop the throttle. Nor must the menu, but at startup,
+        // over a ship that is nobody's yet.
+        wanted[contexts_.ship.index] = !scripted && movement_ == Movement::Seat && !choosing();
         if (previewed.has_value())
         {
             wanted[previewed->index] = true;
@@ -117,7 +118,7 @@ namespace encke
 
     optional<Pointed> App::pointed_at() const
     {
-        if (movement_ != Movement::Seat)
+        if (movement_ != Movement::Seat || choosing())
         {
             return nullopt;
         }

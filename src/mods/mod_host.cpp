@@ -148,6 +148,73 @@ namespace encke::mods
         return started == 0;
     }
 
+    void ModHost::set_saves(std::filesystem::path const& directory) const
+    {
+        string const path = utf8(directory);
+        managed_.saves_at(path.data(), static_cast<i32>(path.size()));
+    }
+
+    vector<Save> ModHost::saves() const
+    {
+        vector<Save>   saves;
+        wire::SaveList list{};
+        if (!managed_.save_list(&list))
+        {
+            return saves;
+        }
+        auto const text = [](char const* start, i32 length) { return string{start, static_cast<size_t>(length)}; };
+        for (wire::SaveInfo const& save : span{list.saves, static_cast<size_t>(list.count)})
+        {
+            saves.push_back(Save{
+                .folder  = text(save.folder, save.folder_length),
+                .older   = save.older,
+                .name    = text(save.name, save.name_length),
+                .when    = text(save.when, save.when_length),
+                .problem = text(save.problem, save.problem_length),
+                .note    = text(save.note, save.note_length),
+            });
+        }
+        return saves;
+    }
+
+    string ModHost::new_universe(string_view name) const
+    {
+        // Room for a folder's name at its longest, in UTF-8.
+        array<char, 512> folder{};
+        i32 const        length = managed_.save_new(name.data(), static_cast<i32>(name.size()), folder.data(),
+                                                    static_cast<i32>(folder.size()));
+        return string{folder.data(), static_cast<size_t>(length)};
+    }
+
+    SaveResult ModHost::save(wire::SimStep const& now, string_view folder, string_view name) const
+    {
+        switch (managed_.save_write(&now, folder.data(), static_cast<i32>(folder.size()), name.data(),
+                                    static_cast<i32>(name.size())))
+        {
+        case 0:
+            return SaveResult::Saved;
+        case -2:
+            return SaveResult::Faulted;
+        default:
+            return SaveResult::Failed;
+        }
+    }
+
+    bool ModHost::read_save(string_view folder, i32 older) const
+    {
+        return managed_.save_read(folder.data(), static_cast<i32>(folder.size()), older);
+    }
+
+    void ModHost::forget_save() const
+    {
+        managed_.save_read("", 0, 0);
+    }
+
+    bool ModHost::delete_save(string_view folder) const
+    {
+        return managed_.save_delete(folder.data(), static_cast<i32>(folder.size()));
+    }
+
     bool ModHost::send_input(wire::ClientInput const& input) const
     {
         return managed_.client_input(&input) == 0;

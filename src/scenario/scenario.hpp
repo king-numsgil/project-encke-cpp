@@ -218,6 +218,14 @@ namespace encke::scenario
         f64 up   = 0.0;
     };
 
+    // Saves the game beside the captures, in saves/, and goes on from that
+    // save in a new game, as a player's menu does: one save for a scenario,
+    // the last. The camera stays in the seat or on the jetpack, whichever it
+    // was, and starts over there. The lever stays where the actions hold it. In
+    // the space scene only, or the step fails. Put a `settle` after a load.
+    struct SaveGame {};
+    struct LoadGame {};
+
     // Frozen, the octree selects and swaps nothing: what is on screen stays
     // while the camera moves, for looking at seams from where it did not
     // choose its chunks.
@@ -230,7 +238,7 @@ namespace encke::scenario
 
     using Step = std::variant<Settle, Capture, Camera, Fly, Wait, FreezeTerrain, ThawTerrain,
                               Interactive, Settings, Spawn, Walk, Action, PlaceModel, PlaceLight,
-                              ShowPage, TurnKnob, Look>;
+                              ShowPage, TurnKnob, Look, SaveGame, LoadGame>;
 
     struct Scenario
     {

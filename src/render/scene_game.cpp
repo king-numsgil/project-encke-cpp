@@ -163,7 +163,8 @@ namespace encke
         entt::entity const root = registry.create();
         registry.emplace<Transform>(root, Transform{.position = plan.position, .rotation = plan.rotation});
         registry.emplace<physics::ShipSpace>(
-            root, physics::ShipSpace{.mass = plan.mass, .velocity = plan.velocity, .spin = plan.spin});
+            root,
+            physics::ShipSpace{.mass = plan.mass, .velocity = plan.velocity, .spin = plan.spin, .id = plan.id});
         if (plan.flown)
         {
             registry.emplace<physics::ShipFlight>(root).id = plan.id;

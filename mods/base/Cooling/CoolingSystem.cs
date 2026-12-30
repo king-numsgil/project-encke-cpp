@@ -50,6 +50,7 @@ public sealed class CoolingSystem
     // Something that makes heat, and what it holds of that, in joules.
     private sealed class Port(string name, HeatPortFile file)
     {
+        public string Name { get; } = name;
         public HeatGauges Gauges { get; } = new(name);
         public double MostHeld { get; } = file.MostHeld;
         public double Makes;
@@ -75,6 +76,48 @@ public sealed class CoolingSystem
         _ports = [.. ports.Select(p => new Port(p.Key, p.Value))];
         _loops = [.. CoolingNames.Heater.Select(_ => new Loop { Lithium = file.Lithium.Cold, Hull = file.Lithium.Cold })];
         _pumps = [.. CoolingNames.Pump.Select(_ => new Pump())];
+    }
+
+    /// <summary>What a save has of it: all that a tick starts from and does not work out again.</summary>
+    /// <param name="Loops">Each loop.</param>
+    /// <param name="PumpsTripped">Whether each pump has.</param>
+    /// <param name="Ports">What makes heat, by its name.</param>
+    public sealed record State([FixedCount] LoopState[] Loops, [FixedCount] bool[] PumpsTripped, Dictionary<string, PortState> Ports);
+
+    /// <summary>A loop in a <see cref="State"/>.</summary>
+    /// <param name="Lithium">In kelvin.</param>
+    /// <param name="Hull">Its half of the hull, in kelvin.</param>
+    public sealed record LoopState(double Lithium, double Hull);
+
+    /// <summary>A heat port in a <see cref="State"/>.</summary>
+    /// <param name="Held">The heat it could not get rid of, in joules.</param>
+    /// <param name="Tripped">Whether that was too much.</param>
+    public sealed record PortState(double Held, bool Tripped);
+
+    /// <summary>How it is now, for a save.</summary>
+    public State Save() => new(
+        [.. _loops.Select(l => new LoopState(l.Lithium, l.Hull))], [.. _pumps.Select(p => p.Tripped)],
+        _ports.ToDictionary(p => p.Name, p => new PortState(p.Held, p.Tripped)));
+
+    /// <summary>Goes on from a save.</summary>
+    /// <param name="state">With the loops, pumps and ports that <see cref="Save"/> gives.</param>
+    public void Restore(State state)
+    {
+        for (int i = 0; i < _loops.Length; ++i)
+        {
+            (_loops[i].Lithium, _loops[i].Hull) = state.Loops[i];
+        }
+        for (int i = 0; i < _pumps.Length; ++i)
+        {
+            _pumps[i].Tripped = state.PumpsTripped[i];
+        }
+        foreach (Port port in _ports)
+        {
+            if (state.Ports.TryGetValue(port.Name, out PortState? saved))
+            {
+                (port.Held, port.Tripped) = saved;
+            }
+        }
     }
 
     /// <summary>Adds what the heaters and the pumps draw by, a port on each bus.</summary>

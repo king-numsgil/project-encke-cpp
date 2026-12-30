@@ -100,6 +100,27 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     /// <summary>No more pages: every mod has started.</summary>
     public void Seal() => _sealed = true;
 
+    /// <summary>
+    /// Puts displays that a save has on a page that is gone, or that no longer suits them, back
+    /// to the one they start with. Before <see cref="CheckPages"/>, which would stop the game.
+    /// </summary>
+    /// <param name="simulation">The simulation's end of them.</param>
+    /// <returns>What to say of each.</returns>
+    public List<string> DropLostPages(ShipDisplays simulation)
+    {
+        var lost = new List<string>();
+        foreach ((ShipId ship, ShipDisplay display) in simulation.All)
+        {
+            int page = Find(display.Page);
+            if (display.Page is not null && display.Page != display.Start && (page < 0 || _pages[page].IsPanel != display.IsPanel))
+            {
+                lost.Add($"{display.Page} on {display.Name} of {ship}");
+                display.Show(display.Start);
+            }
+        }
+        return lost;
+    }
+
     /// <summary>Once every page is there, whether each that a ship's display starts with or has a tab for is, and suits it.</summary>
     /// <exception cref="InvalidDataException">Some are not. It names them all.</exception>
     public void CheckPages()

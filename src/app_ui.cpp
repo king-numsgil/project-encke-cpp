@@ -118,6 +118,14 @@ namespace encke
             input_window_.draw(show_input_window_, joysticks_, input_log_directory_, input_, bindings_);
         }
 
+        // Whether or not the overlay is shown.
+        if (saves_games_)
+        {
+            menu_request_ = menu_.draw(universe_.has_value() ? optional{UniverseMenu::Playing{
+                                                                    .folder = universe_->folder, .name = universe_->name}}
+                                                             : nullopt);
+        }
+
         ui_.end_frame();
 
         // An edit runs from the next frame. One that does not apply leaves

@@ -24,7 +24,8 @@ public interface ISimMod
     /// Called once as a game begins, before its first step and before any
     /// client half starts. Every mod this one depends on has already been
     /// through its own. Say here which commands to take, and put in the world
-    /// what the game begins with.
+    /// what the game begins with, or, if it goes on from a save
+    /// (<see cref="SimContext.Saved"/>), what that says.
     /// </summary>
     /// <param name="context">What the simulation half can reach. It stays valid until the game ends.</param>
     void OnSimStart(SimContext context);
@@ -57,16 +58,28 @@ public interface ISimMod
     void OnStep(in SimStep step)
     {
     }
+
+    /// <summary>
+    /// Called when the game is saved, between two steps: write down what is in your fields
+    /// that a game must have to go on. The next <see cref="OnSimStart"/> that has a
+    /// <see cref="SimContext.Saved"/> reads it.
+    /// </summary>
+    /// <remarks>The game goes on after it, so change nothing. One that throws stops the game, and nothing is saved.</remarks>
+    /// <param name="save">Where to. Valid during the call only.</param>
+    void OnSave(SaveWriter save)
+    {
+    }
 }
 
 /// <summary>What a mod's simulation half can reach, handed to it in <see cref="ISimMod.OnSimStart"/>.</summary>
 public sealed class SimContext
 {
-    internal SimContext(ModContext mod, CommandQueue queue, SimWorld world)
+    internal SimContext(ModContext mod, CommandQueue queue, SimWorld world, SaveDocument? saved = null)
     {
         Mod = mod;
         Commands = new SimCommands(mod.Id, queue);
         World = world;
+        Saved = saved is null ? null : new SavedGame(mod.Id, mod.Log, saved);
     }
 
     /// <summary>The mod itself: its id, version, folder and log. The same object its other halves are given.</summary>
@@ -77,4 +90,10 @@ public sealed class SimContext
 
     /// <summary>What there is: ships, planets, stars. Every mod adds to the same one.</summary>
     public SimWorld World { get; }
+
+    /// <summary>
+    /// The save this game goes on from, or null for a new one. With one, put back the ships
+    /// that were yours in place of adding those a new game begins with.
+    /// </summary>
+    public SavedGame? Saved { get; }
 }

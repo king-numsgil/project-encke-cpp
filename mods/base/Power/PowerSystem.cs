@@ -101,6 +101,39 @@ public sealed class PowerSystem
         _buses = [.. Enumerable.Range(0, PowerNames.Buses).Select(_ => new Bus())];
     }
 
+    /// <summary>What a save has of it: all that a tick starts from and does not work out again.</summary>
+    /// <param name="Banks">Each bank.</param>
+    /// <param name="Cells">What is in the battery, in joules.</param>
+    /// <param name="CellsSpent">Whether it ran down, and rests until it is charged some.</param>
+    /// <param name="CellsTrip">Why it cools no leads, if it does not.</param>
+    public sealed record State([FixedCount] BankState[] Banks, double Cells, bool CellsSpent, Trip CellsTrip);
+
+    /// <summary>A bank in a <see cref="State"/>.</summary>
+    /// <param name="Charge">In joules.</param>
+    /// <param name="Leads">How warm its leads are, in kelvin.</param>
+    /// <param name="Bus">The bus it feeds, or null for none.</param>
+    /// <param name="Trip">Why it is off, if it tripped.</param>
+    public sealed record BankState(double Charge, double Leads, PowerBus? Bus, Trip Trip);
+
+    /// <summary>How it is now, for a save.</summary>
+    public State Save() => new(
+        [.. _banks.Select(b => new BankState(b.Charge, b.Leads, b.Bus == Nowhere ? null : (PowerBus)b.Bus, b.Trip))], _cells, _cellsSpent, _cellsTrip);
+
+    /// <summary>Goes on from a save. The ship's file may have changed since, and what no longer fits in a bank is lost.</summary>
+    /// <param name="state">With as many banks as <see cref="Save"/> gives.</param>
+    public void Restore(State state)
+    {
+        for (int i = 0; i < _banks.Length; ++i)
+        {
+            (double charge, _banks[i].Leads, PowerBus? bus, _banks[i].Trip) = state.Banks[i];
+            _banks[i].Charge = Math.Clamp(charge, 0, _file.Banks.Capacity);
+            _banks[i].Bus = bus is { } on ? (int)on : Nowhere;
+        }
+        _cells = Math.Clamp(state.Cells, 0, _file.Cells.Capacity);
+        _cellsSpent = state.CellsSpent;
+        _cellsTrip = state.CellsTrip;
+    }
+
     /// <summary>Whether a ship's file makes sense: the numbers, and the knobs it has to have.</summary>
     /// <param name="file">Its power.</param>
     /// <param name="knobs">All of its knobs.</param>

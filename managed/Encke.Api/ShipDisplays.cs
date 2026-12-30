@@ -59,6 +59,9 @@ internal sealed class ShipDisplay(
     // still mean the same with other mods installed. Null is blank.
     public string? Page { get; private set; } = page;
 
+    /// <summary>What it shows as a new game begins.</summary>
+    public string? Start { get; } = page;
+
     public void Show(string? page)
     {
         if (page != Page)

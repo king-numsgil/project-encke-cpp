@@ -1,0 +1,51 @@
+// A ship saved half way through her start, and loaded into a new game. What her pilot
+// sees is captured before and after, with the power and the torch as they were left, and
+// the outside, for how hot she is. Then the torch lights with the switches as saved.
+// She does not move until that, since a settle waits for things to stand still.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
+        { "op": "knob", "knob": "bank_3", "to": "COOL" },
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "bank_2", "to": "A" },
+        { "op": "knob", "knob": "bank_3", "to": "A" },
+        { "op": "knob", "knob": "torch_power", "to": "A" },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "knob", "knob": "nozzle_field", "to": "ON" },
+        { "op": "knob", "knob": "pellet_feed", "to": "ON" },
+        { "op": "knob", "knob": "drivers", "to": "WARM" },
+        { "op": "knob", "knob": "ignite", "to": "ON" },
+        { "op": "knob", "knob": "tap", "to": "ON" },
+        { "op": "page", "display": "pilot_mfd_left", "page": "base:drive" },
+        { "op": "wait", "frames": 660 },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "before.png" },
+
+        // Nothing is touched after this but the lever.
+        { "op": "save" },
+        { "op": "load" },
+        { "op": "settle" },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "after.png" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 120, "hold": true },
+        { "op": "capture", "file": "lit.png" },
+
+        // Saved while it burns, it is loaded out, and the lever that is still
+        // forward does not light it.
+        { "op": "save" },
+        { "op": "load" },
+        { "op": "wait", "frames": 120 },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "out.png" }
+    ]
+}

@@ -27,6 +27,7 @@
 #include "ui/input_window.hpp"
 #include "ui/instruments/instruments.hpp"
 #include "ui/stats_window.hpp"
+#include "ui/universe_menu.hpp"
 #include "vulkan/allocator.hpp"
 #include "vulkan/context.hpp"
 #include "vulkan/device.hpp"
@@ -34,11 +35,6 @@
 
 namespace encke
 {
-    namespace mods
-    {
-        class ModHost;
-    }
-
     struct AppOptions
     {
         // `--scenario path`, once or more: run each file's steps in turn, in
@@ -52,11 +48,12 @@ namespace encke
         SceneKind scene = SceneKind::Space;
     };
 
-    // In seven files: app.cpp starts it and runs the frame, app_input.cpp has
+    // In eight files: app.cpp starts it and runs the frame, app_input.cpp has
     // the bindings and what the engine's actions do, app_movement.cpp the
     // camera, app_ui.cpp the overlay and debug lines, app_scenario.cpp what a
     // scenario's settings and steps do, app_mods.cpp what the mods are told
-    // and asked each frame, and app_crash.cpp the report of a mod's exception.
+    // and asked each frame, app_saves.cpp the universes and their menu, and
+    // app_crash.cpp the report of a mod's exception.
     class App
     {
     public:
@@ -90,6 +87,8 @@ namespace encke
         // How many physics steps a tick of the ships' systems takes: the game
         // mod's SystemClock.StepsPerTick, on which a scenario's settle ends.
         static constexpr u64 kSystemTickSteps = 6;
+
+        static constexpr f64 kAutosaveSeconds = 300.0;
 
         // -- app.cpp --
 
@@ -133,6 +132,9 @@ namespace encke
         bool                 tick_scenario();
         scenario::StepResult run_step(scenario::Step const& step);
 
+        // The save and load steps. False if it failed, logged.
+        bool keep_or_restore(bool save);
+
         // Rigid bodies, drawn with the scene's cube or sphere and crate.
         void spawn(scenario::Spawn const& spawn);
 
@@ -162,6 +164,58 @@ namespace encke
         // Every physics step, before it: the mods' simulation halves take the
         // commands and say what the flown ships' engines do.
         void step_simulation(span<physics::ShipStep> ships, u64 step, f64 seconds);
+
+        // Ships as .NET takes them, in ship_steps_, good until the next call.
+        mods::wire::SimStep wire_step(span<physics::ShipStep const> ships, u64 step, f64 seconds);
+
+        // -- app_saves.cpp --
+
+        // A game that is kept: its folder among the saves, and what the
+        // player calls it.
+        struct Universe
+        {
+            string folder;
+            string name;
+        };
+
+        // The menu to pick one, unless a scenario or the field was asked for,
+        // which are never saved: Escape quits those at once.
+        void begin_menu();
+
+        // Whether that menu is up, before there is a universe. The game
+        // behind it is a backdrop.
+        bool choosing() const;
+
+        // Escape, and going on with the game.
+        void toggle_menu();
+        void resume();
+
+        // A game in place of the one that runs, in the same process: a new
+        // one, or the save read last. False if a mod threw.
+        bool new_game(optional<string> const& scene);
+
+        // Writes the game that runs. If a mod threw, stops it.
+        mods::SaveResult write_save(Universe const& universe);
+
+        // The one being played. False if it was not saved, logged.
+        bool save_universe();
+
+        // Before another game or the end: saves it. False if that failed,
+        // which the menu then says, once; asked again, it lets go.
+        bool leave_universe();
+
+        bool load_universe(string const& folder, i32 older);
+        void create_universe(string const& name);
+        void enter_universe(Universe universe);
+
+        // What the menu asked for in the last frame. False to quit.
+        bool act_on(UniverseMenu::Request const& request);
+
+        // Whether the run may end: not until the universe is saved.
+        bool may_quit();
+
+        // Counts the time since the last save, and saves when it is due.
+        void autosave(f64 seconds);
 
         // -- app_crash.cpp --
 
@@ -279,6 +333,15 @@ namespace encke
         // What is handed to them, kept so that a frame allocates nothing.
         vector<mods::wire::ActionValue> action_values_;
         vector<mods::wire::ShipStep>    ship_steps_;
+
+        // The universe being played, if any, and whether this run has them.
+        // What the menu asks waits for the top of the next frame.
+        bool                            saves_games_ = false;
+        optional<Universe>              universe_;
+        UniverseMenu                    menu_;
+        optional<UniverseMenu::Request> menu_request_;
+        f64                             since_save_   = 0.0;
+        bool                            leave_anyway_ = false;
 
         // The ship's displays and the dome's overlay.
         instruments::Instruments instruments_;

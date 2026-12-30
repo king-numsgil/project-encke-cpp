@@ -118,7 +118,7 @@ public class FlightTests
         var ship = new ShipId(1);
         var anna = new PlayerId(1);
         var ben = new PlayerId(2);
-        FlightControls burn = FlightControls.Centred(assist: false) with { Thrust = 1 };
+        FlightControls burn = s_centred with { Thrust = 1 };
 
         // Nobody is in the seat, and nobody is not a pilot either.
         Assert.False(helm.Fly(ship, anna, in burn));
@@ -131,6 +131,12 @@ public class FlightTests
         Assert.True(helm.Fly(ship, anna, in burn));
         Assert.False(helm.Fly(ship, ben, in s_centred));
         Assert.Equal(burn, helm.Controls(ship));
+
+        // Flight assist is a switch of its own, which moving the rest leaves alone.
+        Assert.False(helm.ToggleAssist(ship, ben));
+        Assert.True(helm.ToggleAssist(ship, anna));
+        Assert.True(helm.Fly(ship, anna, in burn));
+        Assert.Equal(burn with { Assist = false }, helm.Controls(ship));
 
         // Another ship is another seat.
         Assert.True(helm.Take(new ShipId(2), ben));

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
 using Encke.Base.Power;
@@ -13,8 +14,8 @@ public abstract class VeraRubinTests
 {
     private static readonly ShipId s_ship = new(1);
 
-    private readonly FlyingShip _systems;
-    private readonly SimShip _ship;
+    private FlyingShip _systems;
+    private SimShip _ship;
     private FlightControls _controls = FlightControls.Centred(assist: true);
     private ulong _step;
 
@@ -72,6 +73,32 @@ public abstract class VeraRubinTests
     }
 
     protected void Lever(double thrust, bool boost = false) => _controls = _controls with { Thrust = thrust, Boost = boost };
+
+    /// <summary>Every knob and gauge of hers, with nothing rounded.</summary>
+    protected string[] Readings() =>
+    [
+        .. Built.Plan.Knobs!.Select(k => $"{k.Name} {Position(k.Name)}"),
+        .. Built.Plan.Gauges!.Select(g => $"{g} {Read(g):R}"),
+    ];
+
+    /// <summary>Saves her, forgets her, and loads her from the file's text, which <paramref name="edit"/> may change.</summary>
+    protected void Reload(Func<string, string>? edit = null)
+    {
+        var ship = new ShipDocument(s_ship.Value, "base", 1, true, default, null, Quat.Identity, default, default,
+            Built.Plan.Knobs!.ToDictionary(k => k.Name, k => Position(k.Name)), Built.Plan.Gauges!.ToDictionary(g => g, Read), [], []);
+        var game = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", _step, [], 1, [ship], []);
+        _systems.Save(new SaveWriter("base", game), s_ship);
+        string text = JsonSerializer.Serialize(game, SaveJson.Options);
+        game = JsonSerializer.Deserialize<SaveDocument>(edit?.Invoke(text) ?? text, SaveJson.Options)!;
+
+        SavedShip saved = new SavedGame("base", new ModLog("base"), game).Ships[0];
+        var world = new SimWorld("space", game);
+        world.RestoreShip(saved, Built.Plan);
+        _ship = new SimShip { Knobs = world.Bus.Sim.Knobs, Gauges = world.Bus.Sim.Gauges };
+        _ship.Begin(new ShipStep { Ship = s_ship.Value });
+        _systems = new FlyingShip(Built);
+        _systems.Restore(saved);
+    }
 
     /// <summary>Banks 1 to 3 and the torch on bus A, and bank 4 on bus B, for that half of the pumps.</summary>
     protected void StartPower()

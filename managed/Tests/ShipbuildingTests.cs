@@ -293,7 +293,7 @@ public sealed class ShipbuildingTests : IDisposable
     {
         ModContext game = Game(BaseFolder());
         var space = new SimWorld("space");
-        ShipId ship = Assert.Single(SceneBuilder.Build(game, space)).Key;
+        ShipId ship = Assert.Single(SceneBuilder.Build(game, space).Ships).Id;
         Assert.Equal(new ShipId(1), ship);
 
         // There is no engine here, and so no ground.
@@ -308,6 +308,61 @@ public sealed class ShipbuildingTests : IDisposable
 
         space.Close();
         Assert.Throws<InvalidOperationException>(() => space.OnGround(default));
+    }
+
+    [Fact]
+    public void AUniverseGetsWhatIsNewInTheSceneAndNotWhatItLost()
+    {
+        ModContext game = Game(BaseFolder());
+        int Loaded(string[]? had)
+        {
+            var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, [], 4, [], []);
+            if (had is not null)
+            {
+                new SaveWriter("base", save).Write("scene_ships", had);
+            }
+            BuiltScene scene = SceneBuilder.Build(game, new SimWorld("space", save), new SavedGame("base", new ModLog("base"), save));
+            Assert.Contains("player", scene.Entries);
+            Assert.All(scene.Ships, s => Assert.Equal(new ShipId(5), s.Id));
+            Assert.All(had ?? [], h => Assert.Contains(h, scene.Entries));
+            return scene.Ships.Count;
+        }
+        Assert.Equal(1, Loaded(["an_old_tug"]));
+        Assert.Equal(0, Loaded(["player"]));
+
+        // A save that does not say is taken to have had them all.
+        Assert.Equal(0, Loaded(null));
+    }
+
+    [Fact]
+    public void AShipThatWasSavedStaysWithItsPlanet()
+    {
+        ShipPlan plan = new Shipyard(Game(BaseFolder())).Build("base:vera_rubin").Plan;
+        static BodyPlan Ball(Vec3 at, double radius) => new(at, radius, 0, new Vec3(1, 1, 1), 1, 0, 64);
+        var place = new Vec3(1.0 / 3, 7e6, 0.1);
+
+        var before = new SimWorld("space") { Adding = "base" };
+        Assert.Null(before.Near(place));
+        before.AddBody("earth", Ball(new Vec3(0.7, 0, 0), 6e6));
+        before.AddBody("moon", Ball(new Vec3(0, 9e6, 0), 5e5)); // its centre is nearer, its ground is not
+        Assert.Equal("base:earth", before.Near(place)!.Body);
+        Assert.Contains("base:moon", Assert.Throws<ArgumentException>(() => before.AddBody("moon", Ball(default, 1))).Message);
+
+        var ship = new ShipDocument(2, "base", 1, true, place, before.Near(place), Quat.Identity, default, default, [], [], [], []);
+        var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, [], 6, [ship], []);
+        Vec3 Loaded(string body, Vec3 at)
+        {
+            var world = new SimWorld("space", save) { Adding = "base" };
+            world.AddBody(body, Ball(at, 6e6));
+            world.RestoreShip(new SavedGame("base", new ModLog("base"), save).Ships[0], plan);
+
+            // Those that were lost had numbers up to 6.
+            Assert.Equal(new ShipId(7), world.AddShip(plan, new ShipState(PlayerId.None, new Pose(default, Quat.Identity))));
+            return world.Placed[0].State.Pose.Position;
+        }
+        Assert.Equal(place, Loaded("earth", new Vec3(0.7, 0, 0)));
+        Assert.True((Loaded("earth", new Vec3(1.5e11, 0, 5)) - place - new Vec3(1.5e11 - 0.7, 0, 5)).Length < 1e-4);
+        Assert.Equal(place, Loaded("mars", new Vec3(1.5e11, 0, 5)));
     }
 
     [Fact]

@@ -17,6 +17,7 @@ Start here:
 8. [Equipment that runs on the ship](modules.md): a module with power, cooling and
    behaviour of its own.
 9. [An autopilot](autopilot.md): working the controls of the game's ships.
+10. [Keeping state in a save](saves.md): what is saved without you, and saving the rest.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.
@@ -26,8 +27,8 @@ loaded by Encke's own tests.
 It can write to the log, add pages and switches to the ship's displays, read the player's
 controls, and run rules of its own at every step of the simulation, where it sees
 how each ship moves and can work her controls. It can change the game's ships and scenes,
-fit them with equipment of its own, and add ships, planets and stars to the start of a
-game. It cannot yet add an action, or put anything in the world later on. The API grows
+fit them with equipment of its own, add ships, planets and stars to the start of a
+game, and keep its state in the player's saves. It cannot yet add an action, or put anything in the world later on. The API grows
 with the game; [`docs/roadmap.md`](../roadmap.md) says in which order. Until version 1.0 a new minor version of it, 0.2 after 0.1, may
 break mods made for the last.
 

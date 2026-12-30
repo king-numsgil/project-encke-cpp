@@ -6,8 +6,6 @@ namespace Encke.Base.Flight;
 /// </summary>
 internal sealed class PilotInput
 {
-    private readonly ModLog _log;
-
     private readonly InputAction _attitude;
     private readonly InputAction _thrust;
     private readonly InputAction _strafe;
@@ -17,16 +15,13 @@ internal sealed class PilotInput
     private readonly CommandSender<TakeSeat> _takeSeat;
     private readonly CommandSender<LeaveSeat> _leaveSeat;
     private readonly CommandSender<FlyShip> _flyShip;
+    private readonly CommandSender<ToggleAssist> _switchAssist;
 
-    // The ship whose seat was asked for last, and what the pilot has flight
-    // assist set to.
+    // The ship whose seat was asked for last.
     private ShipId _seat = ShipId.None;
-    private bool _assist = true;
 
     public PilotInput(ClientContext context)
     {
-        _log = context.Mod.Log;
-
         _attitude = context.Input.Action("attitude");
         _thrust = context.Input.Action("thrust");
         _strafe = context.Input.Action("strafe");
@@ -36,6 +31,7 @@ internal sealed class PilotInput
         _takeSeat = context.Commands.Sender<TakeSeat>("take_seat");
         _leaveSeat = context.Commands.Sender<LeaveSeat>("leave_seat");
         _flyShip = context.Commands.Sender<FlyShip>("fly_ship");
+        _switchAssist = context.Commands.Sender<ToggleAssist>("toggle_assist");
     }
 
     /// <summary>Sends what changed about the seat, and how the controls are held.</summary>
@@ -59,10 +55,10 @@ internal sealed class PilotInput
             return;
         }
 
+        // The simulation has the switch, which is the ship's and saved with her.
         if (_toggleAssist.Fired > 0)
         {
-            _assist = !_assist;
-            _log.Info($"flight assist: {(_assist ? "on" : "off")}");
+            _switchAssist.Send(new ToggleAssist(seat));
         }
 
         // The actions are as a stick reports them, back and down positive:
@@ -73,6 +69,6 @@ internal sealed class PilotInput
             Boost: _boost.Active,
             Right: _strafe.X,
             Up: -_strafe.Y,
-            Assist: _assist)));
+            Assist: true)));
     }
 }

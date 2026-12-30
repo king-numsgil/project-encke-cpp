@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 #include <imgui.h>
 
@@ -203,6 +204,7 @@ namespace encke
         {
             set_movement(home_movement());
         }
+        begin_menu();
         enable_contexts(runner_.running());
 
         return true;
@@ -250,7 +252,7 @@ namespace encke
 
             FrameEvents const events = window_.poll();
 
-            if (events.quit_requested)
+            if (events.quit_requested && may_quit())
             {
                 running = false;
                 continue;
@@ -271,8 +273,24 @@ namespace encke
             bool const binding = show_ui_ && show_input_window_ && input_window_.capturing();
             if (input_.fired(actions_.quit) && !binding)
             {
-                running = false;
-                continue;
+                if (!saves_games_)
+                {
+                    running = false;
+                    continue;
+                }
+                toggle_menu();
+            }
+
+            // A game in place of this one, among others, so before anything
+            // of the frame.
+            if (menu_request_.has_value())
+            {
+                bool const go_on = act_on(*std::exchange(menu_request_, nullopt));
+                if (!go_on || faulted_)
+                {
+                    running = false;
+                    continue;
+                }
             }
 
             focused_ = events.focus_gained || (focused_ && !events.focus_lost);
@@ -403,6 +421,8 @@ namespace encke
             // scenario steps once a frame, so its runs match.
             physics_.update(scene_.registry, pool_, delta, scripted);
 
+            autosave(delta);
+
             // A mod threw, over the input, in a step or as a scenario began.
             if (faulted_)
             {
@@ -521,6 +541,13 @@ namespace encke
                 running = false;
                 break;
             }
+        }
+
+        // Still being played if it was not the player who ended the run: the
+        // device was lost, say. The game itself is as good as ever.
+        if (universe_.has_value() && !faulted_)
+        {
+            save_universe();
         }
 
         // Everything below unwinds through destructors; they must not run

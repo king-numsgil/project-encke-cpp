@@ -75,6 +75,34 @@ public sealed class TorchSystem
     /// <param name="file">What it is like, checked by <see cref="Check"/>.</param>
     public TorchSystem(TorchFile file) => _file = file;
 
+    /// <summary>
+    /// What a save has of it. Not whether it was lit: the lever that kept it so is a key or a
+    /// stick, which may stand anywhere by the time the save is loaded.
+    /// </summary>
+    /// <param name="Field">How far the nozzle's field is up, 0 to 1.</param>
+    /// <param name="Drivers">How warm its drivers are, 0 to 1.</param>
+    /// <param name="Wrecked">Whether its bell is.</param>
+    /// <param name="NeonUsed">Since the game began, in kilograms.</param>
+    /// <param name="PelletsUsed">Since the game began, in kilograms.</param>
+    public sealed record State(double Field, double Drivers, bool Wrecked, double NeonUsed, double PelletsUsed);
+
+    /// <summary>How it is now, for a save.</summary>
+    public State Save() => new(_field, _drivers, _wrecked, _neonUsed, _pelletsUsed);
+
+    /// <summary>
+    /// Goes on from a save, with the torch out. The lever has to come to zero before it lights,
+    /// or one left forward would light it as the game loads.
+    /// </summary>
+    /// <param name="state">What <see cref="Save"/> gave.</param>
+    public void Restore(State state)
+    {
+        (_field, _drivers, _wrecked, _neonUsed, _pelletsUsed) = state;
+        _stage = TorchStage.Out;
+        _rate = 0;
+        _waits = true;
+        _forTap = false;
+    }
+
     /// <summary>Whether a ship's files make sense: the numbers, and the ports and knobs it has to have.</summary>
     /// <param name="file">Its torch.</param>
     /// <param name="ports">All of its ports.</param>

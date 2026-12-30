@@ -83,7 +83,12 @@ public sealed class HornSimMod : ISimMod
         _log = context.Mod.Log;
         _config = context.Mod.ReadJson<HornConfig>("config/horn.json");
         context.Commands.Handle<SoundHorn>("sound", Sound);
+
+        // A game that goes on from a save has what OnSave wrote, and a new one has none.
+        _rest = context.Saved?.Read("rest", 0.0) ?? 0;
     }
+
+    public void OnSave(SaveWriter save) => save.Write("rest", _rest);
 
     // Called before a step, for every such command since the last.
     private void Sound(PlayerId from, in SoundHorn command)
@@ -108,6 +113,8 @@ public sealed class HornSimMod : ISimMod
 A command is a request. The game says who it is `from`, so that is true; the rest
 is whatever the sender put in it. Check it: the game's own mod moves a ship's
 controls only for the player in its seat (`mods/base/Flight/Helm.cs`).
+
+`OnSave` keeps the rest through a save: [Keeping state in a save](saves.md).
 
 ## Tuning values
 
@@ -173,7 +180,7 @@ are to have a say.
 ## Three rules
 
 **The same flight must come out the same.** Encke repeats flights exactly, to test
-itself, and saves and multiplayer will lean on it. In the simulation half use no
+itself, and a saved game should go on as it would have. In the simulation half use no
 clock, no random numbers without a fixed seed, and do not go through a `HashSet` or
 `Dictionary` where the order matters.
 

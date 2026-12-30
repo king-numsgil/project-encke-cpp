@@ -218,6 +218,16 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "knob", "to": "ON" }] })", "test"));
     }
 
+    TEST_CASE("save and load steps take nothing", "[scenario]")
+    {
+        optional<Scenario> const scenario = parse(R"({ "steps": [{ "op": "save" }, { "op": "load" }] })", "test");
+        REQUIRE(scenario.has_value());
+        CHECK(std::holds_alternative<SaveGame>(scenario->steps[0]));
+        CHECK(std::holds_alternative<LoadGame>(scenario->steps[1]));
+        CHECK(op_name(scenario->steps[1]) == "load");
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "save", "file": "x" }] })", "test"));
+    }
+
     TEST_CASE("a scenario with a mistake in it is refused", "[scenario]")
     {
         // An unknown op, a misspelt field, a bad enum name, a path out of the

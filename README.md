@@ -230,7 +230,11 @@ walking, and the jetpack.
 | 1, 2 | clustered or brute-force shading |
 | 3 to 6 | debug views: lights per cluster, normals, motion vectors, shadow cascades |
 | T | cycle the tonemap curve |
-| Escape | quit |
+| Escape | the menu: save, load, quit; with `--scene field`, quit at once |
+
+The game starts in a menu of universes, kept in `%APPDATA%\encke\saves`. The
+one being played is saved every five minutes and on leaving it (see
+`docs/saves.md`).
 
 These are the defaults in `assets/input/default.json`. To rebind, use F7's
 Bindings tab, which saves to `%APPDATA%\encke\input.json`: it holds only

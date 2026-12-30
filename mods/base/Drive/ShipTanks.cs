@@ -10,6 +10,7 @@ public sealed class ShipTanks
 {
     private sealed class Port(string name, PropellantPortFile file)
     {
+        public string Name { get; } = name;
         public PropellantPortFile File { get; } = file;
         public PropellantGauges Gauges { get; } = new(name);
 
@@ -36,6 +37,27 @@ public sealed class ShipTanks
         _neon = file.Neon.Contents;
         _pellets = file.Pellets.Contents;
         _dryMass = mass - _neon - _pellets;
+    }
+
+    /// <summary>What a save has of them.</summary>
+    /// <param name="Neon">In kilograms.</param>
+    /// <param name="Pellets">In kilograms.</param>
+    /// <param name="Seen">How much each port had said it used, when that was last taken out, by its name.</param>
+    public sealed record State(double Neon, double Pellets, Dictionary<string, double> Seen);
+
+    /// <summary>How they are now, for a save.</summary>
+    public State Save() => new(_neon, _pellets, _ports.ToDictionary(p => p.Name, p => p.Seen));
+
+    /// <summary>Goes on from a save. What no longer fits in a tank is lost.</summary>
+    /// <param name="state">With the ports that <see cref="Save"/> gives.</param>
+    public void Restore(State state)
+    {
+        _neon = Math.Clamp(state.Neon, 0, _file.Neon.Capacity);
+        _pellets = Math.Clamp(state.Pellets, 0, _file.Pellets.Capacity);
+        foreach (Port port in _ports)
+        {
+            port.Seen = state.Seen.GetValueOrDefault(port.Name);
+        }
     }
 
     /// <summary>What the ship weighs now, in kilograms.</summary>

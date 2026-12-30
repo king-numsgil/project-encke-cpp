@@ -62,6 +62,11 @@ internal sealed unsafe class ClientSession
         }
         board.Seal();
         Engine.Log(LogLevel.Info, "mods: ", board.Pages.Count == 0 ? "no display pages" : $"display pages {string.Join(", ", board.Pages.Select(p => p.FullName))}");
+        if (board.DropLostPages(sim.Bus.Sim.Displays) is { Count: > 0 } lost)
+        {
+            Engine.Log(LogLevel.Warn, "saves: ", $"no mod has the pages {string.Join(", ", lost)} any more");
+            sim.Bus.Publish();
+        }
         try
         {
             board.CheckPages();

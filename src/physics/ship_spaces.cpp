@@ -279,6 +279,7 @@ namespace encke::physics
             flown.push_back(space.ship);
             flying.push_back(ShipStep{
                 .id           = flight->id,
+                .position     = from_jolt(body.GetPosition()),
                 .velocity     = from_jolt_vector(body.GetLinearVelocity()),
                 .rotation     = rotation,
                 .spin         = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity()),
@@ -323,6 +324,52 @@ namespace encke::physics
                 ++still_ships;
             }
         }
+    }
+
+    vector<ShipStep> PhysicsWorld::ships(entt::registry const& registry) const
+    {
+        vector<ShipStep> found;
+        for (auto const [entity, ship, transform] : registry.view<ShipSpace const, Transform const>().each())
+        {
+            if (ship.id == 0)
+            {
+                continue;
+            }
+            // Still loading, it is where it was put, about to set off.
+            ShipStep now{
+                .id           = ship.id,
+                .position     = transform.position,
+                .velocity     = ship.velocity,
+                .rotation     = transform.rotation,
+                .spin         = ship.spin,
+                .acceleration = f64vec3{0.0},
+                .throttle     = 0.0,
+                .boost        = false,
+                .assist       = true,
+            };
+            RigidBody const* const rigid = registry.try_get<RigidBody>(entity);
+            if (rigid != nullptr && impl_)
+            {
+                JPH::BodyLockRead const lock{impl_->world().system->GetBodyLockInterfaceNoLock(), body_id(*rigid)};
+                if (lock.Succeeded())
+                {
+                    JPH::Body const& body = lock.GetBody();
+                    now.position          = from_jolt(body.GetPosition());
+                    now.velocity          = from_jolt_vector(body.GetLinearVelocity());
+                    now.rotation          = from_jolt(body.GetRotation());
+                    now.spin = glm::conjugate(now.rotation) * from_jolt_vector(body.GetAngularVelocity());
+                }
+            }
+            if (ShipFlight const* const flight = registry.try_get<ShipFlight>(entity))
+            {
+                now.throttle = flight->throttle;
+                now.boost    = flight->boost;
+                now.assist   = flight->assist;
+            }
+            found.push_back(now);
+        }
+        std::ranges::sort(found, {}, &ShipStep::id);
+        return found;
     }
 
     void PhysicsWorld::Impl::move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to)

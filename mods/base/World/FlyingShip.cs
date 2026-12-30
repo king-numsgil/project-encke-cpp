@@ -31,6 +31,39 @@ public sealed class FlyingShip
     /// <summary>What her thrusters can do, and a main drive that is not simulated.</summary>
     public FlightLimits Limits { get; }
 
+    /// <summary>Writes down how every system is.</summary>
+    /// <param name="save">Where to.</param>
+    /// <param name="ship">Which ship this is.</param>
+    public void Save(SaveWriter save, ShipId ship)
+    {
+        void Write<T>(string name, T? state) where T : class
+        {
+            if (state is not null)
+            {
+                save.Write(ship, name, state);
+            }
+        }
+        Write("tanks", _tanks?.Save());
+        Write("power", _power?.Save());
+        Write("cooling", _cooling?.Save());
+        Write("candles", _candles?.Save());
+        Write("torch", _torch?.Save());
+    }
+
+    /// <summary>
+    /// Has every system go on from a save. What a system is before that is what it begins a
+    /// game with, so that is what whatever the save lacks is taken from.
+    /// </summary>
+    /// <param name="ship">The ship as she was saved.</param>
+    public void Restore(SavedShip ship)
+    {
+        _tanks?.Restore(ship.Read("tanks", _tanks.Save()));
+        _power?.Restore(ship.Read("power", _power.Save()));
+        _cooling?.Restore(ship.Read("cooling", _cooling.Save()));
+        _candles?.Restore(ship.Read("candles", _candles.Save()));
+        _torch?.Restore(ship.Read("torch", _torch.Save()));
+    }
+
     /// <summary>Goes on by a tick of the <see cref="SystemClock"/>: every system, in the order that they feed each other.</summary>
     /// <param name="ship">The same ship every time.</param>
     /// <param name="seconds">How long the tick is.</param>

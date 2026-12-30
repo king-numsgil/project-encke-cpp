@@ -156,6 +156,10 @@ namespace encke::physics
         u32  ship_spaces() const;
         bool character_aboard() const;
 
+        // Every ship of the game's as it is now, between two steps, flown or
+        // not and loaded or not, by id: for a save.
+        vector<ShipStep> ships(entt::registry const& registry) const;
+
         // What a collision shape belongs to, for the debug view.
         enum class ShapeKind
         {

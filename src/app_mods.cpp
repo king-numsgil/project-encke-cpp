@@ -269,14 +269,8 @@ namespace encke
         }
     }
 
-    void App::step_simulation(span<physics::ShipStep> ships, u64 step, f64 seconds)
+    mods::wire::SimStep App::wire_step(span<physics::ShipStep const> ships, u64 step, f64 seconds)
     {
-        // The frame may have steps left after the one that threw: the ships
-        // coast through those.
-        if (faulted_)
-        {
-            return;
-        }
         ship_steps_.clear();
         for (physics::ShipStep const& ship : ships)
         {
@@ -284,6 +278,9 @@ namespace encke
                 .ship           = ship.id,
                 .boost          = ship.boost,
                 .assist         = ship.assist,
+                .position_x     = ship.position.x,
+                .position_y     = ship.position.y,
+                .position_z     = ship.position.z,
                 .velocity_x     = ship.velocity.x,
                 .velocity_y     = ship.velocity.y,
                 .velocity_z     = ship.velocity.z,
@@ -300,12 +297,23 @@ namespace encke
                 .throttle       = ship.throttle,
             });
         }
-        if (!mods_->step_sim(mods::wire::SimStep{
-                .number     = step,
-                .seconds    = seconds,
-                .ships      = ship_steps_.data(),
-                .ship_count = static_cast<i32>(ship_steps_.size()),
-            }))
+        return mods::wire::SimStep{
+            .number     = step,
+            .seconds    = seconds,
+            .ships      = ship_steps_.data(),
+            .ship_count = static_cast<i32>(ship_steps_.size()),
+        };
+    }
+
+    void App::step_simulation(span<physics::ShipStep> ships, u64 step, f64 seconds)
+    {
+        // The frame may have steps left after the one that threw: the ships
+        // coast through those.
+        if (faulted_)
+        {
+            return;
+        }
+        if (!mods_->step_sim(wire_step(ships, step, seconds)))
         {
             stop_for_fault();
             return;

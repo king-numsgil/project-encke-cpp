@@ -17,6 +17,14 @@ internal static unsafe class Bridge
     private static SimSession? s_sim;
     private static ClientSession? s_client;
 
+    // Where the universes are, and the one that the next game goes on from.
+    private static SaveFiles? s_saves;
+    private static SaveDocument? s_pending;
+
+    // What the engine was last given a list of, pinned while it may read it.
+    private static byte[] s_saveText = [];
+    private static SaveInfo[] s_saveInfos = [];
+
     // Outlives a game, as the bindings do.
     private static readonly InputActions s_actions = new();
 
@@ -50,6 +58,12 @@ internal static unsafe class Bridge
             arguments->Managed->ClientInput = &ClientInput;
             arguments->Managed->SimStart = &SimStart;
             arguments->Managed->SimStep = &SimStep;
+            arguments->Managed->SavesAt = &SavesAt;
+            arguments->Managed->SaveList = &SaveList;
+            arguments->Managed->SaveNew = &SaveNew;
+            arguments->Managed->SaveWrite = &SaveWrite;
+            arguments->Managed->SaveRead = &SaveRead;
+            arguments->Managed->SaveDelete = &SaveDelete;
             arguments->Managed->Shutdown = &Shutdown;
             arguments->Managed->Exit = &Exit;
 
@@ -162,7 +176,9 @@ internal static unsafe class Bridge
         {
             // The client halves hold the old game's command senders.
             s_client = null;
-            s_sim = s_mods is null ? null : SimSession.Start(s_mods, Encoding.UTF8.GetString(scene, length));
+            SaveDocument? saved = s_pending;
+            s_pending = null;
+            s_sim = s_mods is null ? null : SimSession.Start(s_mods, saved?.Scene ?? Encoding.UTF8.GetString(scene, length), saved);
             return s_sim is null ? -1 : 0;
         }
         catch (Exception e)
@@ -187,12 +203,164 @@ internal static unsafe class Bridge
     }
 
     [UnmanagedCallersOnly]
+    private static void SavesAt(byte* directory, int length)
+    {
+        try
+        {
+            s_saves = new SaveFiles(Encoding.UTF8.GetString(directory, length));
+            s_pending = null;
+        }
+        catch (Exception e)
+        {
+            Report("SavesAt", e);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static bool SaveList(SaveList* list)
+    {
+        *list = default;
+        try
+        {
+            if (s_saves is null || s_mods is null)
+            {
+                return false;
+            }
+            List<SaveSummary> saves = s_saves.List(s_mods.Found);
+
+            // Every text one after another, and then where each is.
+            var text = new List<byte>();
+            (int At, int Length) Put(string? from)
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(from ?? "");
+                text.AddRange(bytes);
+                return (text.Count - bytes.Length, bytes.Length);
+            }
+            var texts = saves.Select(s => (Folder: Put(s.Folder), Name: Put(s.Name), When: Put(s.When.ToLocalTime().ToString("yyyy-MM-dd HH:mm")),
+                Problem: Put(s.Problem), Note: Put(s.Note))).ToArray();
+            s_saveText = GC.AllocateUninitializedArray<byte>(text.Count + 1, pinned: true);
+            text.CopyTo(s_saveText);
+            s_saveInfos = GC.AllocateArray<SaveInfo>(saves.Count + 1, pinned: true);
+            byte* start = (byte*)Unsafe.AsPointer(ref s_saveText[0]);
+            for (int i = 0; i < saves.Count; ++i)
+            {
+                s_saveInfos[i] = new SaveInfo
+                {
+                    Folder = start + texts[i].Folder.At,
+                    FolderLength = texts[i].Folder.Length,
+                    Older = saves[i].Older,
+                    Name = start + texts[i].Name.At,
+                    NameLength = texts[i].Name.Length,
+                    When = start + texts[i].When.At,
+                    WhenLength = texts[i].When.Length,
+                    Problem = start + texts[i].Problem.At,
+                    ProblemLength = texts[i].Problem.Length,
+                    Note = start + texts[i].Note.At,
+                    NoteLength = texts[i].Note.Length,
+                };
+            }
+            list->Saves = (SaveInfo*)Unsafe.AsPointer(ref s_saveInfos[0]);
+            list->Count = saves.Count;
+            return true;
+        }
+        catch (Exception e)
+        {
+            Complain("the saves cannot be listed", e);
+            return false;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int SaveNew(byte* name, int nameLength, byte* folder, int capacity)
+    {
+        try
+        {
+            string? found = s_saves?.NewFolder(Encoding.UTF8.GetString(name, nameLength));
+            return found is not null && Encoding.UTF8.TryGetBytes(found, new Span<byte>(folder, capacity), out int written) ? written : 0;
+        }
+        catch (Exception e)
+        {
+            Complain("a new universe has no folder", e);
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int SaveWrite(Wire.SimStep* now, byte* folder, int folderLength, byte* name, int nameLength)
+    {
+        try
+        {
+            if (s_saves is null || s_sim is null)
+            {
+                return -1;
+            }
+            if (s_sim.Save(now, Encoding.UTF8.GetString(name, nameLength)) is not { } document)
+            {
+                return -2;
+            }
+            string where = Encoding.UTF8.GetString(folder, folderLength);
+            s_saves.Write(where, document);
+            Engine.Log(LogLevel.Info, "saves: ", $"saved {document.Name} to {where}, at step {document.Step}");
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Complain("the game was not saved", e);
+            return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static bool SaveRead(byte* folder, int folderLength, int older)
+    {
+        try
+        {
+            s_pending = null;
+            if (s_saves is null || s_mods is null || folderLength == 0)
+            {
+                return false;
+            }
+            string where = Encoding.UTF8.GetString(folder, folderLength);
+            s_pending = s_saves.Read(where, older, s_mods.Found);
+            Engine.Log(LogLevel.Info, "saves: ", $"loading {s_pending.Name} from {where}, at step {s_pending.Step}");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Complain("the save cannot be loaded", e);
+            return false;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static bool SaveDelete(byte* folder, int folderLength)
+    {
+        try
+        {
+            string where = Encoding.UTF8.GetString(folder, folderLength);
+            s_saves?.Delete(where);
+            Engine.Log(LogLevel.Info, "saves: ", $"deleted {where}");
+            return s_saves is not null;
+        }
+        catch (Exception e)
+        {
+            Complain("the save cannot be deleted", e);
+            return false;
+        }
+    }
+
+    // A file that will not be written or read is no reason to stop the game.
+    private static void Complain(string what, Exception e) => Engine.Log(LogLevel.Error, "saves: ", $"{what}: {e.Message}");
+
+    [UnmanagedCallersOnly]
     private static int Shutdown()
     {
         try
         {
             s_client = null;
             s_sim = null;
+            s_saves = null;
+            s_pending = null;
             bool clean = s_mods?.Shutdown() ?? true;
             s_mods = null;
             return clean ? 0 : -1;

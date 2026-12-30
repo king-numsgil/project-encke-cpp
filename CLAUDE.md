@@ -87,6 +87,7 @@ design changes: a new decision, a gap closed or found.
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
 | `docs/mods.md` | .NET in the engine: starting and ending it, the boundary and its generator, loading mods, building the C# |
+| `docs/saves.md` | universes: what is in a save, loading, files and backups, when it saves, the menu |
 | `docs/modding/` | the guides for people writing mods; their `examples/` are built and loaded by the tests |
 | `docs/next-ship.md` | a wishlist for the ship after the torchship prototype: proposals, not decisions |
 | `docs/roadmap.md` | what is planned, not built: the game as a C# mod, the .NET host, ships, saves, multiplayer; decisions and the steps in order. Read it before designing a gameplay feature |
@@ -95,7 +96,7 @@ design changes: a new decision, a gap closed or found.
 src/
   main.cpp            entry point; reads the options and the config, runs App
   app.{hpp,cpp}       composition root: owns everything, runs the frame loop;
-                      app_{input,movement,ui,scenario,mods,crash}.cpp have the rest by subject
+                      app_{input,movement,ui,scenario,mods,saves,crash}.cpp have the rest by subject
   config/             tuning values from assets/config/*.json, read once at startup;
                       *_sizes.hpp, the capacities, which stay constexpr
   core/               pch, types prelude, log, the crash report, the allocator hook, ASan options
@@ -255,6 +256,8 @@ game mod's scenes to put in the field or in space, and may differ between files.
   displays show a page, at any seat. `knob` turns one of its knobs: the Vera Rubin
   starts cold and dark, so a capture of her displays or dome, or a flight, starts her
   power first: `power_start.json` by touch, the start of `flight.json` by `knob`.
+  `save` saves the game beside the captures and `load` goes on from that in a new game, in
+  space only; no scenario saves by itself.
   `look` turns the pilot's head, and the action `press` touches what the frame before
   had in the middle of the view. `action` holds an action
   at a value for some frames, in place of the devices, and with `"hold"`

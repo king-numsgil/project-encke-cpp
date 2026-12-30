@@ -32,7 +32,8 @@ namespace encke::physics
             entt::entity const ship = registry.create();
             registry.emplace<Transform>(ship,
                                         Transform{.position = f64vec3{1.0e6, 2.0e6, 3.0e6}, .rotation = facing});
-            registry.emplace<ShipSpace>(ship, ShipSpace{.mass = 270'000.0, .velocity = velocity, .spin = spin});
+            registry.emplace<ShipSpace>(ship,
+                                        ShipSpace{.mass = 270'000.0, .velocity = velocity, .spin = spin, .id = 7});
             registry.emplace<ShipFlight>(ship).id = 7;
             entt::entity const hull = registry.create();
             registry.emplace<Transform>(hull, Transform{.parent = ship});
@@ -65,6 +66,32 @@ namespace encke::physics
         for (u32 step = 0; step < 60; ++step)
         {
             physics.update(registry, pool, 0.0, true);
+        }
+
+        // Made again from what a save would have, it is where it was and as
+        // fast to the last bit. Its rotation is made of length 1 on the way,
+        // and its spin turns from one frame to another and back.
+        vector<ShipStep> const left = physics.ships(registry);
+        REQUIRE(left.size() == 1);
+        CHECK(left[0].id == 7);
+        CHECK(left[0].position == registry.get<Transform>(ship).position);
+        {
+            entt::registry     next;
+            f64quat const      turned = glm::normalize(left[0].rotation);
+            entt::entity const again  = add_ship(next, turned, left[0].velocity, left[0].spin);
+            next.get<Transform>(again).position = left[0].position;
+            // Before it has a body as well as after.
+            PhysicsWorld other;
+            CHECK(other.ships(next)[0].velocity == left[0].velocity);
+            other.init(0, config::physics().collision_lod);
+            propagate_transforms(next);
+            other.add_static_colliders(next);
+            vector<ShipStep> const back = other.ships(next);
+            REQUIRE(back.size() == 1);
+            CHECK(back[0].position == left[0].position);
+            CHECK(glm::length(back[0].rotation - left[0].rotation) < 1e-6);
+            CHECK(back[0].velocity == left[0].velocity);
+            CHECK(glm::length(back[0].spin - left[0].spin) < 1e-7);
         }
         ShipFlight const& flight = registry.get<ShipFlight>(ship);
         CHECK(glm::length(flight.velocity - velocity) < 1e-3);

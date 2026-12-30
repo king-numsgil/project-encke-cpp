@@ -54,8 +54,9 @@ them, so there is nothing to carry on with.
 
 The loader finds them when the DLL loads, and refuses a class that is two of them.
 `App::start_game` begins a game: `start_sim`, then `start_client`, each creating new
-objects in load order. It runs at startup and between two scenarios, so a mod
-carries nothing over unless it is static. Loading a save will be the same.
+objects in load order. It runs at startup, between two scenarios, and for every universe
+that is begun or loaded, so a mod carries nothing over unless it is static. For a load,
+`read_save` comes first and `start_sim` goes on from what it read (`docs/saves.md`).
 
 ## The world
 
@@ -278,7 +279,7 @@ builds goes to `bin/` beside each project, which the game does not read.
   `dotnet.cpp`, and `_cexit` in `mod_host.cpp`.
 - Mods load from beside the executable only. A player's own folder comes later,
   and scenarios will ignore it.
-- Ships come at the start of a game only, and none can go. Another
+- Ships come at the start of a game only, new or loaded, and none can go. Another
   ship's displays stay dark, and its view domes show what the player's do.
 - Nothing is precompiled, so whatever first runs in a frame is also compiled in
   it. `docs/roadmap.md` has it among the things to do.

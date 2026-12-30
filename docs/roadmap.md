@@ -144,8 +144,9 @@ Decided:
   can be swapped; which hulls do is decided hull by hull.
 - A ship is made of its hull and what is in its **slots**. A slot takes
   **modules** that fit it: a piece of equipment, or a mission deck.
-- A ship is a **definition**, a **loadout** and a **state**. Saving writes all
-  three. When a player leaves, theirs are written and taken out of the world.
+- A ship is a **definition**, a **loadout** and a **state**. Saving writes the state, and
+  names for the rest: her loadout, and the module in each slot. She is built from the files
+  as they are when she is loaded. Full copies of all three were the first plan. When a player leaves, theirs are written and taken out of the world.
   A rebuy is the same definition and loadout with a fresh state.
 - So every object has an owner, and can be saved on its own.
 - A system has **states** (off, warming, running, failed), **stats**
@@ -260,8 +261,7 @@ The order is decided. Each ends on something that can be checked.
    may fly a ship came with step 5.*
 4. **Ships as data.** Definition, loadout and state, in JSON that mods can
    patch. Done when the game mod builds the space scene and no C++ names the
-   torchship. *Built; see `docs/modding/patches.md`. The state is what a ship
-   starts with, and is written nowhere until step 6.*
+   torchship. *Built; see `docs/modding/patches.md`.*
 
 ### The core
 
@@ -303,7 +303,10 @@ The order is decided. Each ends on something that can be checked.
    There is no compatibility layer for patches of the files that are split: the API is
    unstable until a second ship is built on it.
 6. **Saves.** At any moment, each ship on its own. Before the cold start,
-   since adding them later means going back over every system.
+   since adding them later means going back over every system. *Built; see
+   `docs/saves.md` and `docs/modding/saves.md`. Decided on the way: universes with one state
+   each, and older saves only as backups; a save whose mod is gone is refused by name; and a
+   torch that was burning is loaded out.*
 7. **Cold start.** From a dark ship to a lit engine, with failures that can be
    caused and traced. Stop here and judge whether it is fun. *The way from dark to a
    lit torch came with step 5, and so did what trips when it is done wrong. Parts that
@@ -343,14 +346,12 @@ API.
 - Multiplayer is last, so a sim that quietly reads the client's state would
   not show until then. Proposed: after step 7, the two halves talk only
   through serialised messages, still in one process.
-- No step has the menus. Saves need a basic one by step 6; it can be ImGui
-  until the UI layer exists.
+- No step has the menus. The one for universes is ImGui until the UI layer exists.
 - The API will change once real gameplay leans on it. That is cheap while the
   game is its only user.
 
 ## Open
 
 - What replaces the parked field scene, and when terrain comes back.
-- What happens to a save when a mod it used is gone.
 - What furnishing a ship is: moving things about by hand, or choosing from what
   fits a place.

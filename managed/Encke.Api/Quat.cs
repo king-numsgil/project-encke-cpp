@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Encke;
 
 /// <summary>
@@ -8,6 +10,7 @@ namespace Encke;
 /// <param name="X">The axis's X, times the sine of half the angle.</param>
 /// <param name="Y">The axis's Y, likewise.</param>
 /// <param name="Z">The axis's Z, likewise.</param>
+[JsonConverter(typeof(QuatJsonConverter))]
 public readonly record struct Quat(double W, double X, double Y, double Z)
 {
     /// <summary>No rotation.</summary>

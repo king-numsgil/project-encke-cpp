@@ -195,6 +195,7 @@ add_library(encke_core OBJECT
     src/app_input.cpp
     src/app_mods.cpp
     src/app_movement.cpp
+    src/app_saves.cpp
     src/app_scenario.cpp
     src/app_ui.cpp
 
@@ -304,6 +305,7 @@ add_library(encke_core OBJECT
     src/ui/instruments/instruments.cpp
     src/ui/instruments/page_painter.cpp
     src/ui/stats_window.cpp
+    src/ui/universe_menu.cpp
 
     src/vulkan/allocator.cpp
     src/vulkan/bindless.cpp
