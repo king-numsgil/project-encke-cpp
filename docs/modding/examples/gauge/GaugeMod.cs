@@ -14,14 +14,15 @@ public sealed class GaugeClientMod : IClientMod
     }
 }
 
-// A dial from 0 to 1000 m/s, with the speed in figures under it.
+// A dial from 0 to 10 km/s, with the speed in figures under it, and how low the
+// ship's orbit takes her.
 internal sealed class SpeedPage : IDisplayPage
 {
     // Degrees clockwise from straight up: from the lower left, over the top,
     // to the lower right.
     private const float From = -120;
     private const float To = 120;
-    private const double FullScale = 1000;
+    private const double FullScale = 10000;
 
     private static readonly Colour Dim = new(70, 90, 100);
     private static readonly Colour Bright = new(255, 200, 80);
@@ -42,5 +43,13 @@ internal sealed class SpeedPage : IDisplayPage
         // Figures use the held ones, which change slowly enough to read.
         canvas.Text(x, y - 40, $"{ship.Held.Speed:F1}", 80, Bright, TextAlign.Centre);
         canvas.Text(x, y + 50, "m/s", 40, Dim, TextAlign.Centre);
+
+        // The orbit is there wherever something pulls on her. Its distances are from
+        // the planet's centre.
+        if (ship.Held.Orbit is { } orbit)
+        {
+            double lowest = orbit.Periapsis - ship.Held.BodyRadius;
+            canvas.Text(x, y + 130, $"lowest {lowest / 1000:F1} km", 36, Dim, TextAlign.Centre);
+        }
     }
 }

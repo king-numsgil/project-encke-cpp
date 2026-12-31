@@ -124,6 +124,10 @@ namespace encke::mods
         {
             return wire::ShipData{.altitude = 0.0, .speed = speed, .vertical_speed = 0.0, .throttle = 0.0,
                                   .engine_g = 0.0, .pitch_rate = 0.0, .yaw_rate = 0.0, .roll_rate = 0.0,
+                                  // In low orbit over the equator, whatever `speed` says.
+                                  .place_x = 6.771e6, .place_y = 0.0, .place_z = 0.0,
+                                  .velocity_x = 0.0, .velocity_y = 0.0, .velocity_z = -7672.6,
+                                  .body_radius = 6.371e6, .body_air = 1.0e5, .body_pull = 3.986e14,
                                   .boost = false, .assist = true};
         }
 
@@ -350,7 +354,7 @@ namespace encke::mods
         CHECK(first.text(2).contains("FLIGHT"));
 
         // Two presses in one frame, from the gauge: round to the first, which
-        // is the game's flight page, and on to its drive page. Not before the
+        // is the game's flight page, and on to its orbit page. Not before the
         // step that hears of them, and on that display alone.
         flown.action("next_page_left").fired = 1;
         REQUIRE(flown.input(host));
@@ -358,13 +362,14 @@ namespace encke::mods
         CHECK(Frame{host, 12.5}.text(0).contains("12.5m/s"));
         REQUIRE(flown.step(host));
         Frame const stepped{host, 12.5};
-        CHECK(stepped.text(0).contains("DRIVE"));
+        CHECK(stepped.text(0).contains("STABLE"));
+        CHECK(stepped.text(0).contains("PERIOD1:32:"));
         CHECK(stepped.text(2).contains("FLIGHT"));
 
         // Out of the seat the keys do nothing.
         REQUIRE(flown.input(host, false));
         REQUIRE(flown.step(host));
-        CHECK(Frame{host, 12.5}.text(0).contains("DRIVE"));
+        CHECK(Frame{host, 12.5}.text(0).contains("STABLE"));
 
         // By name, whichever seat it is at.
         CHECK(host.show_page("copilot_mfd_left", "gauge:speed"));
@@ -461,18 +466,18 @@ namespace encke::mods
         flown.presses = 1;
         Frame const lit{host, 0.0};
         CHECK(lit.displays[1].lit);
-        CHECK(lit.text(1).contains("FLIGHT"));
+        CHECK(lit.text(1).contains("PITCH"));
+        CHECK(lit.text(1).contains("IDLE"));
         CHECK_FALSE(lit.displays[2].lit);
         CHECK(lit.domes == array<u8, 2>{{0, 0}});
 
-        // The centre display's second tab of four is the drive page's. The
+        // The centre display's second tab of four is the orbit page's. The
         // panels' own pages have none.
         flown.pointed = 1;
         flown.at      = f32vec2{288.0f, 490.0f};
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
-        CHECK(Frame{host, 0.0}.text(1).contains("PITCH"));
-        CHECK(Frame{host, 0.0}.text(1).contains("IDLE"));
+        CHECK(Frame{host, 0.0}.text(1).contains("STABLE"));
         CHECK_FALSE(lit.text(1).contains("SWITCHES"));
 
         // A dome of its own for each seat.
@@ -856,7 +861,7 @@ namespace encke::mods
         auto const page = [&] { return Frame{host, 0.0}.text(5); };
         REQUIRE(host.show_page("pilot_control_right", "reactor:reactor"));
         REQUIRE(flown.power(host));
-        REQUIRE(host.show_page("pilot_mfd_centre", "base:drive"));
+        REQUIRE(host.show_page("pilot_mfd_centre", "base:orbit"));
         REQUIRE((host.turn_knob("bank_2", "COOL") && host.turn_knob("loop_1", "HEAT")));
         REQUIRE(flown.run(host, 32 * 60));
         REQUIRE((host.turn_knob("bank_2", "B") && host.turn_knob("pump_1", "ON") && host.turn_knob("reactor_run", "ON") &&
@@ -905,7 +910,7 @@ namespace encke::mods
 
         // All of it before a step, the pages too, and then it goes on.
         CHECK(page() == drawn);
-        CHECK(Frame{host, 0.0}.text(1).contains("PITCH"));
+        CHECK(Frame{host, 0.0}.text(1).contains("STABLE"));
         Flown again;
         again.ship.rotation_w = 1.0;
         REQUIRE(again.run(host, 9 * 60));
@@ -920,14 +925,15 @@ namespace encke::mods
             std::ifstream in{file, std::ios::binary};
             text.assign(std::istreambuf_iterator<char>{in}, {});
         }
-        size_t const at = text.find("\"base:drive\"");
+        string const orbit = R"("pilot_mfd_centre": "base:orbit")";
+        size_t const at    = text.find(orbit);
         REQUIRE(at != string::npos);
-        text.replace(at, 12, "\"gone:drive\"");
+        text.replace(at, orbit.size(), R"("pilot_mfd_centre": "gone:drive")");
         std::ofstream{file, std::ios::binary} << text;
         REQUIRE(host.read_save(folder, 0));
         REQUIRE(Flown::begin(host));
         CHECK(said("gone:drive on pilot_mfd_centre of ship 1", wire::LogLevel::Warn));
-        CHECK(Frame{host, 0.0}.text(1).contains("FLIGHT"));
+        CHECK(Frame{host, 0.0}.text(1).contains("PITCH"));
 
         // The next game is a new one again.
         REQUIRE(Flown::begin(host));

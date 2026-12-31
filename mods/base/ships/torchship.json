@@ -51,12 +51,12 @@
     // proportions. "page" is what it shows as the game begins: a mod's id, a
     // colon, and the page's name. Without one it is blank.
     "displays": {
-        "pilot_mfd_left":      { "model": "pilot_seat", "screen": "seat_left",   "width": 0.125, "height": 0.125, "page": "base:drive" },
+        "pilot_mfd_left":      { "model": "pilot_seat", "screen": "seat_left",   "width": 0.125, "height": 0.125, "page": "base:orbit" },
         "pilot_mfd_centre":    { "model": "pilot_seat", "screen": "seat_centre", "width": 0.125, "height": 0.125, "page": "base:flight" },
         "pilot_mfd_right":     { "model": "pilot_seat", "screen": "seat_right",  "width": 0.125, "height": 0.125, "page": "base:standby" },
 
-        "tactical_mfd_left":   { "model": "tactical_seat", "screen": "seat_left",   "width": 0.125, "height": 0.125, "page": "base:flight" },
-        "tactical_mfd_centre": { "model": "tactical_seat", "screen": "seat_centre", "width": 0.125, "height": 0.125, "page": "base:drive" },
+        "tactical_mfd_left":   { "model": "tactical_seat", "screen": "seat_left",   "width": 0.125, "height": 0.125, "page": "base:orbit" },
+        "tactical_mfd_centre": { "model": "tactical_seat", "screen": "seat_centre", "width": 0.125, "height": 0.125, "page": "base:flight" },
         "tactical_mfd_right":  {"model": "tactical_seat", "screen": "seat_right",  "width": 0.125, "height": 0.125, "page": "base:standby" }
     },
 

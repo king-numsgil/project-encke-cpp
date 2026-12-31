@@ -43,7 +43,7 @@
         { "op": "look", "left": 0, "up": -12 },
         { "op": "capture", "file": "all_on.png" },
 
-        // The centre display's second tab: from the flight page to the drive's.
+        // The centre display's second tab: from the flight page to the orbit's.
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
         { "op": "look", "left": 3, "up": -32.9 },
         { "op": "capture", "file": "tab_pointed.png" },

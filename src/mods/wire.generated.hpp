@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x2ebe0bedefede32f;
+    inline constexpr u64 kVersion = 0x00e0d22452a34e61;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -557,12 +557,32 @@ namespace encke::mods::wire
         f64 yaw_rate;
         // Degrees a second, right side down.
         f64 roll_rate;
+        // Metres from the centre of the body that pulls on the ship, in the world's axes, as are
+        // the two after.
+        f64 place_x;
+        // See place_x.
+        f64 place_y;
+        // See place_x.
+        f64 place_z;
+        // Metres a second about that body, in the same axes, as are the two after.
+        f64 velocity_x;
+        // See velocity_x.
+        f64 velocity_y;
+        // See velocity_x.
+        f64 velocity_z;
+        // That body's, in metres.
+        f64 body_radius;
+        // The top of its atmosphere over the radius, in metres; 0 without one.
+        f64 body_air;
+        // Its gravitational parameter, m^3/s^2; 0 where nothing pulls, and then the eight before
+        // mean nothing.
+        f64 body_pull;
         // The main drive may go to its boosted thrust.
         bool boost;
         // Flight assist is on.
         bool assist;
     };
-    static_assert(sizeof(ShipData) == 72);
+    static_assert(sizeof(ShipData) == 144);
     static_assert(offsetof(ShipData, altitude) == 0);
     static_assert(offsetof(ShipData, speed) == 8);
     static_assert(offsetof(ShipData, vertical_speed) == 16);
@@ -571,8 +591,17 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipData, pitch_rate) == 40);
     static_assert(offsetof(ShipData, yaw_rate) == 48);
     static_assert(offsetof(ShipData, roll_rate) == 56);
-    static_assert(offsetof(ShipData, boost) == 64);
-    static_assert(offsetof(ShipData, assist) == 65);
+    static_assert(offsetof(ShipData, place_x) == 64);
+    static_assert(offsetof(ShipData, place_y) == 72);
+    static_assert(offsetof(ShipData, place_z) == 80);
+    static_assert(offsetof(ShipData, velocity_x) == 88);
+    static_assert(offsetof(ShipData, velocity_y) == 96);
+    static_assert(offsetof(ShipData, velocity_z) == 104);
+    static_assert(offsetof(ShipData, body_radius) == 112);
+    static_assert(offsetof(ShipData, body_air) == 120);
+    static_assert(offsetof(ShipData, body_pull) == 128);
+    static_assert(offsetof(ShipData, boost) == 136);
+    static_assert(offsetof(ShipData, assist) == 137);
 
     // A flown ship for one step of the simulation: how it is, and, filled in by .NET, what its
     // engines do.

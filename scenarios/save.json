@@ -26,7 +26,7 @@
         { "op": "knob", "knob": "drivers", "to": "WARM" },
         { "op": "knob", "knob": "ignite", "to": "ON" },
         { "op": "knob", "knob": "tap", "to": "ON" },
-        { "op": "page", "display": "pilot_mfd_left", "page": "base:drive" },
+        { "op": "page", "display": "pilot_mfd_left", "page": "base:flight" },
         { "op": "wait", "frames": 660 },
         { "op": "look", "left": 0, "up": -30 },
         { "op": "capture", "file": "before.png" },

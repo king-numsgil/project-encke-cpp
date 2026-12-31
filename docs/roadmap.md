@@ -350,7 +350,8 @@ somewhere to go, is now 8 and 9.
      nothing asks for them before the Moon in step 9.*
    - saves, whose ships at rest are put into a circular orbit, and scenarios, which
      hold the orbits unless a step lets them go. *Built, and gravity is on;*
-   - the orbit page, and the drive page folded into the flight page.
+   - the orbit page, and the drive page folded into the flight page. *Built; see
+     `docs/instruments.md`.*
 9. **Somewhere to go.** The Moon and changing spheres of influence, then a station
    and docking, then the GDD's travel.
 10. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.

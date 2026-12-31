@@ -15,6 +15,11 @@ public readonly record struct ShipReadings
         PitchRate = data.PitchRate;
         YawRate = data.YawRate;
         RollRate = data.RollRate;
+        Place = new Vec3(data.PlaceX, data.PlaceY, data.PlaceZ);
+        Velocity = new Vec3(data.VelocityX, data.VelocityY, data.VelocityZ);
+        BodyRadius = data.BodyRadius;
+        BodyAir = data.BodyAir;
+        BodyPull = data.BodyPull;
         Boost = data.Boost;
         Assist = data.Assist;
     }
@@ -22,7 +27,7 @@ public readonly record struct ShipReadings
     /// <summary>Metres above the radius of the nearest planet or moon. Terrain is not counted.</summary>
     public double Altitude { get; init; }
 
-    /// <summary>Metres a second, against the world: there is no other frame to choose yet.</summary>
+    /// <summary>Metres a second about the planet or moon that pulls on her, which does not count its own turning.</summary>
     public double Speed { get; init; }
 
     /// <summary>Metres a second away from the nearest planet or moon; negative when falling toward it.</summary>
@@ -42,6 +47,24 @@ public readonly record struct ShipReadings
 
     /// <summary>Degrees a second, positive as the right side goes down.</summary>
     public double RollRate { get; init; }
+
+    /// <summary>Where she is from the centre of the planet or moon that pulls on her, in metres and the world's axes, +Y its north.</summary>
+    public Vec3 Place { get; init; }
+
+    /// <summary>How she moves about it, in metres a second and the same axes.</summary>
+    public Vec3 Velocity { get; init; }
+
+    /// <summary>Its radius, in metres.</summary>
+    public double BodyRadius { get; init; }
+
+    /// <summary>How high its atmosphere reaches over the radius, in metres; 0 if it has none.</summary>
+    public double BodyAir { get; init; }
+
+    /// <summary>Its gravitational parameter, in m³/s². 0 where nothing pulls, and then what is about that body is all 0.</summary>
+    public double BodyPull { get; init; }
+
+    /// <summary>The path she takes from here with her engines off, or null where nothing pulls. Worked out each time it is asked for.</summary>
+    public Orbit? Orbit => Encke.Orbit.From(Place, Velocity, BodyPull);
 
     /// <summary>Whether the main drive's full thrust is the boosted one.</summary>
     public bool Boost { get; init; }

@@ -2,6 +2,7 @@
 
 #include "ui/instruments/flight_data.hpp"
 
+#include "physics/gravity.hpp"
 #include "physics/ship_flight.hpp"
 #include "config/render.hpp"
 #include "render/scene.hpp"
@@ -44,6 +45,10 @@ namespace encke::instruments
         Surroundings const around = surroundings_at(registry, ship->position).value_or(Surroundings{});
         f64 const          speed  = glm::length(flight->velocity);
 
+        // Bodies stand still, so a velocity in the world is one about them.
+        optional<physics::Attractor> const body = physics::attractor_at(registry, ship->position);
+        Atmosphere const* const air = body.has_value() ? registry.try_get<Atmosphere>(body->entity) : nullptr;
+
         // Every dome shows the same directions, so any of them will do.
         auto const           domes = registry.view<ViewScreen const>();
         optional<ViewScreen> dome;
@@ -61,6 +66,11 @@ namespace encke::instruments
             .engines  = glm::length(flight->acceleration) / kGravity,
             .rates    = glm::degrees(flight->spin),
             .assist   = flight->assist,
+            .place       = body.has_value() ? ship->position - body->centre : f64vec3{0.0},
+            .velocity    = body.has_value() ? flight->velocity : f64vec3{0.0},
+            .body_radius = body.has_value() ? body->radius : 0.0,
+            .body_air    = air != nullptr ? air->height : 0.0,
+            .body_pull   = body.has_value() ? body->surface_gravity * body->radius * body->radius : 0.0,
             .bow      = star_angles(sensor->rotation * f64vec3{0.0, 0.0, 1.0}),
             .prograde = speed > config::render().instruments.heading_min_speed
                             ? optional<f64vec3>{glm::conjugate(sensor->rotation) * (flight->velocity / speed)}

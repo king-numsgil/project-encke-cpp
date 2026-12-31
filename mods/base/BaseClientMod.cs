@@ -24,7 +24,7 @@ public sealed class BaseClientMod : IClientMod
         // which page is in the ship's file, in ships/.
         Displays displays = context.Displays;
         displays.Register("flight", new FlightPage());
-        displays.Register("drive", new DrivePage());
+        displays.Register("orbit", new OrbitPage());
         displays.Register("power", new PowerPage());
         displays.Register("standby", new StandbyPage());
 

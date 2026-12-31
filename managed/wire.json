@@ -268,6 +268,15 @@
                 { "name": "pitch_rate", "type": "f64", "doc": "Degrees a second, nose up." },
                 { "name": "yaw_rate", "type": "f64", "doc": "Degrees a second, nose right." },
                 { "name": "roll_rate", "type": "f64", "doc": "Degrees a second, right side down." },
+                { "name": "place_x", "type": "f64", "doc": "Metres from the centre of the body that pulls on the ship, in the world's axes, as are the two after." },
+                { "name": "place_y", "type": "f64", "doc": "See place_x." },
+                { "name": "place_z", "type": "f64", "doc": "See place_x." },
+                { "name": "velocity_x", "type": "f64", "doc": "Metres a second about that body, in the same axes, as are the two after." },
+                { "name": "velocity_y", "type": "f64", "doc": "See velocity_x." },
+                { "name": "velocity_z", "type": "f64", "doc": "See velocity_x." },
+                { "name": "body_radius", "type": "f64", "doc": "That body's, in metres." },
+                { "name": "body_air", "type": "f64", "doc": "The top of its atmosphere over the radius, in metres; 0 without one." },
+                { "name": "body_pull", "type": "f64", "doc": "Its gravitational parameter, m^3/s^2; 0 where nothing pulls, and then the eight before mean nothing." },
                 { "name": "boost", "type": "bool", "doc": "The main drive may go to its boosted thrust." },
                 { "name": "assist", "type": "bool", "doc": "Flight assist is on." }
             ]

@@ -36,11 +36,10 @@
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
         { "op": "capture", "file": "rest.png" },
 
-        // Over to the drive page, on the right, with everything on it moving.
-        { "op": "action", "action": "look", "value": [3, 0], "frames": 60 },
+        // The flight page, in the middle, with everything on it moving.
         { "op": "action", "action": "thrust", "value": [0.6], "frames": 30, "hold": true },
         { "op": "action", "action": "attitude", "value": [0.8, 0.3, -0.5], "frames": 60, "hold": true },
-        { "op": "capture", "file": "drive.png" },
+        { "op": "capture", "file": "thrust.png" },
         { "op": "action", "action": "boost", "hold": true },
         { "op": "action", "action": "thrust", "value": [1], "frames": 30, "hold": true },
         { "op": "capture", "file": "boosted.png" },
@@ -49,7 +48,6 @@
         { "op": "capture", "file": "astern.png" },
 
         // One page on for the left and the right, and two for the centre.
-        { "op": "action", "action": "look", "value": [-3, 0], "frames": 60 },
         { "op": "action", "action": "next_page_left" },
         { "op": "action", "action": "next_page_centre" },
         { "op": "wait" },

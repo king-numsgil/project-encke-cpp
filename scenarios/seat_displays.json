@@ -23,7 +23,7 @@
         { "op": "settle" },
         { "op": "capture", "file": "copilot.png" },
 
-        { "op": "page", "display": "copilot_mfd_left", "page": "base:drive" },
+        { "op": "page", "display": "copilot_mfd_left", "page": "base:power" },
         { "op": "page", "display": "copilot_mfd_right", "page": "base:flight" },
         { "op": "capture", "file": "copilot_changed.png" },
 

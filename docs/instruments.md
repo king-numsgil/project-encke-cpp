@@ -33,10 +33,20 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   gathers `FlightData`, has the mods draw their pages (`docs/mods.md`), draws the
   dome's overlay on its background list and paints each page in a window the
   size of its display.
-- The pages are C#, the game mod's: `flight`, `drive`, `power` and `standby`. The actions
+- The pages are C#, the game mod's: `flight`, `orbit`, `power` and `standby`. The actions
   `next_page_left`, `next_page_centre` and `next_page_right` step the pilot's
   three displays on, while the pilot is in the seat. The dome's overlay is still
   C++.
+- `flight` has a layout for a wide display, with the dial beside the numbers, and one for
+  the narrow ones, with the bars under both. `orbit` has its drawing over the numbers, or
+  beside them.
+- The engine gives pages the ship's place and velocity about the body that pulls on her
+  (`physics::attractor_at`, which gravity goes by too), and `Orbit` in Encke.Api works out
+  the path from those. Bodies stand still, so her velocity in the world is the one about
+  the body; once they move, `gather()` has to take theirs off.
+- The orbit is drawn seen from over its plane, with the ascending node to the right, so
+  that it stays put while the lowest point wanders on an orbit that is nearly round. Under
+  an eccentricity of 1e-4 the page gives no times to the ends and does not mark them.
 - Every display is its own, whichever seat it is at. Two seats are one model, and
   so have screens of the same names: a display in the ship's file has a name of its
   own and says which of the ship's models it is in, and which screen there.
@@ -164,5 +174,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   they are in, or whether they are aboard.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
 - The copilot's control panels, and those at the rear seats, are blank.
-- The drive page's dial ends at 6 g. Boosted at the most neon, she gives more, which
+- Altitude on the flight page is over the nearest body, and the orbit is about the one
+  that pulls. The Moon does not pull yet, so near it they are not the same body.
+- The flight page's dial ends at 6 g. Boosted at the most neon, she gives more, which
   only its figure shows.

@@ -731,6 +731,44 @@ internal unsafe struct ShipData
     /// </summary>
     public double RollRate;
     /// <summary>
+    /// Metres from the centre of the body that pulls on the ship, in the world's axes, as are the
+    /// two after.
+    /// </summary>
+    public double PlaceX;
+    /// <summary>
+    /// See place_x.
+    /// </summary>
+    public double PlaceY;
+    /// <summary>
+    /// See place_x.
+    /// </summary>
+    public double PlaceZ;
+    /// <summary>
+    /// Metres a second about that body, in the same axes, as are the two after.
+    /// </summary>
+    public double VelocityX;
+    /// <summary>
+    /// See velocity_x.
+    /// </summary>
+    public double VelocityY;
+    /// <summary>
+    /// See velocity_x.
+    /// </summary>
+    public double VelocityZ;
+    /// <summary>
+    /// That body's, in metres.
+    /// </summary>
+    public double BodyRadius;
+    /// <summary>
+    /// The top of its atmosphere over the radius, in metres; 0 without one.
+    /// </summary>
+    public double BodyAir;
+    /// <summary>
+    /// Its gravitational parameter, m^3/s^2; 0 where nothing pulls, and then the eight before mean
+    /// nothing.
+    /// </summary>
+    public double BodyPull;
+    /// <summary>
     /// The main drive may go to its boosted thrust.
     /// </summary>
     public bool Boost;
@@ -1278,7 +1316,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x2ebe0bedefede32f;
+    public const ulong Version = 0x00e0d22452a34e61;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1477,7 +1515,7 @@ internal static unsafe class WireLayout
         {
             ShipData value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipData)", Unsafe.SizeOf<ShipData>(), 72);
+            Expect(errors, "sizeof(ShipData)", Unsafe.SizeOf<ShipData>(), 144);
             Expect(errors, "ShipData.Altitude", (byte*)&value.Altitude - start, 0);
             Expect(errors, "ShipData.Speed", (byte*)&value.Speed - start, 8);
             Expect(errors, "ShipData.VerticalSpeed", (byte*)&value.VerticalSpeed - start, 16);
@@ -1486,8 +1524,17 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipData.PitchRate", (byte*)&value.PitchRate - start, 40);
             Expect(errors, "ShipData.YawRate", (byte*)&value.YawRate - start, 48);
             Expect(errors, "ShipData.RollRate", (byte*)&value.RollRate - start, 56);
-            Expect(errors, "ShipData.Boost", (byte*)&value.Boost - start, 64);
-            Expect(errors, "ShipData.Assist", (byte*)&value.Assist - start, 65);
+            Expect(errors, "ShipData.PlaceX", (byte*)&value.PlaceX - start, 64);
+            Expect(errors, "ShipData.PlaceY", (byte*)&value.PlaceY - start, 72);
+            Expect(errors, "ShipData.PlaceZ", (byte*)&value.PlaceZ - start, 80);
+            Expect(errors, "ShipData.VelocityX", (byte*)&value.VelocityX - start, 88);
+            Expect(errors, "ShipData.VelocityY", (byte*)&value.VelocityY - start, 96);
+            Expect(errors, "ShipData.VelocityZ", (byte*)&value.VelocityZ - start, 104);
+            Expect(errors, "ShipData.BodyRadius", (byte*)&value.BodyRadius - start, 112);
+            Expect(errors, "ShipData.BodyAir", (byte*)&value.BodyAir - start, 120);
+            Expect(errors, "ShipData.BodyPull", (byte*)&value.BodyPull - start, 128);
+            Expect(errors, "ShipData.Boost", (byte*)&value.Boost - start, 136);
+            Expect(errors, "ShipData.Assist", (byte*)&value.Assist - start, 137);
         }
         {
             ShipStep value = default;

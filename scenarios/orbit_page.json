@@ -1,0 +1,71 @@
+// The orbit page through all it can say, flown there on the torch: the circle she starts
+// on, a path that comes down, a stretched one, and one that leaves the Earth. The orbit is
+// held, so only her velocity changes, and with it the path she would take.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // The torch, from cold and dark: flight.json says what each is for.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
+        { "op": "knob", "knob": "bank_3", "to": "COOL" },
+        { "op": "knob", "knob": "bank_4", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "A" },
+        { "op": "knob", "knob": "bank_3", "to": "A" },
+        { "op": "knob", "knob": "bank_4", "to": "B" },
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "knob", "knob": "loop_2", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "knob", "knob": "pump_4", "to": "ON" },
+        { "op": "knob", "knob": "torch_power", "to": "A" },
+        { "op": "knob", "knob": "nozzle_field", "to": "ON" },
+        { "op": "knob", "knob": "pellet_feed", "to": "ON" },
+        { "op": "knob", "knob": "drivers", "to": "WARM" },
+        { "op": "knob", "knob": "ignite", "to": "ON" },
+        { "op": "knob", "knob": "tap", "to": "ON" },
+        { "op": "wait", "frames": 660 },
+        { "op": "look", "left": -18, "up": -30 },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "capture", "file": "circle.png" },
+
+        // On the wide display too, where the numbers are beside the drawing.
+        { "op": "page", "display": "pilot_mfd_centre", "page": "base:orbit" },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "wide.png" },
+        { "op": "look", "left": -18, "up": -30 },
+
+        // Half round, and back on the engine until the path meets the ground. The turn's
+        // frames go by half_turn_seconds, as in flight.json.
+        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 450 },
+        { "op": "wait", "frames": 460 },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 600 },
+        { "op": "capture", "file": "in_air.png" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 600 },
+        { "op": "capture", "file": "impact.png" },
+
+        // About again, and forward, boosted and with every pump: past the circle, and on
+        // until she leaves.
+        { "op": "knob", "knob": "pump_2", "to": "ON" },
+        { "op": "knob", "knob": "pump_3", "to": "ON" },
+        { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 450 },
+        { "op": "wait", "frames": 460 },
+        { "op": "action", "action": "boost", "hold": true },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 1800 },
+        { "op": "capture", "file": "stretched.png" },
+        // With all the neon it takes, 9 g, and three quarters of a minute are enough.
+        { "op": "knob", "knob": "doping_ratio", "to": "800" },
+        { "op": "knob", "knob": "doping", "to": "MANUAL" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 2700 },
+        { "op": "capture", "file": "escape.png" },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "capture", "file": "escape_wide.png" }
+    ]
+}

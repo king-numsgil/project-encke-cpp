@@ -72,7 +72,7 @@ internal sealed class SpeedPage : IDisplayPage
     // to the lower right.
     private const float From = -120;
     private const float To = 120;
-    private const double FullScale = 1000;
+    private const double FullScale = 10000;
 
     private static readonly Colour Dim = new(70, 90, 100);
     private static readonly Colour Bright = new(255, 200, 80);
@@ -93,6 +93,14 @@ internal sealed class SpeedPage : IDisplayPage
         // Figures use the held ones, which change slowly enough to read.
         canvas.Text(x, y - 40, $"{ship.Held.Speed:F1}", 80, Bright, TextAlign.Centre);
         canvas.Text(x, y + 50, "m/s", 40, Dim, TextAlign.Centre);
+
+        // The orbit is there wherever something pulls on her. Its distances are from
+        // the planet's centre.
+        if (ship.Held.Orbit is { } orbit)
+        {
+            double lowest = orbit.Periapsis - ship.Held.BodyRadius;
+            canvas.Text(x, y + 130, $"lowest {lowest / 1000:F1} km", 36, Dim, TextAlign.Centre);
+        }
     }
 }
 ```
@@ -127,6 +135,13 @@ keyboard.
 needles. `Held` is taken ten times a second, for figures: a number that changes
 sixty times a second is a blur. `ShipReadings` has speed, altitude, throttle, turn
 rates and the rest; your editor shows each one's unit.
+
+`ShipReadings.Orbit` is the path she takes with her engines off: how low and how high it
+goes, how long until each, its period and its tilt. It is null where nothing pulls on her.
+`DistanceAt` gives the points to draw it from; the game's `OrbitPage.cs` does that. It is
+worked out each time you ask, so ask once in a `Draw`. For anything else that falls,
+`Orbit.From` makes one of a place and a velocity about a planet's centre. On an orbit that
+is all but round, the lowest and the highest point mean little, and jump about.
 
 The game's own pages, in `mods/base/Pages`, are drawn with nothing but this.
 

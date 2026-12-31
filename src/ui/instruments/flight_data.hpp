@@ -24,6 +24,14 @@ namespace encke::instruments
         f64vec3 rates{0.0};       // pitch, yaw, roll: up, right, right side down; degrees a second
         bool    assist = true;
 
+        // The body that pulls on the ship, and how she goes about it: from its
+        // centre, in axes that do not turn, metres and m/s. No pull, none.
+        f64vec3 place{0.0};
+        f64vec3 velocity{0.0};
+        f64     body_radius = 0.0;
+        f64     body_air    = 0.0;   // the top of its atmosphere over the radius
+        f64     body_pull   = 0.0;   // its gravitational parameter, m^3/s^2
+
         StarAngles bow;           // where it points
 
         // Where the ship is heading, unit, in the sensor's frame; nullopt
