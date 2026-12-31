@@ -419,6 +419,7 @@ namespace encke
             // After the drain, which adds finished collision chunks; before
             // Scene::update, which composes the Transforms it writes. A
             // scenario steps once a frame, so its runs match.
+            physics_.hold_orbits(scripted && !run_orbits_);
             physics_.update(scene_.registry, pool_, delta, scripted);
 
             autosave(delta);

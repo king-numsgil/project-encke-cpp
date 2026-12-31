@@ -320,7 +320,7 @@ namespace encke::physics
             flight.assist       = ship.assist;
 
             f64vec3 const none{0.0};
-            if (ship.velocity == none && ship.spin == none && ship.acceleration == none)
+            if (still(ship.velocity) && ship.spin == none && ship.acceleration == none)
             {
                 ++still_ships;
             }

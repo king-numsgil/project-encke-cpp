@@ -1,7 +1,7 @@
 // The space scene, flown from the pilot's seat by actions, as the stick would.
-// The ship starts at rest 400 km up, nose on the horizon. Only the first
-// settle can pass: once the ship has moved it never stands dead still again.
-// Each action counts frames, and physics steps once a frame, so the captures
+// The ship starts in orbit 400 km up, nose on the horizon, and the orbit is held:
+// the Earth stands still, whatever her speed. A settle passes whenever she neither
+// burns nor turns. Each action counts frames, and physics steps once a frame, so the captures
 // after it are the same on every run. The camera rides with the ship, and its
 // poses are in the ship's frame, +Y the bow.
 {
@@ -81,9 +81,10 @@
         { "op": "action", "action": "thrust", "value": [1], "frames": 600 },
         { "op": "capture", "file": "burned.png" },
 
-        // Nose down 16 degrees off its heading, so the prograde marker stands
-        // over the crosshair; then half round, to the retrograde one.
-        { "op": "action", "action": "attitude", "value": [0, -1, 0], "frames": 135 },
+        // Nose down 3 degrees, so the prograde marker stands 16 over the
+        // crosshair; then half round, to the retrograde one. They go by the
+        // orbit, which the burn has turned by little.
+        { "op": "action", "action": "attitude", "value": [0, -1, 0], "frames": 58 },
         { "op": "wait", "frames": 145 },
         { "op": "capture", "file": "prograde.png" },
         { "op": "action", "action": "attitude", "value": [0, 1, 0], "frames": 450 },

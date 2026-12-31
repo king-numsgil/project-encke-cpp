@@ -59,6 +59,9 @@ next `sim_start`, so a file that cannot be loaded leaves the game that runs alon
   was saved value by value, along the type it is read into. A value that does not read costs that
   value, never the list it is in. What is new in an item of a list takes the default in the
   type. An array that must keep its length is marked `[FixedCount]`.
+- **Format 2** came with gravity. The step to it (`SaveUpgrades.IntoOrbit`) gives every ship near
+  the Earth or the Moon the velocity of a circular orbit, going east, besides what she had. A step has
+  the figures of its time written in, and does not ask the game of today for them.
 - **`SaveDocument` and what is in it** are the API's, and `SaveJson.Format` is their number. Raise
   it with any change there, a new section included, and add a step to `SaveJson.Upgrades` that
   makes the last format into the new one. A file goes through every step since its own. An older

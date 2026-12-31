@@ -296,6 +296,12 @@ public sealed class ShipbuildingTests : IDisposable
         ShipId ship = Assert.Single(SceneBuilder.Build(game, space).Ships).Id;
         Assert.Equal(new ShipId(1), ship);
 
+        // In low orbit, and level: going neither up nor down.
+        ShipState start = space.Placed[0].State;
+        Vec3 up = start.Pose.Position - new Vec3(1000000, -6121000, -700000);
+        Assert.InRange(start.Velocity.Length, 7672, 7673);
+        Assert.InRange((start.Velocity.X * up.X + start.Velocity.Y * up.Y + start.Velocity.Z * up.Z) / up.Length, -1e-6, 1e-6);
+
         // There is no engine here, and so no ground.
         string message = Assert.Throws<InvalidDataException>(() => SceneBuilder.Build(game, new SimWorld("field"))).Message;
         Assert.Contains("scenes/field.json: ships, \"torchship\"", message);

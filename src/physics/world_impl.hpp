@@ -79,6 +79,9 @@ namespace encke::physics
         // while the world's frame stands still.
         entt::entity cube_owner = entt::null;
 
+        // PhysicsWorld::hold_orbits, as of the last update.
+        bool orbits_held = false;
+
         // Scratch for fly_ships(): the ships being decided on, and each one's
         // entity.
         vector<ShipStep>     flying;
@@ -131,6 +134,10 @@ namespace encke::physics
         // -- cube.cpp --
 
         bool cube() const { return cube_owner != entt::null; }
+
+        // Whether a velocity in the world is that of standing still, in the
+        // cube if there is one.
+        bool still(f64vec3 const& velocity) const { return velocity - world().velocity == f64vec3{0.0}; }
 
         // Of a body in the world's space, in Jolt or outside the cube.
         Motion motion(RigidBody const& rigid) const;

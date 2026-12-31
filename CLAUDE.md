@@ -64,7 +64,7 @@ The test scene is a floor flattened into the ground 930 km from the north
 pole, with props, lamps, the Khronos helmet on a table, and the torchship
 standing on its tail beside the field. That scene and its terrain are parked
 behind `--scene field`; the engine starts in `--scene space`, the Vera Rubin
-floating 400 km over a plain sphere of an Earth, flown from its seat. She is to
+in orbit 400 km over a plain sphere of an Earth, flown from its seat. She is to
 replace the torchship, a prototype. The game's mod puts the ships in both, and
 everything else in space.
 Scenarios get the field unless they set `"scene": "space"`.
@@ -265,8 +265,9 @@ game mod's scenes to put in the field or in space, and may differ between files.
   reproducible where `walk` is.
 - Positions are in the test scene's frame: metres from the middle of the
   floor, +Y its up. In the space scene the camera rides the ship and its
-  poses are in the ship's frame, +Y the bow; `settle` passes there only
-  before the ship first moves.
+  poses are in the ship's frame, +Y the bow. A scenario holds her orbit, so the
+  Earth stands still under her while speeds read as in orbit; `"orbits": true`
+  lets it go, and no `settle` passes after that, nor while she burns or turns.
 - Two runs of a scenario are byte-identical; keep it that way. The one
   known exception is `debug_views/cluster_heat.png`, which shows the frame
   stats, which are timings. A capture that changes with the machine's load

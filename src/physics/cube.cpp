@@ -62,8 +62,11 @@ namespace encke::physics
     f64vec3 PhysicsWorld::Impl::pull(entt::registry const& registry, f64vec3 const& point,
                                      f64vec3 const& on_owner) const
     {
-        f64vec3 const g = gravity_at(registry, point);
-        return cube() ? g - on_owner : g;
+        if (!cube())
+        {
+            return gravity_at(registry, point);
+        }
+        return orbits_held ? f64vec3{0.0} : gravity_at(registry, point) - on_owner;
     }
 
     void PhysicsWorld::Impl::in_vacuum(JPH::BodyCreationSettings& settings)
@@ -147,7 +150,7 @@ namespace encke::physics
         Space& space = world();
 
         Rail          rail{.position = space.position, .velocity = space.velocity};
-        f64vec3 const fallen = advance(registry, rail, dt);
+        f64vec3 const fallen = orbits_held ? f64vec3{0.0} : advance(registry, rail, dt);
         space.position       = rail.position;
         space.velocity       = rail.velocity;
         for (size_t index = 1; index < spaces.size(); ++index)
@@ -203,7 +206,16 @@ namespace encke::physics
                 // Its centre of mass falls, and the rest turns about that.
                 f64vec3 const middle = glm::conjugate(now.rotation) * (now.centre - now.position);
                 Rail          rail{.position = now.centre, .velocity = now.velocity};
-                f64vec3 const fallen = advance(registry, rail, dt);
+                f64vec3       fallen{0.0};
+                if (orbits_held)
+                {
+                    // Only what it moves by past the cube.
+                    rail.position += (rail.velocity - world().velocity) * dt;
+                }
+                else
+                {
+                    fallen = advance(registry, rail, dt);
+                }
                 if (Space* const ship = find(entity))
                 {
                     ship->fallen = fallen;
@@ -239,7 +251,7 @@ namespace encke::physics
                 log::info("physics: something left the cube");
                 continue;
             }
-            if (!registry.all_of<ShipFlight>(entity) && now.velocity == f64vec3{0.0} && now.spin == f64vec3{0.0})
+            if (!registry.all_of<ShipFlight>(entity) && still(now.velocity) && now.spin == f64vec3{0.0})
             {
                 ++still_loose;
             }

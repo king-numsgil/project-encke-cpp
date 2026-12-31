@@ -1,4 +1,4 @@
-// What is in the world as the game begins in space: the Vera Rubin at rest 400 km
+// What is in the world as the game begins in space: the Vera Rubin in orbit 400 km
 // over a plain Earth. Every key is in World/SceneFile.cs.
 //
 // Everything has a name, for other entries and for patches to find it by.
@@ -12,9 +12,9 @@
             "at": [1000000, -6121000, -700000],
             "radius": 6371000,
 
-            // m/s^2. It pulls on nothing, so that the ship floats where it is
-            // left, until there are orbits to put it in.
-            "surface_gravity": 0,
+            // m/s^2 at the radius: the Earth's as a whole, 3.986e14 m^3/s^2, over
+            // this one's radius squared.
+            "surface_gravity": 9.82,
 
             // One colour, sRGB, without terrain.
             "colour": [0.22, 0.33, 0.42],
@@ -49,6 +49,9 @@
             // and as far north of that as it gets. Metres between centres.
             "around": { "body": "earth", "latitude": 24.815863057187695, "longitude": 61.278629166999515, "distance": 384400000 },
             "radius": 1737400,
+
+            // It pulls on nothing until ships can pass from the Earth's sphere of
+            // influence into its own. It does not go round the Earth yet either.
             "surface_gravity": 0,
             "colour": [0.36, 0.35, 0.33],
             "roughness": 0.95,
@@ -79,14 +82,17 @@
 
             // Facing east, the nose down on the horizon, which from here is 20
             // degrees under level. "heading" is degrees from north by way of
-            // east, "pitch" above the level.
+            // east, "pitch" above the level. "course" is the way it goes, as a
+            // heading, in a circular orbit: 7.67 km/s, and once round in 92 minutes.
+            // Without it the ship would be at rest, and drop.
             "over": {
                 "body": "earth",
                 "latitude": 62.03211369774729,
                 "longitude": -34.37746770784939,
                 "altitude": 400000,
                 "heading": 90,
-                "pitch": -20
+                "pitch": -20,
+                "course": 90
             }
         }
     }

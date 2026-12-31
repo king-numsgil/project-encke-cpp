@@ -6,7 +6,7 @@
         "earth": {
             "at": [1000000, -6121000, -700000],
             "radius": 6371000,
-            "surface_gravity": 0,
+            "surface_gravity": 9.82,
             "colour": [0.22, 0.33, 0.42],
             "roughness": 0.9,
             "sky_fill": 0.1,
@@ -45,7 +45,8 @@
                 "longitude": -34.37746770784939,
                 "altitude": 400000,
                 "heading": 90,
-                "pitch": 90
+                "pitch": 90,
+                "course": 90
             }
         }
     }

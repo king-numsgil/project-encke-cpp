@@ -346,10 +346,10 @@ somewhere to go, is now 8 and 9.
    that coasts comes round after 92 minutes to where the formula says, and
    `flight.json` differs only as explained. In order:
    - the cube, the rails and the clock. *The cube and the ships' rails are built; see
-     `docs/physics.md`. Gravity stays off in the space scene until saves and scenarios
-     are ready for it. Rails for planets and moons, and the clock those need, are left.*
+     `docs/physics.md`. Rails for planets and moons, and the clock those need, are left;
+     nothing asks for them before the Moon in step 9.*
    - saves, whose ships at rest are put into a circular orbit, and scenarios, which
-     hold the orbits' clock unless a step lets it go;
+     hold the orbits unless a step lets them go. *Built, and gravity is on;*
    - the orbit page, and the drive page folded into the flight page.
 9. **Somewhere to go.** The Moon and changing spheres of influence, then a station
    and docking, then the GDD's travel.

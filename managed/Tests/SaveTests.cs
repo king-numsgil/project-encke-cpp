@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Encke.Base.Drive;
 
@@ -217,6 +218,33 @@ public class SaveJsonTests
         var last = new JsonObject { ["format"] = 3 };
         SaveJson.Upgrade(last, 3, steps);
         Assert.False(last.ContainsKey("count"));
+    }
+
+    [Fact]
+    public void AShipThatHungOverTheEarthIsPutInOrbit()
+    {
+        var save = (JsonObject)JsonNode.Parse("""
+            {
+                "format": 1,
+                "ships": [
+                    { "position": [7771000, -6121000, -700000], "velocity": [1, 2, 3], "near": { "body": "base:earth", "at": [1000000, -6121000, -700000] } },
+                    { "position": [1000000, 650000, -700000], "velocity": [0, 0, 0], "near": { "body": "base:earth", "at": [1000000, -6121000, -700000] } },
+                    { "position": [7e6, 0, 0], "velocity": [0, 0, 0], "near": { "body": "other:mars", "at": [0, 0, 0] } },
+                    { "position": [7e6, 0, 0], "velocity": [0, 0, 0], "near": null }
+                ]
+            }
+            """)!;
+        SaveJson.Upgrade(save, 1, [SaveUpgrades.IntoOrbit]);
+        Vec3 Velocity(int ship) => save["ships"]![ship]!["velocity"].Deserialize<Vec3>(SaveJson.Options);
+
+        // 400 km up on the equator at +X, east is -Z.
+        Assert.Equal((1.0, 2.0), (Velocity(0).X, Velocity(0).Y));
+        Assert.InRange(Velocity(0).Z, 3 - 7673, 3 - 7672);
+        Assert.InRange(Velocity(1).Length, 7672, 7673);
+        Assert.Equal(0, Velocity(1).Y);
+        Assert.Equal(default, Velocity(2));
+        Assert.Equal(default, Velocity(3));
+        Assert.Equal(2, (int)save["format"]!);
     }
 
     [Fact]

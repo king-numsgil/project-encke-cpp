@@ -387,6 +387,8 @@ namespace encke::physics
             return;
         }
 
+        impl_->orbits_held = hold_orbits_;
+
         f64 const           margin    = config::physics().collision_margin;
         CollisionGround&    collision = impl_->ground;
         JPH::BodyInterface& bodies    = impl_->world().system->GetBodyInterface();
@@ -519,7 +521,9 @@ namespace encke::physics
                        impl_->character_across.IsNearZero(0.0f);
         }
 
-        return standing && impl_->held == 0 && impl_->ground.building() == 0 && impl_->awake_bodies() == 0;
+        bool const going = impl_->cube() && !impl_->orbits_held && impl_->world().velocity != f64vec3{0.0};
+
+        return standing && !going && impl_->held == 0 &&impl_->ground.building() == 0 && impl_->awake_bodies() == 0;
     }
 
     u32 PhysicsWorld::bodies() const

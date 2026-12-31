@@ -39,7 +39,7 @@ public sealed record SceneBody(
 /// <param name="Flown">Whether it flies. If not, it is an object that can stand on the ground.</param>
 /// <param name="Over">Somewhere over a body.</param>
 /// <param name="OnGround">Or standing on the scene's ground: metres in the scene's frame, Y over the ground.</param>
-/// <param name="Velocity">In metres a second and the world's frame; still if left out.</param>
+/// <param name="Velocity">In metres a second and the world's frame, besides that of an orbit; none if left out.</param>
 public sealed record SceneShip(
     string Loadout, uint Player, bool Flown, OverBody? Over = null, Vec3? OnGround = null, Vec3 Velocity = default);
 
@@ -57,4 +57,8 @@ public sealed record AroundBody(string Body, double Latitude, double Longitude, 
 /// <param name="Altitude">In metres, over its radius.</param>
 /// <param name="Heading">Where the bow points: degrees from north, by way of east.</param>
 /// <param name="Pitch">How far it points above the level, in degrees; below it is negative.</param>
-public sealed record OverBody(string Body, double Latitude, double Longitude, double Altitude, double Heading, double Pitch);
+/// <param name="Course">
+/// Puts it in a circular orbit, going this way whichever way it points: degrees from north,
+/// by way of east. Left out, it is at rest, and falls if the body pulls.
+/// </param>
+public sealed record OverBody(string Body, double Latitude, double Longitude, double Altitude, double Heading, double Pitch, double? Course = null);

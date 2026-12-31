@@ -152,8 +152,11 @@ namespace encke::scenario
     TEST_CASE("the scene is a startup setting, and the seat a movement", "[scenario]")
     {
         optional<Scenario> const scenario =
-            parse(R"({ "settings": { "scene": "space", "movement": "seat" }, "steps": [] })", "test");
+            parse(R"({ "settings": { "scene": "space", "movement": "seat" },
+                       "steps": [{ "op": "set", "orbits": true }] })", "test");
         REQUIRE(scenario.has_value());
+        CHECK_FALSE(scenario->settings.orbits.has_value());
+        CHECK(std::get<Settings>(scenario->steps[0]).orbits == true);
         CHECK(scenario->settings.scene == SceneKind::Space);
         CHECK(scenario->settings.movement == Movement::Seat);
 

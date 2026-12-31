@@ -1,0 +1,32 @@
+// The Vera Rubin going round the Earth. Every other scenario holds her orbit; this one
+// lets it go once all has loaded, so the frames after that are what counts, and no
+// settle passes again. She makes 128 m in each.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // Enough power for the dome: flight.json says why it takes so long.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+        { "op": "wait", "frames": 60 },
+        { "op": "settle" },
+        { "op": "capture", "file": "held.png" },
+
+        // Half a minute on, 230 km further. She does not turn as she goes round, so the
+        // horizon has sunk by two degrees, and prograde with it. Her speed is the same.
+        { "op": "set", "orbits": true },
+        { "op": "wait", "frames": 1800 },
+        { "op": "capture", "file": "coasting.png" },
+
+        // From beside her, for the shadows and TAA of a ship this fast.
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [-35, 0, -40], "target": [0, 16, 0], "up": [0, 0, -1] },
+        { "op": "wait", "frames": 60 },
+        { "op": "capture", "file": "outside.png" }
+    ]
+}

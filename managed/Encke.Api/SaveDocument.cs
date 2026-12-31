@@ -49,7 +49,7 @@ internal static class SaveJson
     /// What <see cref="SaveDocument"/> looks like. Raise it with any change there, and add to
     /// <see cref="Upgrades"/>. A higher number than this is not read.
     /// </summary>
-    public const int Format = 1;
+    public const int Format = 2;
 
     /// <summary>For the file and for what mods put in it. Numbers read back as the same bits.</summary>
     public static JsonSerializerOptions Options { get; } = new()
@@ -67,7 +67,7 @@ internal static class SaveJson
     /// What makes a file of one format into the next: the first from 1 to 2, the second from 2
     /// to 3. One is added with every change of <see cref="Format"/>, and none ever goes.
     /// </summary>
-    public static IReadOnlyList<Action<JsonObject>> Upgrades { get; } = [];
+    public static IReadOnlyList<Action<JsonObject>> Upgrades { get; } = [SaveUpgrades.IntoOrbit];
 
     /// <summary>Brings a file up to the format after the last step.</summary>
     /// <param name="save">The file, changed in place.</param>

@@ -184,13 +184,13 @@ octree is never updated, so nothing is meshed, baked or loaded for it.
 `Scene::build_space` makes nothing but the unit meshes. What is there comes from the
 game, in `mods/base/scenes/space.json`, through `Scene::add_star`, `add_body` and
 `add_ship` (`render/scene_game.cpp`; `docs/mods.md` has the way there): the Vera Rubin
-at rest 400 km up, nose on the horizon, over an Earth that is one finely tessellated
+in a circular orbit 400 km up, nose on the horizon, over an Earth that is one finely tessellated
 sphere of a flat colour under its atmosphere, with the Moon and the Sun as the field
-has them. Nothing pulls on anything. `origin()` and `rotation()` are the ship's pose
+has them. Only the Earth pulls, and only ships and what is loose move. `origin()` and `rotation()` are the ship's pose
 at the start. The camera is a child of the ship. `scenarios/flight.json`; flying is
 in `docs/physics.md`.
 
-Bodies a scenario spawns there stand still in the world.
+Bodies a scenario spawns there are at rest in the ship's cube (`docs/physics.md`).
 
 ### The field
 

@@ -29,7 +29,16 @@ public sealed record StarPlan(Vec3 Position, double LuminousIntensity, Vec3 Colo
 /// <param name="Atmosphere">Its air, or null for none.</param>
 public sealed record BodyPlan(
     Vec3 Position, double Radius, double SurfaceGravity, Vec3 Colour, double Roughness, double SkyFill, int Segments,
-    AtmospherePlan? Atmosphere = null);
+    AtmospherePlan? Atmosphere = null)
+{
+    /// <summary>
+    /// How fast something goes round it in a circle, in metres a second. Give a ship this,
+    /// level with the ground, and she stays at her altitude; at rest she falls.
+    /// </summary>
+    /// <param name="distance">From its centre, in metres, over 0.</param>
+    /// <returns>The speed, or 0 around a body that pulls on nothing.</returns>
+    public double CircularSpeed(double distance) => Math.Sqrt(SurfaceGravity * Radius * Radius / distance);
+}
 
 /// <summary>
 /// The air over a body, after Hillaire's 2020 model. Distances are in metres and

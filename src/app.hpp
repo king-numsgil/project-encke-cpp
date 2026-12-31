@@ -428,6 +428,9 @@ namespace encke
         // the wireframe (F4) is the renderer's. Rebuilt every frame.
         bool       show_collision_ = false;
         bool       show_octree_    = false;
+
+        // Whether orbits go on under a scenario; without one they always do.
+        bool run_orbits_ = false;
         DebugLines debug_lines_;
 
         // Wall-clock stamp of the previous completed frame, for frame time.

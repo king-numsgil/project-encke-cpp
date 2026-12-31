@@ -202,6 +202,47 @@ namespace encke::physics
         CHECK(apart.x - 5010.0 + 10.0 > 10.0);
     }
 
+    TEST_CASE("held, an orbit waits, and goes on as it was", "[physics][cube]")
+    {
+        World              world;
+        f64 const          mu     = add_planet(world.registry, 6.371e6);
+        f64 const          radius = 6.771e6;
+        f64vec3 const      start  = kCentre + f64vec3{radius, -10.0, 0.0};
+        f64vec3 const      velocity{0.0, 0.0, std::sqrt(mu / radius)};
+        entt::entity const ship = add_ship(world.registry, 1, start, velocity);
+        world.registry.emplace<CubeOwner>(ship);
+        world.start();
+        // Loose, 3 km over her: it would drift off in an orbit of its own.
+        entt::entity const crate = world.add_box(start + f64vec3{3000.0, 0.0, 0.0}, 1.0f);
+
+        world.physics.hold_orbits(true);
+        world.run(300);
+        CHECK(world.physics.idle());
+        CHECK(world.registry.get<RigidBody>(ship).position == start);
+        CHECK(world.registry.get<ShipFlight>(ship).velocity == velocity);
+        CHECK(world.registry.get<RigidBody>(crate).position == start + f64vec3{3000.0, 0.0, 0.0});
+
+        // Burning, she gets faster and stays; stopped, all is still again.
+        world.physics.set_flight([](span<ShipStep> ships, u64, f64) {
+            ships[0].acceleration = f64vec3{0.0, 9.81, 0.0};
+        });
+        world.run(60);
+        CHECK_FALSE(world.physics.idle());
+        world.physics.set_flight({});
+        world.run(1);
+        f64vec3 const burned = world.registry.get<ShipFlight>(ship).velocity;
+        CHECK(std::abs(burned.y - 9.81) < 1e-3);
+        CHECK(burned.z == velocity.z);
+        CHECK(glm::length(world.registry.get<RigidBody>(ship).position - start) < 0.2);
+
+        world.physics.hold_orbits(false);
+        world.run(1);
+        CHECK_FALSE(world.physics.idle());
+        world.run(59);
+        f64 const along = world.registry.get<RigidBody>(ship).position.z - start.z;
+        CHECK(std::abs(along - velocity.z) < 1.0);
+    }
+
     TEST_CASE("a burning ship keeps pushing what is at her bow", "[physics][cube]")
     {
         World              world;

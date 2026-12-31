@@ -201,11 +201,18 @@ only what differs from it.
   face it is put back, by entity order. A flown ship is still flown out there.
 - In the cube there is no drag and no sleep. What stands dead still does not keep the world
   from being idle (`still_loose`).
+- A scenario **holds the orbits** (`hold_orbits`) unless its `orbits` setting lets them go:
+  a settle takes another number of frames on every run, and at 128 m a frame no capture
+  would match. Held, nothing falls and no rail moves on. Velocities stay what they are and thrust
+  changes them, so displays read as in orbit, and in the cube things still move about one
+  another. The world is idle once all in the cube is at rest in it; with the orbits
+  going it never is.
 - `RigidBody::position` is in the world for whatever is not aboard, in the cube as well, and
   `Impl::motion` has how a body moves in the world, in Jolt or not.
 
 `tests/physics/cube_test.cpp` sends a rail and a ship once round against Kepler's period,
 with a crate loose aboard, and passes one ship through another's cube.
+`scenarios/orbit.json` lets the Vera Rubin go round for half a minute.
 
 ## Flying a ship
 
@@ -249,12 +256,11 @@ may use the controls, which other mods may then change (`docs/mods.md`), and
 - **Jolt's defaults stop a spaceship.** A body is clamped at 500 m/s, loses
   5% of its velocity and spin a second to damping, and is put to sleep, its
   velocity zeroed, under 3 cm/s. A flown ship's body turns all three off
-  (`make_ship_body`). It never sleeps, so `idle()` leaves out one that is dead
-  still and asked nothing (`still_ships`): a scenario can settle before the
-  ship first moves, and not after.
-- Nothing pulls on the ship yet: the space scene's bodies have no surface gravity
-  until saves and scenarios can take a ship that is in orbit (`docs/roadmap.md`, step 8). Aboard it is weightless but for the ship's own
-  acceleration, as any `ShipSpace` is.
+  (`make_ship_body`). It never sleeps, so `idle()` leaves out one that stands
+  dead still in the cube and is asked nothing (`still_ships`).
+- A new game begins on a circular orbit 400 km up (`course` in `scenes/space.json`):
+  7.67 km/s, once round in 92 minutes. Only the Earth pulls. A ship that comes down goes
+  through it. Aboard it is weightless but for the ship's own acceleration.
 
 ## The walking character
 

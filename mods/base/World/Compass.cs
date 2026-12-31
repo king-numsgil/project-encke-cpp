@@ -27,6 +27,14 @@ public readonly struct Compass
     /// <summary>Along the ground, the way the globe turns.</summary>
     public Vec3 East { get; }
 
+    /// <summary>A direction along the ground, of length 1.</summary>
+    /// <param name="heading">Degrees from north, by way of east.</param>
+    public Vec3 Level(double heading)
+    {
+        (double sin, double cos) = Math.SinCos(heading * (Math.PI / 180));
+        return North * cos + East * sin;
+    }
+
     /// <summary>
     /// How a ship is turned there, its pilot's head up: from the ship's frame,
     /// whose bow is +Y and whose pilot has -Z overhead, into the world's.
@@ -35,9 +43,8 @@ public readonly struct Compass
     /// <param name="pitch">How far above the level, in degrees.</param>
     public Quat Facing(double heading, double pitch)
     {
-        (double sinHeading, double cosHeading) = Math.SinCos(heading * (Math.PI / 180));
         (double sinPitch, double cosPitch) = Math.SinCos(pitch * (Math.PI / 180));
-        Vec3 level = North * cosHeading + East * sinHeading;
+        Vec3 level = Level(heading);
         Vec3 bow = level * cosPitch + Up * sinPitch;
         Vec3 back = level * sinPitch - Up * cosPitch;
         return Quat.FromAxes(Vec3.Cross(bow, back), bow, back);

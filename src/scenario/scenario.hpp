@@ -46,6 +46,13 @@ namespace encke::scenario
         // flying.
         optional<Movement> movement;
 
+        // Lets what is in space go along its orbit. A scenario holds it, since a
+        // `settle` takes another number of frames on every run and a ship in low
+        // orbit makes 128 m a frame: velocities are there, and thrust changes
+        // them, but the Earth stands still under her. Turned on, no `settle`
+        // passes, and frames count from there.
+        optional<bool> orbits;
+
         // Startup only: the scene to build. A scenario's is the field unless
         // this says otherwise.
         optional<SceneKind> scene;

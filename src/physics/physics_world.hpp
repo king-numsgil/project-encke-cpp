@@ -77,6 +77,12 @@ namespace encke::physics
         // now on. Without one they coast. Kept by rebuild().
         void set_flight(Flight flight) { flight_ = std::move(flight); }
 
+        // Holds everything in space where its rail has it, for a scenario to wait
+        // without a ship going round the Earth meanwhile. Nothing falls and
+        // nothing coasts, but velocities stay, thrust changes them, and in the
+        // cube things move about one another as ever. Kept by rebuild().
+        void hold_orbits(bool hold) { hold_orbits_ = hold; }
+
         // A dynamic box on `entity`, which must be a root with a Transform:
         // its size is the Transform's scale, its pose the Transform's. Held
         // until the ground around it is built.
@@ -143,7 +149,8 @@ namespace encke::physics
         f64vec3 up_at(entt::registry const& registry, f64vec3 const& point) const;
 
         // Nothing held, no ground being built, every body asleep, and the
-        // character, if there is one, standing still.
+        // character, if there is one, standing still. In space, everything in
+        // the cube at rest in it, and the cube itself not going anywhere.
         bool idle() const;
 
         u32 bodies() const;
@@ -184,5 +191,6 @@ namespace encke::physics
         struct Impl;
         std::unique_ptr<Impl> impl_;
         Flight                flight_;
+        bool                  hold_orbits_ = false;
     };
 }

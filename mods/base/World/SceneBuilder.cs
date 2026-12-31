@@ -128,11 +128,17 @@ public static class SceneBuilder
             }
 
             Pose pose;
+            Vec3 velocity = ship.Velocity;
             if (ship is { Over: { } over, OnGround: null })
             {
                 BodyPlan body = Body(over.Body);
                 var compass = new Compass(over.Latitude, over.Longitude);
-                pose = new Pose(body.Position + compass.Up * (body.Radius + over.Altitude), compass.Facing(over.Heading, over.Pitch));
+                double distance = body.Radius + over.Altitude;
+                pose = new Pose(body.Position + compass.Up * distance, compass.Facing(over.Heading, over.Pitch));
+                if (over.Course is { } course)
+                {
+                    velocity += compass.Level(course) * body.CircularSpeed(distance);
+                }
             }
             else if (ship is { Over: null, OnGround: { } place })
             {
@@ -143,7 +149,7 @@ public static class SceneBuilder
                 throw new InvalidDataException("it needs one of \"over\" and \"on_ground\"");
             }
 
-            ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, ship.Velocity), ship.Flown);
+            ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, velocity), ship.Flown);
             placed.Add(new PlacedShip(id, new ShipFit(ship.Loadout, built.Modules!), ship.Flown ? new FlyingShip(built) : null));
         });
         return new BuiltScene(placed, entries);

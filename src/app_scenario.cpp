@@ -96,6 +96,10 @@ namespace encke
         {
             show_octree_ = *settings.octree;
         }
+        if (settings.orbits.has_value())
+        {
+            run_orbits_ = *settings.orbits;
+        }
         if (settings.movement.has_value() && *settings.movement != movement_)
         {
             set_movement(*settings.movement);
@@ -120,6 +124,7 @@ namespace encke
             .collision     = false,
             .octree        = false,
             .movement      = Movement::Jetpack,
+            .orbits        = false,
             .scene         = nullopt,
             .game          = nullopt,
             .srgb_ui       = nullopt,
