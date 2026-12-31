@@ -50,7 +50,6 @@ Decided:
 
 Proposed:
 
-- Orbit integration belongs to the engine.
 - Engine components stay in EnTT. A mod's own components live in C#, keyed by
   entity.
 - The API stays explicitly unstable until a second, different ship has been
@@ -197,6 +196,32 @@ Proposed:
 - For later, maybe, with that or without it: a **breaker for the house load**, 174 of the
   220 kW. Without the house the full banks last four to five days in place of one.
 
+## Orbits
+
+Decided on 2026-12-30:
+
+- Orbits are not Jolt's job. The engine keeps them, in f64. Jolt's double precision is
+  for positions only: its velocities are f32, too coarse at orbital speed.
+- Everything in space is on a rail: planets, moons, stations, ships and debris. One body
+  pulls at a time, the one whose sphere of influence a thing is in, as in KSP.
+- Around a player's ship is a **cube**, 20 km a side, that follows her rail and does not
+  turn with her. Jolt simulates what is in it, relative to it. A thing in a cube has
+  two speeds: its rail's, and its own relative to the cube's owner.
+- Thrust and collisions change the owner's rail, and she stays close to rest in Jolt.
+  Everything else in the cube gets the difference between the pull where it is and the
+  pull on the owner.
+- Outside every cube there is no Jolt. What is there is drawn where its rail puts it.
+- Players' ships in range of each other share a cube. It splits farther out than it
+  merges, so that it does not flicker.
+- The world aboard a ship stays as it is: it gets her acceleration and her collisions
+  from outside, and nothing else. Going out on EVA is a move from one world to the other.
+- A ship that comes down passes through the Earth unharmed until there are landings.
+  There is no game over and no reload.
+- The pilot's right display gets an orbit page. The drive page is folded into the
+  flight page, on the centre one. Speed is relative to the body.
+
+Later: landing, which needs ground that turns with its planet.
+
 ## Failure, repair and loss
 
 Decided:
@@ -314,10 +339,21 @@ The order is decided. Each ends on something that can be checked.
 
 ### A place to play
 
-8. **Life aboard.** Out of the seat, ladders, repairs by hand, automation.
-9. **Somewhere to go.** Gravity, orbits, a station, docking, the GDD's travel.
-10. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
-11. **Multiplayer.** Hosting and joining, crews, leaving and returning.
+Orbits were moved ahead of life aboard on 2026-12-30, and what was one step,
+somewhere to go, is now 8 and 9.
+
+8. **Orbits.** Around the Earth only, designed under Orbits below. Done when a ship
+   that coasts comes round after 92 minutes to where the formula says, and
+   `flight.json` differs only as explained. In order:
+   - the cube, the rails and the clock;
+   - saves, whose ships at rest are put into a circular orbit, and scenarios, which
+     hold the orbits' clock unless a step lets it go;
+   - the orbit page, and the drive page folded into the flight page.
+9. **Somewhere to go.** The Moon and changing spheres of influence, then a station
+   and docking, then the GDD's travel.
+10. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.
+11. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
+12. **Multiplayer.** Hosting and joining, crews, leaving and returning.
 
 Later: combat, slipspace, planets with terrain, larger ships, a stable public
 API.
