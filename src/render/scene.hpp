@@ -91,8 +91,8 @@ namespace encke
         // it.
         bool indoors = false;
 
-        // Its place among the models of its ship, from which its colliders get
-        // theirs (physics::StaticCollider::order). An attachment's or a
+        // Its place among the models of its ship, from which its colliders and
+        // physics shapes get theirs (physics::StaticCollider::order). An attachment's or a
         // marker's comes from this and the node it is at.
         u64 order = 0;
 

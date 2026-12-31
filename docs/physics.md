@@ -63,11 +63,13 @@ eviction is in grid order too. Between two bodies with terrain the order is
 the one they were first asked for ground in, which bodies do in registry
 order; never their terrains' addresses, which differ from run to run.
 Everything else is created in registry order.
-Static colliders and ship shapes are taken in entity order
-(`in_entity_order`), not the storage's newest-first: a model's parts arrive
-in batches as it loads, and newest-first per batch is another order than
-newest-first over all of them at once, which a physics rebuild between
-merged scenarios does. A part's pose in its ship's frame is composed down
+Static colliders and ship shapes are taken in by their `order`, which comes
+from where a part is in its ship's files, and by entity where those are alike
+(`in_entity_order`), never in the storage's newest-first. Entity order alone is
+not enough: a model's parts arrive in batches as files load, and terrain chunks
+take entities in whatever order the workers finish, so the same parts have other
+numbers on another run. The order of a hull's pieces reaches the rounding of
+its centre of mass and which contacts are solved first. A part's pose in its ship's frame is composed down
 the parent chain from the ship (`pose_in_ship`), not taken out of the two
 WorldTransforms, which rounds differently depending on where the ship stood
 when the part arrived. Both were ways a run's physics depended on asset
@@ -221,7 +223,8 @@ Vera Rubin has one, the field's torchship does not. What its engines do is the g
 say, in C#: before every step `Impl::fly_ships` hands each flown ship's velocity,
 rotation and spin to the function given to `PhysicsWorld::set_flight`, and applies the
 acceleration and spin that come back. Without one, ships coast. `docs/mods.md`
-has the way there and back.
+has the way there and back. What the displays read, `ShipFlight`, gets its velocity at
+the step's end (`note_velocities`), so that it goes with the position beside it.
 
 In `mods/base/Flight`, `PilotInput` turns actions into commands, `Helm` says who
 may use the controls, which other mods may then change (`docs/mods.md`), and

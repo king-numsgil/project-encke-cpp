@@ -218,6 +218,10 @@ namespace encke::physics
         // which it has already kept to what the RCS can turn.
         void fly_ships(entt::registry& registry, Flight const& decide, f64 dt);
 
+        // Once the step has moved everything: how fast it left each ship that
+        // fly_ships flew, to go with the pose it left her in.
+        void note_velocities(entt::registry& registry) const;
+
         // Everything that has crossed a ship's volume moves to the space it
         // is now in. Before each step, so every body steps in its own.
         void transfer(entt::registry& registry);

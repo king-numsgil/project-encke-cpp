@@ -222,6 +222,7 @@ namespace encke::physics
         {
             follow_rails(registry, static_cast<f64>(dt));
         }
+        note_velocities(registry);
     }
 
     PhysicsWorld::PhysicsWorld() = default;

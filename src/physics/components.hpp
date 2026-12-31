@@ -92,6 +92,10 @@ namespace encke::physics
         entt::entity                         ship = entt::null;
         NodeShape                            shape;
         std::shared_ptr<CollisionMesh const> mesh;   // for a convex hull
+
+        // As StaticCollider's: where it is in its ship's body depends on it,
+        // and so does how the ship comes to rest, to the last bit.
+        u64 order = 0;
     };
 
     // On a ShipShape entity once the physics world has taken it in.

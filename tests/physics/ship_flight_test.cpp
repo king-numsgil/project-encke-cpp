@@ -9,6 +9,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 // What the physics does with a flown ship. How a pilot's controls become
 // engines and spin is the game's, in C#: managed/Tests/FlightTests.cs.
 namespace encke::physics
@@ -43,6 +45,7 @@ namespace encke::physics
                                                   .shape = NodeShape{.kind         = NodeShape::Kind::Box,
                                                                      .half_extents = f64vec3{3.75, 17.5, 3.75}},
                                                   .mesh  = nullptr,
+                                                  .order = 0,
                                               });
             propagate_transforms(registry);
             return ship;
@@ -101,6 +104,58 @@ namespace encke::physics
         CHECK_FALSE(physics.idle());
     }
 
+    // Entities are numbered in whatever order files load and terrain arrives.
+    TEST_CASE("a hull is the same to the last bit whatever its pieces' entities", "[flight][physics]")
+    {
+        auto const fly = [](bool backwards) {
+            entt::registry     registry;
+            entt::entity const ship = registry.create();
+            registry.emplace<Transform>(ship, Transform{});
+            registry.emplace<ShipSpace>(ship, ShipSpace{.mass     = 700'000.0,
+                                                        .velocity = f64vec3{3.0, -1.0, 2.0},
+                                                        .spin     = f64vec3{0.3, 0.2, -0.1},
+                                                        .id       = 1});
+            registry.emplace<ShipFlight>(ship).id = 1;
+            constexpr u32 kPieces = 40;
+            for (u32 made = 0; made < kPieces; ++made)
+            {
+                u32 const          index = backwards ? kPieces - 1 - made : made;
+                f64 const          at    = static_cast<f64>(index);
+                entt::entity const piece = registry.create();
+                registry.emplace<Transform>(
+                    piece, Transform{.position = f64vec3{std::sin(at) * 7.0, at * 1.3, std::cos(at * 1.7) * 5.0},
+                                     .rotation = glm::angleAxis(at * 0.37, glm::normalize(f64vec3{1.0, at, 2.0})),
+                                     .parent   = ship});
+                registry.emplace<ShipShape>(
+                    piece, ShipShape{
+                               .role  = ShipShape::Role::Hull,
+                               .ship  = ship,
+                               .shape = NodeShape{.kind         = NodeShape::Kind::Box,
+                                                  .half_extents = f64vec3{0.5 + at * 0.03, 0.7, 1.1}},
+                               .mesh  = nullptr,
+                               .order = index,
+                           });
+            }
+            propagate_transforms(registry);
+
+            PhysicsWorld physics;
+            WorkerPool   pool;
+            pool.start(1, "test");
+            physics.init(0, config::physics().collision_lod);
+            physics.add_static_colliders(registry);
+            for (u32 step = 0; step < 120; ++step)
+            {
+                physics.update(registry, pool, 0.0, true);
+            }
+            return physics.ships(registry)[0];
+        };
+        ShipStep const forwards  = fly(false);
+        ShipStep const backwards = fly(true);
+        CHECK(forwards.position == backwards.position);
+        CHECK(forwards.rotation == backwards.rotation);
+        CHECK(forwards.velocity == backwards.velocity);
+    }
+
     TEST_CASE("a flown ship floats still, burns, coasts and turns as it is told", "[flight][physics]")
     {
         entt::registry     registry;
@@ -157,6 +212,9 @@ namespace encke::physics
         steps(3600);
         CHECK(flight().throttle == 1.0);
         CHECK(flight().acceleration == ahead * thrust);
+        // What this step left it with, not what it began with.
+        CHECK(flight().velocity == physics.ships(registry)[0].velocity);
+        CHECK(glm::length(flight().velocity - facing * ahead * 29.4 * 60.0) < 0.1);
         thrust = 0.0;
         steps(1);
         f64vec3 const fast = flight().velocity;

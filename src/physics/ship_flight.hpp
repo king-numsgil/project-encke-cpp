@@ -4,8 +4,10 @@ namespace encke::physics
 {
     // On a ship's root beside its ShipSpace: it is flown, by whatever
     // PhysicsWorld::set_flight was given, which is the game's, in C#. The
-    // physics world writes all but the id after every step's decision; the
-    // ship's body has no damping and never sleeps.
+    // physics world writes all but the id in every step: the velocity and the
+    // spin are what the step left the ship with, as her Transform is, and the
+    // acceleration is what her engines gave during it. The ship's body has no
+    // damping and never sleeps.
     struct ShipFlight
     {
         // Among the flown ships, from 1, for as long as the scene is there.

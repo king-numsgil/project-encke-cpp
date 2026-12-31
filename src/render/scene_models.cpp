@@ -55,6 +55,7 @@ namespace encke
         vector<entt::entity> nodes(model.nodes.size(), entt::entity{entt::null});
         vector<u8>           solid(model.nodes.size(), 0);
         u64                  colliders = 0;
+        u64                  pieces    = 0;
 
         // Where each node is in the root's frame, and which glows were found.
         vector<f64vec3> placed(model.nodes.size(), f64vec3{0.0});
@@ -98,15 +99,17 @@ namespace encke
                 {
                     continue;
                 }
-                physics::ShipShape const piece{
+                physics::ShipShape piece{
                     .role  = node.name.starts_with("VOL_") ? physics::ShipShape::Role::Volume
                                                            : physics::ShipShape::Role::Hull,
                     .ship  = spawn.shapes_ship,
                     .shape = node.shape,
                     .mesh  = nullptr,
+                    .order = 0,
                 };
                 if (node.shape.kind == NodeShape::Kind::Box)
                 {
+                    piece.order = order_under(spawn.order, pieces++);
                     registry.emplace<physics::ShipShape>(entity, piece);
                 }
                 else if (node.mesh.has_value())
@@ -115,9 +118,9 @@ namespace encke
                     {
                         entt::entity const hull = registry.create();
                         registry.emplace<Transform>(hull, Transform{.scale = size, .parent = entity});
-                        physics::ShipShape with_mesh = piece;
-                        with_mesh.mesh               = part.collision;
-                        registry.emplace<physics::ShipShape>(hull, std::move(with_mesh));
+                        piece.mesh  = part.collision;
+                        piece.order = order_under(spawn.order, pieces++);
+                        registry.emplace<physics::ShipShape>(hull, piece);
                     }
                 }
                 continue;

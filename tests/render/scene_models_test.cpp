@@ -419,4 +419,52 @@ namespace encke
         CHECK(together.first == apart.first);
         CHECK(together.second != apart.second);
     }
+
+    TEST_CASE("the pieces of a hull keep their places in line, however the models load", "[scene]")
+    {
+        Folder const folder;
+        folder.add("host", kHost, 3, "skin.png");
+        // Each with something drawn, since a model without does not load.
+        folder.add("seat", R"({ "name": "part", "mesh": 0 },
+                              { "name": "COL_a", "extras": { "physics": "box", "half_extents": [1, 1, 1] } },
+                              { "name": "COL_b", "translation": [0.5, 0, 0],
+                                "extras": { "physics": "box", "half_extents": [1, 1, 1] } })", 3, "skin.png");
+        folder.add("late", R"({ "name": "part", "mesh": 0 },
+                              { "name": "COL_c", "translation": [9, 0, 0],
+                                "extras": { "physics": "box", "half_extents": [1, 1, 1] } })", 2, "skin.png");
+
+        auto const line = [&](bool together) {
+            AssetManager       assets;
+            Scene              scene;
+            entt::entity const ship = scene.registry.create();
+            assets.start();
+            auto const spawn = [&](char const* name, u64 order) {
+                ModelSpawn model  = spawn_of(assets.load_model(folder.file(name)));
+                model.shapes_ship = ship;
+                model.order       = order;
+                scene.spawn(f64vec3{0.0}, kUpright, model);
+            };
+            spawn("host", 1);
+            if (!together)
+            {
+                REQUIRE(load_all(assets));
+                REQUIRE(spawn_all(scene, assets));
+            }
+            spawn("late", 2);
+            REQUIRE(load_all(assets));
+            REQUIRE(spawn_all(scene, assets));
+
+            vector<std::pair<u64, f64>> pieces;
+            for (auto const [entity, world, piece] :
+                 scene.registry.view<WorldTransform const, physics::ShipShape const>().each())
+            {
+                pieces.emplace_back(piece.order, world.position.x);
+            }
+            std::ranges::sort(pieces);
+            CHECK(pieces.size() == 5);
+            CHECK(std::ranges::adjacent_find(pieces, {}, &std::pair<u64, f64>::first) == pieces.end());
+            return pieces;
+        };
+        CHECK(line(true) == line(false));
+    }
 }

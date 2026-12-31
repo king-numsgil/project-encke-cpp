@@ -125,8 +125,10 @@ namespace encke::physics
     void PhysicsWorld::Impl::take_shapes(entt::registry& registry)
     {
         vector<entt::entity> taken;
-        for (entt::entity const entity :
-             in_entity_order(registry.view<ShipShape const, WorldTransform const>(entt::exclude<ShipShapeTaken>)))
+        vector<entt::entity> waiting =
+            in_entity_order(registry.view<ShipShape const, WorldTransform const>(entt::exclude<ShipShapeTaken>));
+        std::ranges::stable_sort(waiting, {}, [&](entt::entity e) { return registry.get<ShipShape>(e).order; });
+        for (entt::entity const entity : waiting)
         {
             ShipShape const&      piece           = registry.get<ShipShape>(entity);
             WorldTransform const& world_transform = registry.get<WorldTransform>(entity);
@@ -312,7 +314,6 @@ namespace encke::physics
             }
 
             ShipFlight& flight  = registry.get<ShipFlight>(flown[index]);
-            flight.velocity     = ship.velocity;
             flight.spin         = pilot_rates(ship.spin);
             flight.acceleration = ship.acceleration;
             flight.throttle     = ship.throttle;
@@ -324,6 +325,14 @@ namespace encke::physics
             {
                 ++still_ships;
             }
+        }
+    }
+
+    void PhysicsWorld::Impl::note_velocities(entt::registry& registry) const
+    {
+        for (entt::entity const ship : flown)
+        {
+            registry.get<ShipFlight>(ship).velocity = motion(registry.get<RigidBody>(ship)).velocity;
         }
     }
 

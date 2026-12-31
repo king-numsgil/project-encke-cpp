@@ -49,21 +49,23 @@ namespace encke
         // the engines gave: the work done on her is what its energy changed by.
         void burn(PlayedGame& play, function<bool()> const& reached, f64 limit)
         {
-            Scene const& scene  = play.game().scene;
-            f64 const    before = play.path().energy;
-            f64          work   = 0.0;
-            f64vec3      last   = play.flight().velocity;
-            // Of the step that began with `last`: a ShipFlight has the velocity
-            // from before the step, and what the engines gave in it.
-            f64vec3 push{0.0};
+            Scene const&      scene  = play.game().scene;
+            f64 const         before = play.path().energy;
+            f64               work   = 0.0;
+            optional<f64vec3> last;   // none before the first step
 
             play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
             play.until(
                 [&] {
                     auto const& flight = scene.registry.get<physics::ShipFlight>(scene.ship);
-                    work += glm::dot(push, 0.5 * (last + flight.velocity)) / 60.0;
+                    if (last.has_value())
+                    {
+                        // What the engines gave in the step from `last` to now.
+                        f64vec3 const push =
+                            scene.registry.get<WorldTransform>(scene.ship).rotation * flight.acceleration;
+                        work += glm::dot(push, 0.5 * (*last + flight.velocity)) / 60.0;
+                    }
                     last = flight.velocity;
-                    push = scene.registry.get<WorldTransform>(scene.ship).rotation * flight.acceleration;
                     return reached();
                 },
                 limit);

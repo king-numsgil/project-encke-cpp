@@ -62,6 +62,7 @@ namespace encke::physics
                                                                                               ? f64vec3{4.0, 17.5, 4.0}
                                                                                               : f64vec3{2.0, 8.0, 2.0}},
                                                        .mesh  = nullptr,
+                                                       .order = 0,
                                                    });
             }
             propagate_transforms(registry);

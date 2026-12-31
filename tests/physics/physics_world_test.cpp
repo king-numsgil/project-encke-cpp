@@ -221,6 +221,7 @@ namespace encke::physics
                                                 .shape = NodeShape{.kind         = NodeShape::Kind::Box,
                                                                    .half_extents = f64vec3{3.0, 2.5, 3.0}},
                                                 .mesh  = nullptr,
+                                                .order = 0,
                                             });
         // A piece of the volume with no mesh bounds nothing, and is left
         // out: taken in, everything in the world was inside it, and aboard.
@@ -232,6 +233,7 @@ namespace encke::physics
                                                  .shape = NodeShape{.kind         = NodeShape::Kind::ConvexHull,
                                                                     .half_extents = f64vec3{0.0}},
                                                  .mesh  = nullptr,
+                                                 .order = 0,
                                              });
         entt::entity const floor = registry.create();
         registry.emplace<Transform>(floor, Transform{.position = f64vec3{0.0, 0.5, 0.0},
