@@ -142,6 +142,11 @@ namespace encke
         AssetManager(AssetManager&&)                 = delete;
         AssetManager& operator=(AssetManager&&)      = delete;
 
+        // Whether images are to be decoded, before the first is asked for. When
+        // nothing will be drawn they are not: each is Failed from the start,
+        // as one that is left out, and nothing is logged.
+        void set_textures(bool wanted) { textures_wanted_ = wanted; }
+
         // Starts and stops the worker. Loads may be requested before start.
         void start();
         void stop();
@@ -221,6 +226,8 @@ namespace encke
         vector<ReadyTexture> ready_textures_;
         vector<MeshHandle>   released_meshes_;
         vector<u32>          free_meshes_;
+
+        bool textures_wanted_ = true;
 
         // Last, so it stops before anything its jobs point into goes.
         AssetWorker worker_;

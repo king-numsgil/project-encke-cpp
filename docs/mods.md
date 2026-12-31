@@ -53,7 +53,7 @@ them, so there is nothing to carry on with.
 | `IClientMod` | for one game | the player's input and displays; a server never creates it |
 
 The loader finds them when the DLL loads, and refuses a class that is two of them.
-`App::start_game` begins a game: `start_sim`, then `start_client`, each creating new
+`Game::start` begins a game: `start_sim`, then `start_client`, each creating new
 objects in load order. It runs at startup, between two scenarios, and for every universe
 that is begun or loaded, so a mod carries nothing over unless it is static. For a load,
 `read_save` comes first and `start_sim` goes on from what it read (`docs/saves.md`).
@@ -63,7 +63,7 @@ that is begun or loaded, so a mod carries nothing over unless it is static. For 
 During `start_sim`, and only then, the simulation halves put stars, bodies and ships
 in the world, through `SimContext.World`. `SimWorld` checks what it is given and calls
 `EngineApi`'s `add_*`; those reach the `mods::World` that `start_sim` was passed,
-`GameWorld` in `app_mods.cpp`, which fills in `Scene`.
+`GameWorld` in `src/game/game_world.cpp`, which fills in `Scene`.
 
 - `Scene::begin_game` first takes away what the last game added, models' nodes and
   all. The models stay loaded. It destroys the newest entity first, since EnTT gives
@@ -96,16 +96,19 @@ memory; no file is written.
 
 ## A frame
 
-`src/app_mods.cpp` has the engine's end. In a frame's order:
+`Game` (`src/game`) has the engine's end: the scene, its assets, the ground, the physics and
+the mods, without a window. `App` puts the window, the picture and the player round it, and
+the tests in `tests/game` play it bare (`PlayedGame`). In a frame's order:
 
-1. `App::send_input` hands every action's value to the client halves, by its place
+1. `Game::take_input` hands every action's value to the client halves, by its place
    in the map. C# finds places by name, in `InputActions`, and is told the names
    again when the bindings change. The client halves answer with commands.
-2. Before each physics step, `PhysicsWorld` calls `App::step_simulation` with
+2. Before each physics step, `PhysicsWorld` calls `Game::step_ships` with
    every flown ship, in the order they step in. .NET delivers the commands that
    wait, has every mod's simulation half see to the controls, steps them all, and
    writes each ship's acceleration and spin back. A frame may have no step, or several.
-3. `Instruments` has the pages drawn.
+3. `instruments::Pages` has the pages drawn, into lists of commands. Only `App` goes on to
+   paint them.
 
 That is one crossing for the input, one for each step and one for the pages,
 whatever there is of ships, commands and displays.
@@ -163,7 +166,7 @@ It stops in order, with exit code 1, and tells all it can:
 - Outside a scenario a message box says so and where, once the window has gone.
 
 A mistake in a ship's displays that only the engine can see, such as a screen that
-its model does not have, stops the game the same way (`App::stop_for_mistake`).
+its model does not have, stops the game the same way (`Game::stop_for_mistake`).
 
 An exception in any call of the two halves does the same, commands' handlers
 included, with the ships in the step. One in `OnLoad` does too, but there

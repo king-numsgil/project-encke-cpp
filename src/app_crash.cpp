@@ -100,27 +100,10 @@ namespace encke
         return lines.text;
     }
 
-    void App::stop_for_fault()
+    void App::report_fault()
     {
-        if (faulted_)
-        {
-            return;
-        }
-        faulted_ = true;
         array<ReportSection, 1> const sections{{{.title = "the engine", .text = describe_state()}}};
         crash_report_ = write_crash_report(runner_.running() ? runner_.output() : user_directory() / "crashes",
                                            mods::ModHost::fault(), sections);
-    }
-
-    bool App::stop_for_mistake()
-    {
-        if (scene_.mistake.empty())
-        {
-            return false;
-        }
-        // No exception of .NET's, but it is a mod's fault all the same.
-        mods::engine_api().fault(scene_.mistake.data(), static_cast<i32>(scene_.mistake.size()));
-        stop_for_fault();
-        return true;
     }
 }

@@ -96,7 +96,9 @@ design changes: a new decision, a gap closed or found.
 src/
   main.cpp            entry point; reads the options and the config, runs App
   app.{hpp,cpp}       composition root: owns everything, runs the frame loop;
-                      app_{input,movement,ui,scenario,mods,saves,crash}.cpp have the rest by subject
+                      app_{input,movement,ui,scenario,saves,crash}.cpp have the rest by subject
+  game/               Game, all of it that needs no window: the scene, assets, ground, physics
+                      and mods, a frame of them at a time. App draws it, tests/game plays it
   config/             tuning values from assets/config/*.json, read once at startup;
                       *_sizes.hpp, the capacities, which stay constexpr
   core/               pch, types prelude, log, the crash report, the allocator hook, ASan options
@@ -127,7 +129,7 @@ managed/              C#: Encke.Api, what mods compile against; ModHost, which l
 mods/base/            the game, a mod like any other: its C#, and its data in ships/, modules/,
                       loadouts/, scenes/ and models/
 shaders/              Slang: one file per pass family; lib/ holds what several share
-tests/                Catch2, mirroring src/
+tests/                Catch2, mirroring src/; game/ plays the whole game without a window
 scenarios/            scenario files, tracked; compare.ps1; out/ and reference/ gitignored
 docs/                 subsystem design; see above
 package/              package.ps1, which zips a build for players (`package` preset, ENCKE_PACKAGED;
@@ -208,6 +210,22 @@ Each of these has cost a debugging session. They fail without an error.
   `VkFramebuffer`, and device selection requires every feature used, so
   nothing needs a fallback.
 
+## Played tests: how the game's behaviour is verified
+
+`tests/game` plays the game itself, the Vera Rubin's models, the physics and the mods
+together, without a window or a GPU: `PlayedGame` (`tests/game/played_game.hpp`) turns
+knobs, holds actions, looks at a switch and touches it, saves and loads, waits with
+`until`, and reads what a display says and where the orbit goes.
+
+- **What can be said in numbers or words goes in a test there**: what a ship does, what a
+  page says, whether a switch is where the pilot looks. A scenario is for what it looks
+  like, and needs no more steps than get it there.
+- What a system does by itself is in `managed/Tests`, against her real files.
+- Prefer `until` with a limit to a counted wait, and a check against physics (energy,
+  Kepler) to a number copied from a run.
+- Everything is loaded before the first step, so a test plays the same to the last bit
+  each time. They run beside one another under `ctest -j 4`: they mesh no terrain.
+
 ## Scenarios: how changes are verified
 
 `encke --scenario file.json` runs settings, then steps in order, then quits,
@@ -234,8 +252,9 @@ game mod's scenes to put in the field or in space, and may differ between files.
   scenarios before a change (accepting captures if there is no reference)
   and after it. An unexpected diff is a regression until explained; an
   expected one is shown to the user with its diff image before acceptance.
-- **Write a scenario for every new feature and every bug found by eye**,
-  from F3 poses (F3 copies the camera as a `camera` step).
+- **Write a scenario for every new feature that can be seen and every bug found
+  by eye**, from F3 poses (F3 copies the camera as a `camera` step), and a played
+  test for what it does.
 - **Add ops and settings freely** in `src/scenario` and `App::run_step`,
   with a case in `tests/scenario/scenario_test.cpp`. Never work around a
   missing op with an env var, flag or temporary code.
@@ -250,6 +269,9 @@ game mod's scenes to put in the field or in space, and may differ between files.
   the overlay wants `"stats": false`: the frame stats are timings. Physics
   steps once a frame under a scenario. Steps run within a frame until one waits, before
   anything that frame updates.
+- With `"frame_limit": false`, in space, the frames of a `wait` or an `action` are not
+  drawn (`App::passes_unseen`): all else goes on, and `settle` and `capture` draw every
+  frame that a picture depends on. To watch one, turn the limit on.
 - `fly` runs with the octree live, so its runs differ; `walk` counts physics
   steps. `spawn` drops a grid of boxes or spheres. `model` places a glTF from
   `assets/` to look at, and `light` a spot lamp. `page` has one of the ship's

@@ -4,8 +4,6 @@
 
 #include "config/physics.hpp"
 #include "config/render_sizes.hpp"
-#include "config/terrain.hpp"
-#include "config/terrain_sizes.hpp"
 #include "core/log.hpp"
 #include "core/memory.hpp"
 #include "input/sdl_input.hpp"
@@ -38,23 +36,10 @@ namespace encke
         device_.wait_idle();
     }
 
-    terrain::OctreeSettings App::octree_settings()
-    {
-        config::Terrain const& tuning = config::terrain();
-        return terrain::OctreeSettings{
-            .finest_lod   = tuning.finest_lod,
-            .split_factor = tuning.split_factor,
-            .cull_factor  = tuning.cull_factor,
-            .map_layout   = terrain::SurfaceMapLayout{.face = config::kSurfaceMapFace, .border = config::kSurfaceMapBorder},
-            .map_lod      = tuning.surface_map_lod,
-            .impostor_hysteresis = tuning.impostor_hysteresis,
-            .map_cache           = cache_directory(),
-        };
-    }
-
     bool App::init(AppOptions const& options, mods::ModHost& mods)
     {
         mods_ = &mods;
+        game_.attach(mods, [this] { report_fault(); });
         log::info("allocator: %s", memory::backend_name());
 
         // First, so a mistake in a file stops the run before a window opens.
@@ -140,39 +125,25 @@ namespace encke
         // Input logs land where imgui.ini does.
         input_log_directory_ = settings_directory();
 
-        assets_.start();
         scene_kind_ = runner_.empty() ? options.scene : runner_.startup().scene.value_or(SceneKind::Field);
-        if (scene_kind_ == SceneKind::Space)
-        {
-            scene_.build_space(assets_);
-        }
-        else
-        {
-            scene_.build_test_planet(assets_, config::terrain().finest_lod);
-        }
-
-        // One core left for this thread and the driver's.
-        u32 const workers = std::max(cpu.physical_cores, 2u) - 1;
-        pool_.start(workers, "terrain");
-        log::info("worker pool: %u threads", pool_.size());
-
-        // Physics takes the logical processors the physical cores leave: the
-        // hyperthreads beside the terrain workers and this thread. Jolt's
-        // step is mostly pointer chasing and branches, which shares a core
-        // with the terrain's SIMD better than more SIMD would.
-        u32 const usual_lod     = config::physics().collision_lod;
-        u32 const collision_lod = runner_.empty() ? usual_lod
-                                                  : runner_.startup().collision_lod.value_or(usual_lod);
-        physics_.init(cpu.logical_processors > cpu.physical_cores
-                          ? cpu.logical_processors - cpu.physical_cores
-                          : 0u,
-                      collision_lod);
-        physics_.set_flight([this](span<physics::ShipStep> ships, u64 step, f64 seconds) {
-            step_simulation(ships, step, seconds);
+        u32 const usual_lod = config::physics().collision_lod;
+        game_.init(Game::Setup{
+            .scene = scene_kind_,
+            // One core left for this thread and the driver's.
+            .workers = std::max(cpu.physical_cores, 2u) - 1,
+            // Physics takes the logical processors the physical cores leave: the
+            // hyperthreads beside the terrain workers and this thread. Jolt's
+            // step is mostly pointer chasing and branches, which shares a core
+            // with the terrain's SIMD better than more SIMD would.
+            .physics_threads = cpu.logical_processors > cpu.physical_cores
+                                   ? cpu.logical_processors - cpu.physical_cores
+                                   : 0u,
+            .collision_lod   = runner_.empty() ? usual_lod : runner_.startup().collision_lod.value_or(usual_lod),
+            .drawn           = true,
         });
 
         // The mods put the rest in the scene, the ship to sit in included.
-        if (!start_game(runner_.empty() ? nullopt : runner_.startup().game))
+        if (!game_.start(runner_.empty() ? nullopt : runner_.startup().game))
         {
             return false;
         }
@@ -286,7 +257,7 @@ namespace encke
             if (menu_request_.has_value())
             {
                 bool const go_on = act_on(*std::exchange(menu_request_, nullopt));
-                if (!go_on || faulted_)
+                if (!go_on || game_.faulted())
                 {
                     running = false;
                     continue;
@@ -391,19 +362,13 @@ namespace encke
                 seat_.place(scene_.registry.get<Transform>(scene_.camera),
                             scene_.registry.get<Camera>(scene_.camera));
             }
-            send_input();
+            game_.take_input(input_, Game::Player{
+                                         .in_seat = movement_ == Movement::Seat,
+                                         .pointed = pointed_at(),
+                                         .presses = input_.fired(actions_.press),
+                                     });
             enable_contexts(runner_.running());
-            assets_.update();
-            // Finished terrain chunks become meshes here, and the octree picks
-            // the chunks this camera wants and swaps them in and out, all
-            // before the scene composes world transforms. It reads the
-            // camera's world transform from the last update, a frame behind.
-            // In space there is none, and its ground textures are not loaded.
-            pool_.drain();
-            if (scene_kind_ == SceneKind::Field)
-            {
-                terrain_.update(scene_, assets_, pool_);
-            }
+            game_.load();
 
             // Walking, the mouse turns the character and the keys ask it for
             // a velocity, which the steps below walk.
@@ -420,12 +385,12 @@ namespace encke
             // Scene::update, which composes the Transforms it writes. A
             // scenario steps once a frame, so its runs match.
             physics_.hold_orbits(scripted && !run_orbits_);
-            physics_.update(scene_.registry, pool_, delta, scripted);
+            game_.step(delta, scripted);
 
             autosave(delta);
 
             // A mod threw, over the input, in a step or as a scenario began.
-            if (faulted_)
+            if (game_.faulted())
             {
                 running = false;
                 continue;
@@ -441,33 +406,35 @@ namespace encke
                 }
             }
             renderer_.set_terrain_palette(terrain_.palette());
-            scene_.update(seconds, assets_);
-            if (stop_for_mistake())
+            game_.compose(seconds);
+            if (game_.faulted())
             {
                 running = false;
                 continue;
             }
 
-            // Colliders for model parts spawned by the update, at the world
-            // transforms it composed, before the next frame's step. All at
-            // once, when the last model is in: made in the batches the files
-            // happen to load in, things come to rest a hair apart.
-            if (!scene_.spawning())
+            // The mods' pages every frame, seen or not: their numbers are held
+            // from one to the next, and what is lit is what can be touched.
+            game_.draw_pages(scripted ? 1.0 / kScenarioStepHz : delta);
+            if (game_.faulted())
             {
-                physics_.add_static_colliders(scene_.registry);
+                running = false;
+                continue;
+            }
+
+            if (passes_unseen())
+            {
+                runner_.count_frame();
+                continue;
             }
 
             draw_ui();
-            using Instruments = instruments::Instruments;
-            Instruments::Result const instruments =
-                instruments_.update(scene_, scripted ? 1.0 / kScenarioStepHz : delta, *mods_, !assets_.idle());
-            if (instruments == Instruments::Result::Faulted)
+            bool const pages = game_.pages.last() == instruments::Pages::Result::Drawn;
+            if (pages)
             {
-                stop_for_fault();
-                running = false;
-                continue;
+                instruments_.paint(scene_, game_.pages);
             }
-            renderer_.set_instruments(instruments == Instruments::Result::Drawn ? &instruments_ : nullptr);
+            renderer_.set_instruments(pages ? &instruments_ : nullptr);
 
             // After the UI, whose checkboxes may have changed what is shown,
             // and from the world transforms the update just composed.
@@ -546,7 +513,7 @@ namespace encke
 
         // Still being played if it was not the player who ended the run: the
         // device was lost, say. The game itself is as good as ever.
-        if (universe_.has_value() && !faulted_)
+        if (universe_.has_value() && !game_.faulted())
         {
             save_universe();
         }
@@ -554,7 +521,7 @@ namespace encke
         // Everything below unwinds through destructors; they must not run
         // while the GPU is still reading the resources they free.
         device_.wait_idle();
-        if (runner_.report_failures() || faulted_)
+        if (runner_.report_failures() || game_.faulted())
         {
             return EXIT_FAILURE;
         }

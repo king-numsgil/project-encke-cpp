@@ -3,14 +3,12 @@
 #include <chrono>
 #include <filesystem>
 
-#include "assets/asset_manager.hpp"
+#include "game/game.hpp"
 #include "input/engine_actions.hpp"
 #include "input/input_system.hpp"
 #include "platform/frame_limiter.hpp"
 #include "platform/joysticks.hpp"
 #include "platform/window.hpp"
-#include "physics/physics_world.hpp"
-#include "platform/worker_pool.hpp"
 #include "render/fly_camera.hpp"
 #include "render/movement.hpp"
 #include "render/pointing.hpp"
@@ -22,7 +20,6 @@
 #include "render/walk_camera.hpp"
 #include "scenario/runner.hpp"
 #include "scenario/scenario.hpp"
-#include "terrain/octree.hpp"
 #include "ui/imgui_layer.hpp"
 #include "ui/input_window.hpp"
 #include "ui/instruments/instruments.hpp"
@@ -48,12 +45,14 @@ namespace encke
         SceneKind scene = SceneKind::Space;
     };
 
-    // In eight files: app.cpp starts it and runs the frame, app_input.cpp has
+    // The window, the picture and the player at it, around a Game.
+    //
+    // In seven files: app.cpp starts it and runs the frame, app_input.cpp has
     // the bindings and what the engine's actions do, app_movement.cpp the
     // camera, app_ui.cpp the overlay and debug lines, app_scenario.cpp what a
-    // scenario's settings and steps do, app_mods.cpp what the mods are told
-    // and asked each frame, app_saves.cpp the universes and their menu, and
-    // app_crash.cpp the report of a mod's exception.
+    // scenario's settings and steps do, app_saves.cpp the universes and their
+    // menu, and app_crash.cpp the report of a mod's exception.
+    // Made only after config::load(), as a Game is.
     class App
     {
     public:
@@ -84,10 +83,6 @@ namespace encke
         // The frame rate a scenario's flying and fixed steps assume.
         static constexpr f64 kScenarioStepHz = 60.0;
 
-        // How many physics steps a tick of the ships' systems takes: the game
-        // mod's SystemClock.StepsPerTick, on which a scenario's settle ends.
-        static constexpr u64 kSystemTickSteps = 6;
-
         static constexpr f64 kAutosaveSeconds = 300.0;
 
         // -- app.cpp --
@@ -99,9 +94,6 @@ namespace encke
         SwapchainRebuild rebuild_swapchain();
 
         bool swapchain_matches_window() const;
-
-        // terrain.json's, so an App is made only after config::load().
-        static terrain::OctreeSettings octree_settings();
 
         // -- app_scenario.cpp --
 
@@ -138,35 +130,16 @@ namespace encke
         // Rigid bodies, drawn with the scene's cube or sphere and crate.
         void spawn(scenario::Spawn const& spawn);
 
+        // Whether this frame of the scenario's need not be drawn: it only lets
+        // time pass, on a wait or an action. Everything but the picture goes on
+        // as ever, and a capture draws all the frames it depends on itself.
+        bool passes_unseen() const;
+
         // After a frame the scenario asked to capture has been drawn.
         void finish_capture();
 
         // Writes the frame the renderer just captured to `path` as a PNG.
         bool save_capture(std::filesystem::path const& path);
-
-        // -- app_mods.cpp --
-
-        // A game begins, at startup and for each scenario: new simulation and
-        // client halves of every mod, which put its ships and all else in the
-        // scene, in place of what the last game had there. Then the physics
-        // takes the scene in. `scene` is what the game knows it as, which is
-        // the scene's own name unless a scenario says another. False, and the
-        // game is to stop, if a mod threw.
-        bool start_game(optional<string> const& scene);
-
-        // Tells the mods which actions there are, whenever that changes.
-        void name_actions();
-
-        // This frame's actions, and whether the player is in the seat, to the
-        // mods' client halves, which answer with commands.
-        void send_input();
-
-        // Every physics step, before it: the mods' simulation halves take the
-        // commands and say what the flown ships' engines do.
-        void step_simulation(span<physics::ShipStep> ships, u64 step, f64 seconds);
-
-        // Ships as .NET takes them, in ship_steps_, good until the next call.
-        mods::wire::SimStep wire_step(span<physics::ShipStep const> ships, u64 step, f64 seconds);
 
         // -- app_saves.cpp --
 
@@ -194,9 +167,6 @@ namespace encke
         // one, or the save read last. False if a mod threw.
         bool new_game(optional<string> const& scene);
 
-        // Writes the game that runs. If a mod threw, stops it.
-        mods::SaveResult write_save(Universe const& universe);
-
         // The one being played. False if it was not saved, logged.
         bool save_universe();
 
@@ -219,14 +189,10 @@ namespace encke
 
         // -- app_crash.cpp --
 
-        // A mod's exception is stopping the game: sets faulted_, and writes
-        // all that is known, beside the captures under a scenario and in the
-        // user's folder otherwise. Only the first counts.
-        void stop_for_fault();
-
-        // The same if the scene found a mistake in what the mods gave it
-        // (Scene::mistake). Whether it did.
-        bool stop_for_mistake();
+        // A mod's exception, or a mistake of its, is stopping the game
+        // (Game::set_on_fault): writes all that is known, beside the captures
+        // under a scenario and in the user's folder otherwise.
+        void report_fault();
 
         // What the engine was doing, a line for each thing.
         string describe_state() const;
@@ -328,11 +294,6 @@ namespace encke
         // The game, among others; main's.
         mods::ModHost*                  mods_ = nullptr;
         optional<std::filesystem::path> crash_report_;
-        bool                            faulted_ = false;
-
-        // What is handed to them, kept so that a frame allocates nothing.
-        vector<mods::wire::ActionValue> action_values_;
-        vector<mods::wire::ShipStep>    ship_steps_;
 
         // The universe being played, if any, and whether this run has them.
         // What the menu asks waits for the top of the next frame.
@@ -371,10 +332,15 @@ namespace encke
         f32                            motion_gain_ = 5000.0f;
 
         // After the renderer, so destroyed before it; the renderer only reads
-        // it during draw(). Its worker stops on destruction.
-        AssetManager assets_;
+        // it during draw(). The rest are its parts, by the names the whole of
+        // App knows them.
+        Game                    game_;
+        AssetManager&           assets_  = game_.assets;
+        Scene&                  scene_   = game_.scene;
+        terrain::TerrainOctree& terrain_ = game_.terrain;
+        physics::PhysicsWorld&  physics_ = game_.physics;
+        WorkerPool&             pool_    = game_.pool;
 
-        Scene     scene_;
         SceneKind scene_kind_ = SceneKind::Space;
         FlyCamera fly_;
         bool      looking_ = false;
@@ -389,16 +355,6 @@ namespace encke
         WalkInput  walk_input_;
         bool       focused_ = true;
 
-        terrain::TerrainOctree terrain_{octree_settings()};
-
-        // Before the pool, so the pool's workers, whose collision jobs use
-        // its samplers, stop first.
-        physics::PhysicsWorld physics_;
-
-        // Last, so its threads stop before anything above goes: completions
-        // reach the scene and the assets, and jobs the builder's state.
-        WorkerPool pool_;
-
         // Pins animation so captures are comparable; a scenario always does.
         optional<f64> fixed_time_;
 
@@ -406,10 +362,8 @@ namespace encke
         scenario::Runner runner_;
 
         // What reset_for_next_scenario() returns to, the settings as they were
-        // before the first scenario, and the bodies scenarios have spawned
-        // since, which it takes away.
-        scenario::Settings   scenario_defaults_;
-        vector<entt::entity> spawned_;
+        // before the first scenario.
+        scenario::Settings scenario_defaults_;
 
         // Actions a step left held, injected every frame until another
         // step takes them or the scenario ends.

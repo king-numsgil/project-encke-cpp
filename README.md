@@ -177,6 +177,9 @@ ctest --test-dir build\gcc-debug --output-on-failure
 build\gcc-debug\encke_tests.exe "[camera]"     # one tag
 ```
 
+Those tagged `[game]` play the whole game without a window or a GPU: the Vera Rubin's
+own models, the physics and the mods, with a pilot who turns switches and flies.
+
 ### Running
 
 `build/<preset>/encke.exe` opens the window. Shaders are found beside the
@@ -274,7 +277,7 @@ The game is a mod itself, in `mods/base`, and others go beside it.
 ## Layout
 
 ```
-src/        the engine: core, platform, vulkan, ui, world, assets, render, physics, scenario, terrain, mods
+src/        the engine: core, platform, vulkan, ui, world, assets, render, physics, scenario, terrain, mods, game
 managed/    C#: the API mods are written against, and the loader
 mods/       the game, its ships and their models, in Git LFS
 shaders/    Slang, compiled to SPIR-V at build time; shared modules in lib/

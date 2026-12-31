@@ -138,10 +138,14 @@ namespace encke
         textures_.push_back(TextureAsset{
             .name       = std::move(name),
             .generation = 0,
-            .state      = AssetState::Loading,
+            .state      = textures_wanted_ ? AssetState::Loading : AssetState::Failed,
             .encoding   = encoding,
         });
         texture_keys_.emplace(key, handle);
+        if (!textures_wanted_)
+        {
+            return handle;
+        }
 
         auto finish = [this, handle](bool ok, Pixels pixels) {
             TextureAsset& asset = textures_[handle.index];

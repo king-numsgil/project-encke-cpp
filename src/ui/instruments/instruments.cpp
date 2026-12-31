@@ -2,7 +2,6 @@
 
 #include "ui/instruments/instruments.hpp"
 
-#include "mods/mod_host.hpp"
 #include "render/scene.hpp"
 #include "ui/instruments/dome_hud.hpp"
 #include "ui/instruments/page_painter.hpp"
@@ -18,31 +17,6 @@ namespace encke::instruments
     {
         // Texels on a side, a power of two.
         constexpr int kFontImageSize = 2048;
-
-        mods::wire::ShipData ship_data(FlightData const& data)
-        {
-            return mods::wire::ShipData{
-                .altitude       = data.altitude,
-                .speed          = data.speed,
-                .vertical_speed = data.vertical,
-                .throttle       = data.throttle,
-                .engine_g       = data.engines,
-                .pitch_rate     = data.rates.x,
-                .yaw_rate       = data.rates.y,
-                .roll_rate      = data.rates.z,
-                .place_x        = data.place.x,
-                .place_y        = data.place.y,
-                .place_z        = data.place.z,
-                .velocity_x     = data.velocity.x,
-                .velocity_y     = data.velocity.y,
-                .velocity_z     = data.velocity.z,
-                .body_radius    = data.body_radius,
-                .body_air       = data.body_air,
-                .body_pull      = data.body_pull,
-                .boost          = data.boost,
-                .assist         = data.assist,
-            };
-        }
     }
 
     class Instruments::Current
@@ -112,63 +86,10 @@ namespace encke::instruments
         }
     }
 
-    vector<mods::wire::DisplayInfo> Instruments::displays(Scene const& scene)
+    void Instruments::paint(Scene const& scene, Pages const& pages)
     {
-        vector<mods::wire::DisplayInfo> infos;
-        for (Scene::Display const& display : scene.displays)
-        {
-            infos.push_back(mods::wire::DisplayInfo{
-                .name        = display.name.data(),
-                .name_length = static_cast<i32>(display.name.size()),
-                .width       = static_cast<f32>(display.region.width) / display_scale(display.region),
-                .height      = kDisplayUnits,
-            });
-        }
-        return infos;
-    }
-
-    Instruments::Result Instruments::update(Scene& scene, f64 seconds, mods::ModHost const& mods, bool loading)
-    {
-        optional<FlightData> const data = gather(scene);
-        if (context_ == nullptr || !data.has_value())
-        {
-            return Result::Nothing;
-        }
-        readings_.take(*data, seconds);
-
-        // The dome's characters go into the font's image before any page's,
-        // and how high they are is not known before its model is there. A
-        // ship without a dome shows its pages once nothing more is coming.
-        if (!data->dome.has_value() && loading)
-        {
-            return Result::Nothing;
-        }
-
-        pages_.assign(scene.displays.size(), mods::wire::DisplayFrame{});
-        domes_lit_.assign(scene.domes, 1);
-        glows_.assign(scene.glows, f32vec4{0.0f});
-        mods::wire::ShipData const live = ship_data(readings_.live);
-        mods::wire::ShipData const held = ship_data(readings_.held);
-        if (!mods.draw_client(mods::wire::ClientFrame{
-                .live          = &live,
-                .held          = &held,
-                .displays      = pages_.data(),
-                .display_count = static_cast<i32>(pages_.size()),
-                .dome_count    = static_cast<i32>(domes_lit_.size()),
-                .domes_lit     = domes_lit_.data(),
-                .glows         = glows_.empty() ? nullptr : &glows_.front().x,
-                .glow_count    = static_cast<i32>(glows_.size()),
-            }))
-        {
-            return Result::Faulted;
-        }
-        displays_lit_.clear();
-        for (mods::wire::DisplayFrame const& page : pages_)
-        {
-            displays_lit_.push_back(page.lit ? 1 : 0);
-        }
-        scene.set_lit(displays_lit_, domes_lit_);
-        scene.set_glows(glows_);
+        Readings const&                            readings = pages.readings();
+        span<mods::wire::DisplayFrame const> const frames   = pages.frames();
 
         Current const current{*this};
         // Nothing here moves by itself, so any step will do; this one keeps
@@ -178,13 +99,13 @@ namespace encke::instruments
         // The dome's first, so that no page, a mod's included, moves them.
         // Then the pages', in the order they use them, which is the same on
         // every run.
-        if (data->dome.has_value())
+        if (readings.live.dome.has_value())
         {
-            bake(dome_text_height(kDome, *data->dome));
+            bake(dome_text_height(kDome, *readings.live.dome));
         }
-        for (size_t index = 0; index < pages_.size(); ++index)
+        for (size_t index = 0; index < frames.size(); ++index)
         {
-            for (mods::wire::DrawCommand const& command : commands_of(pages_[index]))
+            for (mods::wire::DrawCommand const& command : commands_of(frames[index]))
             {
                 if (command.kind == mods::wire::DrawKind::Text)
                 {
@@ -192,29 +113,28 @@ namespace encke::instruments
                 }
             }
         }
-        dome_hud(*ImGui::GetBackgroundDrawList(), kDome, readings_);
+        dome_hud(*ImGui::GetBackgroundDrawList(), kDome, readings);
 
         constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
                                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove;
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0.0f, 0.0f});
-        for (size_t index = 0; index < pages_.size(); ++index)
+        for (size_t index = 0; index < frames.size(); ++index)
         {
             Region const& region = scene.displays[index].region;
             ImGui::SetNextWindowPos(ImVec2{static_cast<f32>(region.x), static_cast<f32>(region.y)});
             ImGui::SetNextWindowSize(ImVec2{static_cast<f32>(region.width), static_cast<f32>(region.height)});
-            ImGui::PushStyleColor(ImGuiCol_WindowBg, pages_[index].back);
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, frames[index].back);
             if (ImGui::Begin(scene.displays[index].name.c_str(), nullptr, kFlags))
             {
-                paint_page(*ImGui::GetWindowDrawList(), region, pages_[index]);
+                paint_page(*ImGui::GetWindowDrawList(), region, frames[index]);
             }
             ImGui::End();
             ImGui::PopStyleColor();
         }
         ImGui::PopStyleVar(3);
         ImGui::Render();
-        return Result::Drawn;
     }
 
     void Instruments::prepare(VkCommandBuffer command, u32 slot)

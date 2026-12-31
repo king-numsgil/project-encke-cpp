@@ -2,7 +2,6 @@
 
 #include "app.hpp"
 
-#include "config/physics.hpp"
 #include "core/log.hpp"
 #include "mods/mod_host.hpp"
 #include "platform/user_directory.hpp"
@@ -53,41 +52,13 @@ namespace encke
         {
             set_movement(Movement::Jetpack);
         }
-
-        // Physics from nothing, as at startup: the spawned bodies gone, then a
-        // new game, whose ships are where they start, taken in again with the
-        // scene. The ground is built again around what needs it.
-        physics_.rebuild(scene_.registry, pool_);
-        for (entt::entity const entity : spawned_)
-        {
-            if (scene_.registry.valid(entity))
-            {
-                scene_.registry.destroy(entity);
-            }
-        }
-        spawned_.clear();
-        bool const begun = start_game(scene);
-        scene_.registry.get<Transform>(scene_.camera) = scene_.start_camera;
-        return begun;
-    }
-
-    mods::SaveResult App::write_save(Universe const& universe)
-    {
-        vector<physics::ShipStep> const ships = physics_.ships(scene_.registry);
-        mods::SaveResult const          result =
-            mods_->save(wire_step(ships, physics_.steps(), 1.0 / config::physics().step_hz), universe.folder,
-                        universe.name);
-        if (result == mods::SaveResult::Faulted)
-        {
-            stop_for_fault();
-        }
-        return result;
+        return game_.restart(scene);
     }
 
     bool App::save_universe()
     {
         since_save_ = 0.0;
-        if (write_save(*universe_) != mods::SaveResult::Saved)
+        if (game_.save(universe_->folder, universe_->name) != mods::SaveResult::Saved)
         {
             return false;
         }
@@ -98,7 +69,7 @@ namespace encke
     bool App::leave_universe()
     {
         // After a mod threw there is nothing to be trusted with.
-        if (!universe_.has_value() || faulted_ || leave_anyway_)
+        if (!universe_.has_value() || game_.faulted() || leave_anyway_)
         {
             return true;
         }
@@ -157,7 +128,7 @@ namespace encke
 
         // So that it is there from the start, and a disk that is full or
         // locked says so now.
-        if (!save_universe() && !faulted_)
+        if (!save_universe() && !game_.faulted())
         {
             menu_.show(mods_->saves());
             menu_.say("The new universe could not be saved; the log says why.");
@@ -224,7 +195,7 @@ namespace encke
 
     void App::autosave(f64 seconds)
     {
-        if (!universe_.has_value() || faulted_)
+        if (!universe_.has_value() || game_.faulted())
         {
             return;
         }

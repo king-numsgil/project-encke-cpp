@@ -5,7 +5,7 @@
 namespace encke::input
 {
     // Every action the engine reads itself, by the name the bindings give it;
-    // the mods read the rest, such as the ship's, by name (App::send_input). An
+    // the mods read the rest, such as the ship's, by name (Game::take_input). An
     // action added to a map shifts the ids after it, so these are looked up
     // again whenever the map changes.
     struct EngineActions

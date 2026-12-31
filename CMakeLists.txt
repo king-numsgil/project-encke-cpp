@@ -193,7 +193,6 @@ add_library(encke_core OBJECT
     src/app.cpp
     src/app_crash.cpp
     src/app_input.cpp
-    src/app_mods.cpp
     src/app_movement.cpp
     src/app_saves.cpp
     src/app_scenario.cpp
@@ -209,6 +208,9 @@ add_library(encke_core OBJECT
     src/core/log.cpp
     src/core/memory.cpp
     src/core/sanitizers.cpp
+
+    src/game/game.cpp
+    src/game/game_world.cpp
 
     src/input/bindings.cpp
     src/input/capture.cpp
@@ -306,6 +308,7 @@ add_library(encke_core OBJECT
     src/ui/instruments/flight_data.cpp
     src/ui/instruments/instruments.cpp
     src/ui/instruments/page_painter.cpp
+    src/ui/instruments/pages.cpp
     src/ui/stats_window.cpp
     src/ui/universe_menu.cpp
 
@@ -661,6 +664,9 @@ add_executable(encke_tests
     tests/assets/asset_manager_test.cpp
     tests/core/crash_report_test.cpp
     tests/core/json_test.cpp
+    tests/game/cockpit_test.cpp
+    tests/game/orbit_flight_test.cpp
+    tests/game/played_game.cpp
     tests/input/bindings_test.cpp
     tests/input/capture_test.cpp
     tests/input/control_test.cpp

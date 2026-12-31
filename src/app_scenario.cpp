@@ -197,7 +197,7 @@ namespace encke
                     f64vec3 const axis = glm::normalize(f64vec3{std::sin(turn * 1.3), 1.0, std::cos(turn * 0.7)});
 
                     entt::entity const entity = scene_.registry.create();
-                    spawned_.push_back(entity);
+                    game_.spawned.push_back(entity);
                     scene_.registry.emplace<Transform>(
                         entity, Transform{
                                     .position = scene_.to_world(first + f64vec3{x, y, z} * spacing),
@@ -238,7 +238,7 @@ namespace encke
         mods_->set_saves(runner_.output() / "saves");
         if (save)
         {
-            return write_save(Universe{.folder = kFolder, .name = runner_.current().name}) == mods::SaveResult::Saved;
+            return game_.save(kFolder, runner_.current().name) == mods::SaveResult::Saved;
         }
 
         Movement const movement = movement_;
@@ -267,7 +267,7 @@ namespace encke
                                       renderer_.streaming_idle() && physics_.idle();
                     // How many frames that took differs from run to run, so
                     // the ships' systems would be anywhere between two ticks.
-                    bool const on_tick = physics_.steps() % kSystemTickSteps == 0;
+                    bool const on_tick = physics_.steps() % Game::kSystemTickSteps == 0;
                     if (frames >= s.min_frames && idle && on_tick)
                     {
                         return StepResult::Done;
@@ -466,6 +466,18 @@ namespace encke
             return false;
         }
         return false;
+    }
+
+    bool App::passes_unseen() const
+    {
+        // With the limiter on, somebody may be watching. On the ground, what
+        // the octree shows depends on the frames that were drawn before.
+        if (!runner_.running() || limit_frames_ || scene_kind_ != SceneKind::Space || runner_.out_of_steps())
+        {
+            return false;
+        }
+        scenario::Step const& step = runner_.step();
+        return std::holds_alternative<scenario::Wait>(step) || std::holds_alternative<scenario::Action>(step);
     }
 
     void App::finish_capture()

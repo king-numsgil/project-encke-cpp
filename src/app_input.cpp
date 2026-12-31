@@ -80,7 +80,7 @@ namespace encke
         input_.set_map(std::move(*map));
         actions_  = found->first;
         contexts_ = found->second;
-        name_actions();
+        game_.name_actions(input_.map());
         enable_contexts(runner_.running());
         return true;
     }

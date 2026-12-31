@@ -19,7 +19,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | which keys step which displays | `mods/base/Pages/DisplayKeys.cs` |
 | what a page says | its own file, such as `mods/base/Pages/FlightPage.cs` |
 | add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
-| add a value of the engine's for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `instruments.cpp`, `ShipReadings` in Encke.Api |
+| add a value of the engine's for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `pages.cpp`, `ShipReadings` in Encke.Api |
 | add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter` |
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
@@ -28,9 +28,11 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 
 ## How it works
 
-- `Instruments` is a second ImGui context, apart from the overlay's, with an
-  ImPlot of its own. It takes no input and keeps no settings. Each frame it
-  gathers `FlightData`, has the mods draw their pages (`docs/mods.md`), draws the
+- `Pages` needs no window. Each frame it gathers `FlightData`, has the mods draw their
+  pages into lists of commands (`docs/mods.md`), and tells the scene what has power and
+  what glows. A played test (`tests/game`) reads a display's text from there.
+- `Instruments` paints them. It is a second ImGui context, apart from the overlay's, with
+  an ImPlot of its own. It takes no input and keeps no settings. It draws the
   dome's overlay on its background list and paints each page in a window the
   size of its display.
 - The pages are C#, the game mod's: `flight`, `orbit`, `power` and `standby`. The actions

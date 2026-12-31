@@ -40,8 +40,8 @@ Commands still waiting for a step are not saved, nor is who sits where.
 
 ## Loading
 
-Loading is a new game in the same process, as between two scenarios: `App::new_game`
-rebuilds the physics and calls `start_game`. `read_save` reads the file first and holds it for the
+Loading is a new game in the same process, as between two scenarios: `Game::restart`
+rebuilds the physics and calls `Game::start`. `read_save` reads the file first and holds it for the
 next `sim_start`, so a file that cannot be loaded leaves the game that runs alone.
 
 - **A missing mod refuses the save**, and the menu names it. A mod in another version is only

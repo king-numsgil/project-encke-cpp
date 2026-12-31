@@ -8,7 +8,7 @@ namespace Encke.Base.Power;
 public static class SystemClock
 {
     /// <summary>
-    /// How many steps make a tick. The engine's <c>kSystemTickSteps</c> in <c>app.hpp</c>
+    /// How many steps make a tick. The engine's <c>kSystemTickSteps</c> in <c>game.hpp</c>
     /// is the same number, by which a scenario's <c>settle</c> ends on a tick.
     /// </summary>
     public const int StepsPerTick = 6;

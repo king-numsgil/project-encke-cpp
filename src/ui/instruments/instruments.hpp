@@ -1,23 +1,12 @@
 #pragma once
 
-#include "mods/wire.generated.hpp"
 #include "render/instrument_atlas.hpp"
 #include "render/overlay.hpp"
 #include "ui/imgui_vulkan.hpp"
-#include "ui/instruments/flight_data.hpp"
+#include "ui/instruments/pages.hpp"
 
 struct ImGuiContext;
 struct ImPlotContext;
-
-namespace encke
-{
-    class Scene;
-
-    namespace mods
-    {
-        class ModHost;
-    }
-}
 
 namespace encke::instruments
 {
@@ -41,23 +30,9 @@ namespace encke::instruments
                   u32 frames_in_flight);
         void shutdown();
 
-        // The scene's displays, for the mods whose pages they show. Their names
-        // are the scene's.
-        static vector<mods::wire::DisplayInfo> displays(Scene const& scene);
-
-        enum class Result
-        {
-            Nothing,   // no flown ship, or its dome is still loading
-            Drawn,
-            Faulted,   // a page threw; ModHost::fault() has it
-        };
-
-        // Draws this frame's from the scene as last updated, `seconds` after
-        // the last, the displays' pages by the mods. `loading` is whether more
-        // of the scene's models may be on their way.
-        // Which displays and domes have power, and how hot what glows is, by the
-        // mods, goes into the scene (Scene::set_lit, set_glows).
-        Result update(Scene& scene, f64 seconds, mods::ModHost const& mods, bool loading);
+        // Paints the pages of the scene's displays as last drawn
+        // (Pages::Result::Drawn), and the dome's overlay from their readings.
+        void paint(Scene const& scene, Pages const& pages);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;
@@ -77,16 +52,5 @@ namespace encke::instruments
         ImGuiContext*  context_ = nullptr;
         ImPlotContext* plot_    = nullptr;
         ImGuiVulkan    renderer_;
-        Readings       readings_;
-
-        // What the mods drew this frame, for each of the scene's displays.
-        vector<mods::wire::DisplayFrame> pages_;
-
-        // 1 for each display and each dome with power.
-        vector<u8> displays_lit_;
-        vector<u8> domes_lit_;
-
-        // How hot each of the ship's glows is.
-        vector<f32vec4> glows_;
     };
 }

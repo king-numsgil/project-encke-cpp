@@ -1,0 +1,287 @@
+#include "core/pch.hpp"
+
+#include "game/played_game.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+// The cockpit worked by hand: the pilot looks at a switch and presses it, so a
+// panel that has moved, or a button on it, fails here. How the pages look is
+// the scenarios' to show, and what the systems do by themselves is in
+// managed/Tests.
+//
+// The angles are degrees left and up of straight ahead.
+namespace encke
+{
+    using Catch::Matchers::WithinAbs;
+
+    TEST_CASE("the armrests' switches light the cockpit, and a tab turns a page", "[game][cockpit]")
+    {
+        PlayedGame play;
+        play.frames(6);
+        CHECK(play.text("pilot_mfd_centre").empty());
+        CHECK(play.text("pilot_control_left").empty());
+
+        // The battery, which lights the control panel over it.
+        play.touch(40.9, -52.4);
+        CHECK(play.says("pilot_control_left", "SOURCES"));
+
+        // The displays' own switch waits for the avionics.
+        play.touch(-46.7, -52.3);
+        CHECK(play.text("pilot_mfd_centre").empty());
+        play.turn("bank_1", "COOL");
+        play.seconds(13.0);
+        play.turn("bank_1", "A");
+        play.turn("avionics_1", "A");
+        CHECK(play.says("pilot_mfd_centre", "FLIGHT"));
+
+        // The centre display's second tab.
+        play.touch(3.0, -32.9);
+        CHECK(play.says("pilot_mfd_centre", "PERIOD"));
+    }
+
+    TEST_CASE("the power is started from its panel", "[game][cockpit]")
+    {
+        PlayedGame            play;
+        constexpr string_view kPanel = "pilot_control_left";
+        play.turn("battery", "ON");
+
+        // Bank 1 straight to bus A, and RESET.
+        play.touch(49.7, -22.4);
+        CHECK(play.says(kPanel, "HOT LEADS"));
+        play.touch(38.6, -32.2);
+        CHECK_FALSE(play.says(kPanel, "HOT LEADS"));
+
+        // More banks at COOL than the battery is good for.
+        play.turn("bank_2", "COOL");
+        play.turn("bank_3", "COOL");
+        play.turn("bank_4", "COOL");
+        CHECK(play.says(kPanel, "OVERLOAD"));
+        play.touch(38.6, -32.2);
+        CHECK_FALSE(play.says(kPanel, "OVERLOAD"));
+
+        // One alone, until its leads are cold; then bus A, avionics, and the
+        // torch, for which one bank is not enough.
+        play.touch(51.7, -22.4);
+        play.seconds(13.0);
+        play.touch(49.7, -22.4);
+        play.touch(39.3, -28.4);
+        CHECK(play.says(kPanel, "0 OF 2.8 GW"));
+        play.touch(39.8, -22.1);
+        CHECK(play.says(kPanel, "1 OF 2.8 GW"));
+        play.turn("pilot_mfd_power", "ON");
+        CHECK(play.says("pilot_mfd_centre", "FLIGHT"));
+
+        // Three more, two of them on bus B, which counts for the torch once it
+        // is on both.
+        play.turn("bank_2", "COOL");
+        play.turn("bank_3", "COOL");
+        play.turn("bank_4", "COOL");
+        play.seconds(13.0);
+        play.turn("bank_2", "A");
+        play.turn("bank_3", "B");
+        play.turn("bank_4", "B");
+        CHECK(play.says(kPanel, "2 OF 2.8 GW"));
+        play.touch(38.0, -22.0);
+        CHECK(play.says(kPanel, "4 OF 2.8 GW"));
+    }
+
+    TEST_CASE("the torch is started from its panel, and wrecked with an override", "[game][cockpit]")
+    {
+        PlayedGame            play;
+        constexpr string_view kPanel = "pilot_control_right";
+        play.power();
+        play.turn("loop_1", "HEAT");
+        play.turn("loop_2", "HEAT");
+        play.seconds(32.0);
+        for (string_view const pump : {"pump_1", "pump_2", "pump_3", "pump_4"})
+        {
+            play.turn(pump, "ON");
+        }
+        play.turn("torch_power", "A");
+        CHECK(play.says(kPanel, "NO FIELD"));
+
+        // The field, the feed and the drivers; then armed, and the tap.
+        play.touch(-39.7, -22.2);
+        play.touch(-43.6, -22.2);
+        play.touch(-47.4, -22.4);
+        // Both the field and the drivers on their way.
+        CHECK(play.says(kPanel, "%"));
+        play.seconds(11.0);
+        CHECK(play.says(kPanel, "NOT ARMED"));
+        play.touch(-51.3, -22.5);
+        play.touch(-56.0, -22.1);
+        CHECK_FALSE(play.says(kPanel, "NOT ARMED"));
+        CHECK(play.says("pilot_mfd_centre", "IDLE"));
+
+        play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
+        play.seconds(1.0);
+        CHECK(play.says(kPanel, "BURNING"));
+        CHECK(play.says("pilot_mfd_centre", "TORCH"));
+        f64 const cruise = play.flight().engines;
+        CHECK(cruise > 0.5);
+        play.hold("boost");
+        play.seconds(0.5);
+        CHECK(play.says("pilot_mfd_centre", "BOOST"));
+        CHECK(play.flight().engines > cruise);
+        play.let_go("boost");
+
+        // MANUAL, and + three times: more neon is more thrust.
+        play.seconds(0.5);
+        f64 const lean = play.flight().engines;
+        play.touch(-44.7, -27.7);
+        play.touch(-52.6, -27.7);
+        play.touch(-52.6, -27.7);
+        play.touch(-52.6, -27.7);
+        play.seconds(0.5);
+        CHECK(play.says(kPanel, "150:1"));
+        CHECK(play.flight().engines > lean);
+
+        // Without a field it is refused; with the override it burns, once.
+        play.let_go("thrust");
+        play.turn("nozzle_field", "OFF");
+        play.seconds(1.5);
+        play.turn("field_override", "OPEN");
+        play.hold("thrust", f32vec3{0.5f, 0.0f, 0.0f});
+        play.seconds(1.0);
+        CHECK(play.says(kPanel, "NO FIELD"));
+        CHECK_THAT(play.flight().engines, WithinAbs(0.0, 1e-9));
+        play.turn("field_override", "OVERRIDE");
+        play.seconds(1.0);
+        CHECK(play.says(kPanel, "BELL GONE"));
+        CHECK(play.says("pilot_mfd_centre", "BELL GONE"));
+    }
+
+    TEST_CASE("the candles are started from their panel, and answer the lever in pairs", "[game][cockpit]")
+    {
+        PlayedGame            play;
+        constexpr string_view kPanel = "pilot_control_right";
+
+        // All they need, on bus B alone.
+        play.turn("battery", "ON");
+        for (string_view const bank : {"bank_2", "bank_4"})
+        {
+            play.turn(bank, "COOL");
+            play.seconds(13.0);
+            play.turn(bank, "B");
+        }
+        play.turn("avionics_2", "B");
+        play.turn("candle_power", "B");
+        play.turn("pilot_mfd_power", "ON");
+
+        // The panel's other tab, the magnets, and A to HEAT behind shut doors.
+        // LIGHT is too soon, and goes back to that.
+        play.touch(-49.4, -34.5);
+        CHECK(play.says(kPanel, "NO MAGNETS"));
+        play.touch(-51.5, -22.4);
+        play.seconds(4.0);
+        CHECK_FALSE(play.says(kPanel, "NO MAGNETS"));
+        play.touch(-42.3, -26.3);
+        CHECK(play.says(kPanel, "HEATING"));
+        play.touch(-44.7, -26.3);
+        CHECK(play.says(kPanel, "HEATING"));
+        for (string_view const candle : {"candle_b", "candle_c", "candle_d"})
+        {
+            play.turn(candle, "HEAT");
+        }
+        play.seconds(10.5);
+        CHECK(play.says(kPanel, "DOORS"));
+
+        // The doors and the neon, and all four.
+        play.touch(-39.6, -22.1);
+        play.touch(-45.6, -22.2);
+        play.seconds(7.0);
+        CHECK(play.says(kPanel, "CAN LIGHT"));
+        play.touch(-44.7, -26.3);
+        for (string_view const candle : {"candle_b", "candle_c", "candle_d"})
+        {
+            play.turn(candle, "LIGHT");
+        }
+        play.seconds(0.5);
+        CHECK(play.says(kPanel, "LIT"));
+        CHECK_FALSE(play.says(kPanel, "CAN LIGHT"));
+
+        // The lever handed over on the armrest beside it.
+        play.touch(43.3, -53.6);
+        play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
+        play.seconds(4.0);
+        CHECK(play.says("pilot_mfd_centre", "CANDLES"));
+        f64 const four = play.flight().engines;
+        CHECK(four > 0.1);
+
+        // One lost, and the one across from it no longer pushes either.
+        play.turn("candle_b", "OFF");
+        play.seconds(2.0);
+        CHECK(play.says(kPanel, "NEEDS B"));
+        CHECK(play.flight().engines < 0.6 * four);
+        CHECK(play.flight().engines > 0.4 * four);
+    }
+
+    TEST_CASE("the hull glows with the torch's heat, and half of it goes dark with a loop", "[game][cockpit]")
+    {
+        PlayedGame play;
+        play.power();
+        play.torch(true);
+
+        play.hold("boost");
+        play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
+        play.seconds(120.0);
+        f64vec2 const boosted = play.hull_kelvin();
+        CHECK(boosted.x > 1000.0);
+        CHECK_THAT(boosted.y, WithinAbs(boosted.x, 1.0));
+
+        play.turn("pump_1", "OFF");
+        play.turn("pump_2", "OFF");
+        play.let_go("boost");
+        play.hold("thrust", f32vec3{0.5f, 0.0f, 0.0f});
+        play.seconds(90.0);
+        CHECK(play.says("pilot_mfd_centre", "TORCH"));
+        f64vec2 const half = play.hull_kelvin();
+        CHECK(half.x > 1000.0);
+        CHECK(half.y < 0.8 * half.x);
+    }
+
+    TEST_CASE("a saved game goes on as the one it was saved from", "[game][cockpit][saves]")
+    {
+        PlayedGame play;
+        play.power();
+        play.torch(false);
+
+        auto const all = [&] {
+            vector<string> texts;
+            for (Scene::Display const& display : play.game().scene.displays)
+            {
+                texts.push_back(display.name + ": " + play.text(display.name));
+            }
+            return texts;
+        };
+
+        // Three seconds from the save, twice over.
+        play.save();
+        play.seconds(3.0);
+        instruments::FlightData const first = play.flight();
+        vector<string> const          said  = all();
+        play.load();
+        play.seconds(3.0);
+        CHECK(all() == said);
+        CHECK_THAT(glm::length(play.flight().place - first.place), WithinAbs(0.0, 1e-3));
+        CHECK_THAT(glm::length(play.flight().velocity - first.velocity), WithinAbs(0.0, 1e-6));
+
+        // The switches are as they were, so the lever is all it takes.
+        play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
+        play.seconds(2.0);
+        CHECK(play.says("pilot_control_right", "BURNING"));
+
+        // Saved while it burns, it is loaded out, and does not light by itself
+        // however the lever stands.
+        play.save();
+        play.load();
+        play.seconds(2.0);
+        CHECK(play.says("pilot_control_right", "LEVER TO 0"));
+        play.let_go("thrust");
+        play.seconds(0.5);
+        play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
+        play.seconds(2.0);
+        CHECK(play.says("pilot_control_right", "BURNING"));
+    }
+}

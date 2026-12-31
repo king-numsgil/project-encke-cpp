@@ -1,16 +1,13 @@
 #include "core/pch.hpp"
 
-#include "app.hpp"
+#include "game/game_world.hpp"
 
 #include "mods/mod_host.hpp"
-#include "physics/ship_flight.hpp"
-#include "ui/instruments/page_painter.hpp"
+#include "render/scene.hpp"
 #include "world/transform.hpp"
 
-// What passes between the engine and the mods: what is in the world as a game
-// begins, and in each frame the player's input before the physics, and every
-// step of the simulation. The displays' pages are Instruments', and a mod's
-// exception is app_crash.cpp's.
+// What is in the world as a game begins, from the boundary's structs to the
+// scene's plans.
 namespace encke
 {
     namespace
@@ -188,145 +185,9 @@ namespace encke
         };
     }
 
-    bool App::start_game(optional<string> const& scene)
+    bool fill_scene(Scene& scene, AssetManager& assets, mods::ModHost const& mods, string_view name)
     {
-        GameWorld world{scene_, assets_};
-        scene_.begin_game();
-        bool const built = mods_->start_sim(scene.has_value() ? string_view{*scene} : name(scene_kind_), &world);
-        // Whatever there is of it, or there is no camera to report with.
-        scene_.finish_game();
-        if (!built || !mods_->start_client(scene_.ship_id, instruments::Instruments::displays(scene_)))
-        {
-            stop_for_fault();
-            return false;
-        }
-        if (stop_for_mistake())
-        {
-            return false;
-        }
-
-        // The physics takes in what stands still, from world transforms the
-        // first frame has not composed yet; models' parts follow as they spawn.
-        propagate_transforms(scene_.registry);
-        physics_.add_static_colliders(scene_.registry);
-        return true;
-    }
-
-    void App::name_actions()
-    {
-        vector<mods::wire::ActionName> names;
-        for (input::Action const& action : input_.map().actions)
-        {
-            names.push_back({.name = action.name.data(), .name_length = static_cast<i32>(action.name.size())});
-        }
-        mods_->set_actions(names);
-    }
-
-    void App::send_input()
-    {
-        if (faulted_)
-        {
-            return;
-        }
-        size_t const count = input_.map().actions.size();
-        action_values_.resize(count);
-        for (u32 index = 0; index < count; ++index)
-        {
-            input::ActionState const& state = input_.state(input::ActionId{index});
-            action_values_[index]           = mods::wire::ActionValue{
-                          .x      = state.value.x,
-                          .y      = state.value.y,
-                          .z      = state.value.z,
-                          .fired  = state.fired,
-                          .active = state.active,
-            };
-        }
-        physics::ShipFlight const* const flight = scene_.registry.valid(scene_.ship)
-                                                      ? scene_.registry.try_get<physics::ShipFlight>(scene_.ship)
-                                                      : nullptr;
-        optional<Pointed> const pointed = pointed_at();
-        f32vec2                 on{0.0f};
-        if (pointed.has_value())
-        {
-            // Its UVs, in the units its page is drawn in.
-            instruments::Region const& region = scene_.displays[pointed->display].region;
-            on = pointed->at * f32vec2{static_cast<f32>(region.width), static_cast<f32>(region.height)} /
-                 instruments::display_scale(region);
-        }
-        if (!mods_->send_input(mods::wire::ClientInput{
-                .actions      = action_values_.data(),
-                .action_count = static_cast<i32>(count),
-                .player       = kLocalPlayer,
-                .ship         = flight != nullptr ? flight->id : 0u,
-                .in_seat      = flight != nullptr && movement_ == Movement::Seat,
-                .pointed      = pointed.has_value() ? static_cast<i32>(pointed->display) : -1,
-                .pointed_x    = on.x,
-                .pointed_y    = on.y,
-                .presses      = input_.fired(actions_.press),
-            }))
-        {
-            stop_for_fault();
-        }
-    }
-
-    mods::wire::SimStep App::wire_step(span<physics::ShipStep const> ships, u64 step, f64 seconds)
-    {
-        ship_steps_.clear();
-        for (physics::ShipStep const& ship : ships)
-        {
-            ship_steps_.push_back(mods::wire::ShipStep{
-                .ship           = ship.id,
-                .boost          = ship.boost,
-                .assist         = ship.assist,
-                .position_x     = ship.position.x,
-                .position_y     = ship.position.y,
-                .position_z     = ship.position.z,
-                .velocity_x     = ship.velocity.x,
-                .velocity_y     = ship.velocity.y,
-                .velocity_z     = ship.velocity.z,
-                .rotation_w     = ship.rotation.w,
-                .rotation_x     = ship.rotation.x,
-                .rotation_y     = ship.rotation.y,
-                .rotation_z     = ship.rotation.z,
-                .spin_x         = ship.spin.x,
-                .spin_y         = ship.spin.y,
-                .spin_z         = ship.spin.z,
-                .acceleration_x = 0.0,
-                .acceleration_y = 0.0,
-                .acceleration_z = 0.0,
-                .throttle       = ship.throttle,
-            });
-        }
-        return mods::wire::SimStep{
-            .number     = step,
-            .seconds    = seconds,
-            .ships      = ship_steps_.data(),
-            .ship_count = static_cast<i32>(ship_steps_.size()),
-        };
-    }
-
-    void App::step_simulation(span<physics::ShipStep> ships, u64 step, f64 seconds)
-    {
-        // The frame may have steps left after the one that threw: the ships
-        // coast through those.
-        if (faulted_)
-        {
-            return;
-        }
-        if (!mods_->step_sim(wire_step(ships, step, seconds)))
-        {
-            stop_for_fault();
-            return;
-        }
-        for (size_t index = 0; index < ships.size(); ++index)
-        {
-            mods::wire::ShipStep const& from = ship_steps_[index];
-            physics::ShipStep&          to   = ships[index];
-            to.spin         = f64vec3{from.spin_x, from.spin_y, from.spin_z};
-            to.acceleration = f64vec3{from.acceleration_x, from.acceleration_y, from.acceleration_z};
-            to.throttle     = from.throttle;
-            to.boost        = from.boost;
-            to.assist       = from.assist;
-        }
+        GameWorld world{scene, assets};
+        return mods.start_sim(name, &world);
     }
 }
