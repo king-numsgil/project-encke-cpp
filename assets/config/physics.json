@@ -65,9 +65,21 @@
     // Flying a ship, as far as the physics goes. What its engines can do is
     // the game's: mods/base/config/flight.json.
     "flight": {
-        // The fastest a flown ship may go, m/s; Jolt clamps a body at 500 by
-        // default. Jolt keeps velocity in f32, whose steps at this speed are
-        // 8 mm/s.
+        // The fastest a body may go within the player's cube, relative to it,
+        // and a flown ship anywhere Jolt has it, m/s; Jolt clamps a body at 500
+        // by default. Jolt keeps velocity in f32, whose steps at this speed are
+        // 8 mm/s. The cube itself, and so its owner, is not held to it.
         "max_speed": 100000.0
+    },
+
+    // The cube around the player's ship in space. Jolt simulates what is in it,
+    // relative to the ship; what is outside only follows its rail.
+    "cube": {
+        // Metres along a side.
+        "size": 20000.0,
+
+        // What is in it leaves this far past where things enter, metres, so that
+        // one at a face does not go back and forth.
+        "hysteresis": 1000.0
     }
 }

@@ -202,15 +202,10 @@ namespace encke::physics
         }
         if (registry.all_of<ShipFlight>(space.ship))
         {
-            // In vacuum it keeps the velocity and spin it has, however
-            // slow: no drag, and no sleep, which would stop a drift under
-            // 3 cm/s dead.
-            settings.mLinearDamping     = 0.0f;
-            settings.mAngularDamping    = 0.0f;
-            settings.mMaxLinearVelocity = static_cast<f32>(config::physics().flight.max_speed);
-            settings.mAllowSleeping     = false;
+            // It keeps the velocity and spin it has, however slow.
+            in_vacuum(settings);
         }
-        settings.mLinearVelocity  = to_jolt_vector(ship.velocity);
+        settings.mLinearVelocity  = to_jolt_vector(ship.velocity - world().velocity);
         settings.mAngularVelocity = to_jolt_vector(registry.get<Transform>(space.ship).rotation * ship.spin);
         // It had this velocity already, as far as the gravity aboard goes.
         space.velocity = ship.velocity;
@@ -223,13 +218,16 @@ namespace encke::physics
             return;
         }
         space.body = true;
+        if (!cube() && registry.all_of<CubeOwner>(space.ship))
+        {
+            begin_cube(registry, space.ship, ship.velocity);
+        }
         log::info("physics: a ship's hull of %zu pieces, %.0f t, %.1f m from its origin at most",
                   compound.mSubShapes.size(), mass / 1000.0, bound);
     }
 
     void PhysicsWorld::Impl::follow_ships(entt::registry const& registry, f64 dt)
     {
-        JPH::BodyInterface const& bodies = world().system->GetBodyInterfaceNoLock();
         for (size_t index = 1; index < spaces.size(); ++index)
         {
             Space& space = *spaces[index];
@@ -237,21 +235,21 @@ namespace encke::physics
             {
                 continue;
             }
-            RigidBody const& rigid = registry.get<RigidBody>(space.ship);
-            JPH::BodyID const id   = body_id(rigid);
+            Motion const now = motion(registry.get<RigidBody>(space.ship));
 
-            JPH::RVec3 position;
-            JPH::Quat  rotation;
-            bodies.GetPositionAndRotation(id, position, rotation);
-            f64vec3 const velocity = from_jolt_vector(bodies.GetLinearVelocity(id));
-
-            space.acceleration = space.placed ? (velocity - space.velocity) / dt : f64vec3{0.0};
-            space.velocity     = velocity;
-            space.spin         = from_jolt_vector(bodies.GetAngularVelocity(id));
-            space.position     = from_jolt(position);
-            space.rotation     = from_jolt(rotation);
-            space.placed       = true;
-            space.gravity = space.vector_to_local(gravity_at(registry, space.position) - space.acceleration);
+            space.acceleration = space.placed ? (now.velocity - space.velocity) / dt : f64vec3{0.0};
+            space.velocity     = now.velocity;
+            space.spin         = now.spin;
+            space.position     = now.position;
+            space.rotation     = now.rotation;
+            // In space, by the very pull that was in the acceleration. Gravity
+            // where the ship is now would leave what it changed by in the step,
+            // and things aboard would drift.
+            f64vec3 const gravity = !cube() ? gravity_at(registry, space.position)
+                                    : space.placed ? space.fallen / dt
+                                                   : f64vec3{0.0};
+            space.gravity = space.vector_to_local(gravity - space.acceleration);
+            space.placed  = true;
         }
     }
 
@@ -269,20 +267,14 @@ namespace encke::physics
             {
                 continue;
             }
-            JPH::BodyLockRead const lock{locks, body_id(registry.get<RigidBody>(space.ship))};
-            if (!lock.Succeeded())
-            {
-                continue;
-            }
-            JPH::Body const& body     = lock.GetBody();
-            f64quat const    rotation = from_jolt(body.GetRotation());
+            Motion const now = motion(registry.get<RigidBody>(space.ship));
             flown.push_back(space.ship);
             flying.push_back(ShipStep{
                 .id           = flight->id,
-                .position     = from_jolt(body.GetPosition()),
-                .velocity     = from_jolt_vector(body.GetLinearVelocity()),
-                .rotation     = rotation,
-                .spin         = glm::conjugate(rotation) * from_jolt_vector(body.GetAngularVelocity()),
+                .position     = now.position,
+                .velocity     = now.velocity,
+                .rotation     = now.rotation,
+                .spin         = glm::conjugate(now.rotation) * now.spin,
                 .acceleration = f64vec3{0.0},
                 .throttle     = flight->throttle,
                 .boost        = flight->boost,
@@ -298,17 +290,26 @@ namespace encke::physics
         still_ships = 0;
         for (size_t index = 0; index < flown.size(); ++index)
         {
-            ShipStep const&    ship = flying[index];
-            JPH::BodyLockWrite lock{locks, body_id(registry.get<RigidBody>(flown[index]))};
-            if (!lock.Succeeded())
+            ShipStep const& ship  = flying[index];
+            RigidBody&      rigid = registry.get<RigidBody>(flown[index]);
+            if (rigid.outside)
             {
-                continue;
+                rigid.velocity += rigid.rotation * ship.acceleration * dt;
+                rigid.spin = rigid.rotation * ship.spin;
             }
-            JPH::Body&    body     = lock.GetBody();
-            f64quat const rotation = from_jolt(body.GetRotation());
-            body.AddForce(to_jolt_vector(rotation * ship.acceleration) /
-                          body.GetMotionProperties()->GetInverseMass());
-            body.SetAngularVelocityClamped(to_jolt_vector(rotation * ship.spin));
+            else
+            {
+                JPH::BodyLockWrite lock{locks, body_id(rigid)};
+                if (!lock.Succeeded())
+                {
+                    continue;
+                }
+                JPH::Body&    body     = lock.GetBody();
+                f64quat const rotation = from_jolt(body.GetRotation());
+                body.AddForce(to_jolt_vector(rotation * ship.acceleration) /
+                              body.GetMotionProperties()->GetInverseMass());
+                body.SetAngularVelocityClamped(to_jolt_vector(rotation * ship.spin));
+            }
 
             ShipFlight& flight  = registry.get<ShipFlight>(flown[index]);
             flight.velocity     = ship.velocity;
@@ -350,15 +351,11 @@ namespace encke::physics
             RigidBody const* const rigid = registry.try_get<RigidBody>(entity);
             if (rigid != nullptr && impl_)
             {
-                JPH::BodyLockRead const lock{impl_->world().system->GetBodyLockInterfaceNoLock(), body_id(*rigid)};
-                if (lock.Succeeded())
-                {
-                    JPH::Body const& body = lock.GetBody();
-                    now.position          = from_jolt(body.GetPosition());
-                    now.velocity          = from_jolt_vector(body.GetLinearVelocity());
-                    now.rotation          = from_jolt(body.GetRotation());
-                    now.spin = glm::conjugate(now.rotation) * from_jolt_vector(body.GetAngularVelocity());
-                }
+                Impl::Motion const moving = impl_->motion(*rigid);
+                now.position              = moving.position;
+                now.velocity              = moving.velocity;
+                now.rotation              = moving.rotation;
+                now.spin                  = glm::conjugate(moving.rotation) * moving.spin;
             }
             if (ShipFlight const* const flight = registry.try_get<ShipFlight>(entity))
             {
@@ -372,7 +369,7 @@ namespace encke::physics
         return found;
     }
 
-    void PhysicsWorld::Impl::move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to)
+    void PhysicsWorld::Impl::move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to) const
     {
         JPH::BodyID const         id = body_id(rigid);
         JPH::BodyCreationSettings settings;
@@ -395,6 +392,22 @@ namespace encke::physics
         settings.mRotation        = to_jolt(glm::conjugate(to.rotation) * turn);
         settings.mLinearVelocity  = to_jolt_vector(to.vector_to_local(velocity - to.carried(point)));
         settings.mAngularVelocity = to_jolt_vector(to.vector_to_local(spin - to.spin));
+        if (cube())
+        {
+            // Out into vacuum, or into the air aboard.
+            if (to.world())
+            {
+                in_vacuum(settings);
+            }
+            else
+            {
+                JPH::BodyCreationSettings const usual;
+                settings.mLinearDamping     = usual.mLinearDamping;
+                settings.mAngularDamping    = usual.mAngularDamping;
+                settings.mMaxLinearVelocity = usual.mMaxLinearVelocity;
+                settings.mAllowSleeping     = usual.mAllowSleeping;
+            }
+        }
 
         JPH::BodyID const moved = to.system->GetBodyInterface().CreateAndAddBody(settings, JPH::EActivation::Activate);
         if (moved.IsInvalid())
@@ -406,7 +419,11 @@ namespace encke::physics
         source.RemoveBody(id);
         source.DestroyBody(id);
 
-        auto const carry  = [&](f64vec3 const& p) { return to.to_local(from.to_world(p)); };
+        // A RigidBody's place is in the world unless it is aboard.
+        auto const carry = [&](f64vec3 const& p) {
+            f64vec3 const in_world = from.world() ? p : from.to_world(p);
+            return to.world() ? in_world : to.to_local(in_world);
+        };
         auto const rotate = [&](f64quat const& q) { return glm::conjugate(to.rotation) * (from.rotation * q); };
         rigid.previous_position = carry(rigid.previous_position);
         rigid.position          = carry(rigid.position);
@@ -429,12 +446,13 @@ namespace encke::physics
         for (auto const [entity, rigid, transform] :
              registry.view<RigidBody, Transform>(entt::exclude<ShipSpace>).each())
         {
-            if (!rigid.added)
+            if (!rigid.added || rigid.outside)
             {
                 continue;
             }
-            Space& from = space_of(rigid.space);
-            Space& to   = destination(from.to_world(rigid.position), rigid.bound, from);
+            Space&        from  = space_of(rigid.space);
+            f64vec3 const place = from.world() ? rigid.position : from.to_world(rigid.position);
+            Space&        to    = destination(place, rigid.bound, from);
             if (&to != &from)
             {
                 move_body(rigid, transform, from, to);

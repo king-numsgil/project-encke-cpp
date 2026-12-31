@@ -79,7 +79,7 @@ namespace encke::physics
         {
             --awake;
         }
-        return awake - std::min(awake, still_ships);
+        return awake - std::min(awake, still_ships + still_loose);
     }
 
     JPH::BodyCreationSettings PhysicsWorld::Impl::dynamic_settings(Transform const& transform,
@@ -103,8 +103,14 @@ namespace encke::physics
     bool PhysicsWorld::Impl::add_body(entt::registry& registry, entt::entity entity,
                                       JPH::BodyCreationSettings const& settings, f64 bound)
     {
-        Transform const& transform = registry.get<Transform>(entity);
-        JPH::Body* const body      = world().system->GetBodyInterface().CreateBody(settings);
+        Transform const&          transform = registry.get<Transform>(entity);
+        JPH::BodyCreationSettings placed    = settings;
+        placed.mPosition                    = to_jolt(world().to_local(from_jolt(settings.mPosition)));
+        if (cube())
+        {
+            in_vacuum(placed);
+        }
+        JPH::Body* const body = world().system->GetBodyInterface().CreateBody(placed);
         if (body == nullptr)
         {
             log::error("physics: out of bodies");
@@ -120,6 +126,9 @@ namespace encke::physics
                                                 .bound             = bound,
                                                 .added             = false,
                                                 .space             = entt::null,
+                                                .outside           = false,
+                                                .velocity          = f64vec3{0.0},
+                                                .spin              = f64vec3{0.0},
                                             });
         ++held;
         return true;
@@ -134,15 +143,18 @@ namespace encke::physics
         fly_ships(registry, decide, static_cast<f64>(dt));
 
         // Each awake body in the world gets its own gravity, as a force
-        // for this step.
-        JPH::PhysicsSystem& system = *world().system;
+        // for this step. In the cube that is what differs from its owner's,
+        // which gets none.
+        f64vec3 const       on_owner = cube() ? gravity_at(registry, world().position) : f64vec3{0.0};
+        JPH::BodyID const   owner    = cube() ? body_id(registry.get<RigidBody>(cube_owner)) : JPH::BodyID{};
+        JPH::PhysicsSystem& system   = *world().system;
         JPH::BodyIDVector   active;
         system.GetActiveBodies(JPH::EBodyType::RigidBody, active);
         JPH::BodyLockInterfaceNoLock const& locks = system.GetBodyLockInterfaceNoLock();
         for (JPH::BodyID const id : active)
         {
             JPH::BodyLockWrite lock{locks, id};
-            if (!lock.Succeeded())
+            if (id == owner || !lock.Succeeded())
             {
                 continue;
             }
@@ -157,9 +169,14 @@ namespace encke::physics
             {
                 continue;
             }
-            f64vec3 const g = gravity_at(registry, from_jolt(body.GetCenterOfMassPosition()));
+            f64vec3 const g = pull(registry, world().to_world(from_jolt(body.GetCenterOfMassPosition())), on_owner);
             body.AddForce(JPH::Vec3{static_cast<f32>(g.x), static_cast<f32>(g.y), static_cast<f32>(g.z)} /
                           inverse_mass);
+        }
+
+        if (cube())
+        {
+            note_falls(registry, static_cast<f64>(dt));
         }
 
         // A ship's is one vector in its frame, the same for everything
@@ -179,6 +196,10 @@ namespace encke::physics
             space->system->Update(dt, 1, temp.get(), jobs.get());
         }
         ++steps;
+        if (cube())
+        {
+            advance_cube(registry, static_cast<f64>(dt));
+        }
 
         // Every body, not only the awake ones: one that fell asleep in
         // this step moved in it too.
@@ -186,15 +207,20 @@ namespace encke::physics
         {
             rigid.previous_position = rigid.position;
             rigid.previous_rotation = rigid.rotation;
-            if (rigid.added)
+            if (rigid.added && !rigid.outside)
             {
-                JPH::BodyInterface const& bodies = space_of(rigid.space).system->GetBodyInterfaceNoLock();
+                Space const&              space  = space_of(rigid.space);
+                JPH::BodyInterface const& bodies = space.system->GetBodyInterfaceNoLock();
                 JPH::RVec3                position;
                 JPH::Quat                 rotation;
                 bodies.GetPositionAndRotation(body_id(rigid), position, rotation);
-                rigid.position = from_jolt(position);
+                rigid.position = space.world() ? space.to_world(from_jolt(position)) : from_jolt(position);
                 rigid.rotation = from_jolt(rotation);
             }
+        }
+        if (cube())
+        {
+            follow_rails(registry, static_cast<f64>(dt));
         }
     }
 
@@ -320,7 +346,11 @@ namespace encke::physics
                 ++bodies;
             };
 
-            if (collider.world)
+            if (collider.world && impl_->cube())
+            {
+                log::warn("physics: a collider is fixed in the world, and in space there is nothing to fix it to");
+            }
+            else if (collider.world)
             {
                 add(impl_->world());
             }

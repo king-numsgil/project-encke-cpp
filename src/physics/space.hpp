@@ -60,8 +60,9 @@ namespace encke::physics
     };
 
     // A physics space: one Jolt system, the world's or a ship's. A ship's
-    // frame is its entity's world pose, read once an update; the world's
-    // is the identity, so the conversions hold for both.
+    // frame is its entity's world pose, read once an update. The world's is
+    // the identity, or, in space, the cube's: never turned, and moving with its
+    // owner. So the conversions hold for all.
     struct Space
     {
         entt::entity                        ship = entt::null;   // null: the world's
@@ -83,6 +84,10 @@ namespace encke::physics
         f64vec3 spin{0.0};
         f64vec3 acceleration{0.0};
         bool    placed = false;
+
+        // Of a ship in space: the velocity that gravity gave it in the last
+        // step, world, m/s. What else changed its velocity is felt aboard.
+        f64vec3 fallen{0.0};
 
         // A ship's gravity in its own frame, this update's: the world's
         // at the ship less the ship's acceleration.

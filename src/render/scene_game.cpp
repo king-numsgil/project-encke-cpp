@@ -285,6 +285,10 @@ namespace encke
         }
         ship    = root;
         ship_id = plan.id;
+        if (!has_ground())
+        {
+            registry.emplace<physics::CubeOwner>(root);
+        }
         if (plan.pilot_eye.has_value())
         {
             pilot_eye        = *plan.pilot_eye;

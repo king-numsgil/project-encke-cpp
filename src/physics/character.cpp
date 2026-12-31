@@ -73,7 +73,8 @@ namespace encke::physics
     {
         Space& space = *character_space;
 
-        f64vec3 const g = space.world() ? gravity_at(registry, feet()) : space.gravity;
+        f64vec3 const on_owner = cube() ? gravity_at(registry, world().position) : f64vec3{0.0};
+        f64vec3 const g        = space.world() ? pull(registry, feet(), on_owner) : space.gravity;
         f64vec3 const up = glm::length(g) > 0.0 ? -glm::normalize(g) : character_up;
         character_up     = up;
 

@@ -28,6 +28,12 @@ namespace encke::config
             f64 max_speed;
         };
 
+        struct Cube
+        {
+            f64 size;
+            f64 hysteresis;
+        };
+
         f64       step_hz;
         u32       max_steps;
         u32       collision_lod;
@@ -36,6 +42,7 @@ namespace encke::config
         f64       ship_space_hysteresis;
         Character character;
         Flight    flight;
+        Cube      cube;
     };
 
     // The file's values, fixed for the run. Only after config::load().

@@ -16,6 +16,10 @@ namespace encke::physics
     // Gravity is each body's own: toward the centre of the nearest Body with
     // a surface gravity, falling off with the square of the distance.
     //
+    // In space, with a CubeOwner, Jolt has only a cube around that ship, and
+    // positions relative to it; what is outside follows its rail (cube.cpp).
+    // Every position and velocity here is the world's all the same.
+    //
     // The ground is the terrain's, as collision meshes of chunks at one LOD,
     // physics.json's collision_lod by default, built on the worker pool around each moving body
     // and kept. A body is held out of the simulation until the chunks around

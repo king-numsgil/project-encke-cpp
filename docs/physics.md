@@ -16,6 +16,8 @@ names like `max_steps` below are its keys. Capacities are in
 | --- | --- |
 | `physics_world.cpp` | starting Jolt, adding bodies, `update`, the step |
 | `ship_spaces.cpp` | ships' spaces, hulls and flight, and what crosses into them |
+| `cube.cpp` | the cube around the player's ship in space, and what is outside it |
+| `rail` | how something falls when nothing touches it |
 | `character.cpp` | the walking character |
 | `collision_ground` | `CollisionGround`: terrain chunks as static bodies |
 | `collider_shapes` | Jolt shapes for props, model parts and hull pieces |
@@ -171,6 +173,40 @@ does.
   `scenarios/vera_rubin_walk.json` walks each of her decks, the hot bay's
   platforms, and out.
 
+## In space: rails and the cube
+
+Orbits are not Jolt's job. Its double precision is for positions: velocities are f32,
+which near the Earth, at 7.7 km/s, come in steps of 0.5 mm/s, where one of the Vera Rubin's
+RCS stations gives her 3 mm/s a step. So the engine keeps the orbit, in f64, and Jolt has
+only what differs from it.
+
+- A **rail** (`Rail`) is a position and a velocity in the world. `advance` steps it by
+  velocity Verlet at the physics' rate. It is not kept as an ellipse, since thrust
+  changes it at every step and since a ship may pass through a planet, inside which
+  `gravity_at` holds the pull at the surface's.
+- The space scene's player ship has a `CubeOwner`. Once she has her body, the world's
+  `Space` is a **cube** around her centre of mass, `cube.size` in `physics.json` along a side. Its
+  frame does not turn, and its position and velocity are her rail's. The field has no owner:
+  its frame is the identity, as ground needs.
+- After Jolt's step, `advance_cube` takes the rail on, then adds to it what the step did to
+  the owner, thrust and collisions alike, and takes the same off everything in Jolt. So she
+  is at rest in the middle again, and `flight.max_speed` does not bind her.
+- The owner gets no gravity in Jolt. Everything else in the cube gets the gravity where it is
+  less the gravity where she is. 5 km over her that comes to some 20 m in a minute.
+- Aboard a ship, what is felt is her change in velocity less what gravity gave her in that
+  same step (`Space::fallen`). Gravity where she is now would be another step's, and
+  loose things would drift.
+- Outside the cube nothing is in Jolt. `follow_rails` takes a body out once its centre is
+  `cube.hysteresis` past a face, and then advances its rail and turns it by its spin. Within the
+  face it is put back, by entity order. A flown ship is still flown out there.
+- In the cube there is no drag and no sleep. What stands dead still does not keep the world
+  from being idle (`still_loose`).
+- `RigidBody::position` is in the world for whatever is not aboard, in the cube as well, and
+  `Impl::motion` has how a body moves in the world, in Jolt or not.
+
+`tests/physics/cube_test.cpp` sends a rail and a ship once round against Kepler's period,
+with a crate loose aboard, and passes one ship through another's cube.
+
 ## Flying a ship
 
 A `ShipFlight` beside a ship's `ShipSpace` makes it flown: the space scene's
@@ -216,8 +252,8 @@ may use the controls, which other mods may then change (`docs/mods.md`), and
   (`make_ship_body`). It never sleeps, so `idle()` leaves out one that is dead
   still and asked nothing (`still_ships`): a scenario can settle before the
   ship first moves, and not after.
-- Nothing pulls on the ship: the space scene's bodies have no surface gravity
-  until there are orbits. Aboard it is weightless but for the ship's own
+- Nothing pulls on the ship yet: the space scene's bodies have no surface gravity
+  until saves and scenarios can take a ship that is in orbit (`docs/roadmap.md`, step 8). Aboard it is weightless but for the ship's own
   acceleration, as any `ShipSpace` is.
 
 ## The walking character
@@ -324,10 +360,12 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   compound, doors shut; its centre of mass is the compound's at uniform
   density, where full tanks and the drive would put it lower; a ship whose
   entity is destroyed keeps its space.
-- Flying: no gravity or orbits, no propellant, and a constant wet mass. Jolt
-  holds velocity in f32, so past some tens of km/s the drive's steps round
-  coarsely; `flight.max_speed` caps it at 100 km/s, and cruise speeds want an
-  f64 velocity outside Jolt. The seat and its dome do not recline for a burn.
+- Space: planets and moons stand still, and `gravity_at` goes by the nearest
+  surface, not by spheres of influence. One ship owns the only cube, where players'
+  ships in range are to share one and others to have their own. A collider
+  fixed in the world is left out there. What is aboard a ship outside the cube
+  still steps in Jolt.
+- Flying: Jolt's body keeps a constant wet mass. The seat and its dome do not recline for a burn.
   The pilot cannot get up and walk in space. The drive has no plume.
 - Sun shadows snap their texels to a grid fixed in the world, so on a ship
   moving fast through it their edges can shimmer.

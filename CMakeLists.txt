@@ -228,8 +228,10 @@ add_library(encke_core OBJECT
     src/physics/collider_shapes.cpp
     src/physics/collision_ground.cpp
     src/physics/collision_view.cpp
+    src/physics/cube.cpp
     src/physics/gravity.cpp
     src/physics/physics_world.cpp
+    src/physics/rail.cpp
     src/physics/ship_flight.cpp
     src/physics/ship_spaces.cpp
     src/physics/space.cpp
@@ -666,6 +668,7 @@ add_executable(encke_tests
     tests/input/layer_test.cpp
     tests/input/modifiers_test.cpp
     tests/mods/mod_host_test.cpp
+    tests/physics/cube_test.cpp
     tests/physics/jolt_test.cpp
     tests/physics/physics_world_test.cpp
     tests/physics/ship_flight_test.cpp
@@ -705,8 +708,10 @@ set_source_files_properties(
     src/physics/collider_shapes.cpp
     src/physics/collision_ground.cpp
     src/physics/collision_view.cpp
+    src/physics/cube.cpp
     src/physics/gravity.cpp
     src/physics/physics_world.cpp
+    src/physics/rail.cpp
     src/physics/ship_spaces.cpp
     src/physics/space.cpp
     tests/physics/jolt_test.cpp

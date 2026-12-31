@@ -124,6 +124,8 @@ namespace encke::config
                    "character wants a radius over 0 and a height over twice it");
         check.that(character.mass > 0.0, "character.mass must be over 0");
         check.that(physics.flight.max_speed > 0.0, "flight.max_speed must be over 0");
+        check.that(physics.cube.size > 0.0, "cube.size must be over 0");
+        check.that(physics.cube.hysteresis >= 0.0, "cube.hysteresis must be 0 or over");
         return check.ok ? optional<Physics>{physics} : nullopt;
     }
 

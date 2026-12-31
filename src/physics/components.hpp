@@ -19,7 +19,8 @@ namespace encke::physics
     {
         u32 body = 0;
 
-        // In the frame of the space the body is in.
+        // In the ship's frame aboard one, else in the world, which in space is
+        // not where Jolt has it: Jolt's positions are relative to the cube.
         f64vec3 previous_position{0.0};
         f64vec3 position{0.0};
         f64quat previous_rotation{1.0, 0.0, 0.0, 0.0};
@@ -35,6 +36,20 @@ namespace encke::physics
 
         // The ship whose space it is in; null for the world's.
         entt::entity space = entt::null;
+
+        // In space, outside the player's cube: not in Jolt, but on a rail of
+        // its own, at this velocity, m/s, and spin, rad/s, both in the world.
+        bool    outside = false;
+        f64vec3 velocity{0.0};
+        f64vec3 spin{0.0};
+    };
+
+    // On a ship's root beside its ShipSpace, in space: once it has a body, the
+    // world's physics is a cube around it, which falls along its rail
+    // (cube.cpp). One ship at a time has it so far, the player's. Without one
+    // the world's frame stands still, as it must where there is ground.
+    struct CubeOwner
+    {
     };
 
     // On a ship's root entity: its inside is a physics space of its own,

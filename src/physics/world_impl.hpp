@@ -31,10 +31,20 @@ namespace encke::physics
 
     // What PhysicsWorld holds, private to src/physics. Its functions are
     // spread by subject: physics_world.cpp starts, steps and adds bodies,
-    // ship_spaces.cpp has the ships and what crosses into them, and
-    // character.cpp the walking character.
+    // cube.cpp has what falls in space, ship_spaces.cpp the ships and what
+    // crosses into them, and character.cpp the walking character.
     struct PhysicsWorld::Impl
     {
+        // How a body in the world's space moves, in the world.
+        struct Motion
+        {
+            f64vec3 position{0.0};   // its origin
+            f64vec3 centre{0.0};     // its centre of mass, whose velocity it is
+            f64vec3 velocity{0.0};
+            f64quat rotation{1.0, 0.0, 0.0, 0.0};
+            f64vec3 spin{0.0};
+        };
+
         bool live = false;
 
         // Shared by every space's system: they are fixed tables, and the
@@ -58,9 +68,16 @@ namespace encke::physics
         u32 dynamic     = 0;
         u64 steps       = 0;
 
-        // Flown ships that stood dead still, asked nothing, at the last step.
-        // They never sleep, but do not keep the world from being idle.
+        // Flown ships that stood dead still, asked nothing, at the last step,
+        // and what else did in the cube. They never sleep, but do not keep the
+        // world from being idle.
         u32 still_ships = 0;
+        u32 still_loose = 0;
+
+        // The ship whose cube the world's space is: its centre of mass is the
+        // middle, and world()'s position and velocity are its rail's. Null
+        // while the world's frame stands still.
+        entt::entity cube_owner = entt::null;
 
         // Scratch for fly_ships(): the ships being decided on, and each one's
         // entity.
@@ -110,6 +127,42 @@ namespace encke::physics
         u32 awake_bodies() const;
 
         void step(entt::registry& registry, Flight const& decide);
+
+        // -- cube.cpp --
+
+        bool cube() const { return cube_owner != entt::null; }
+
+        // Of a body in the world's space, in Jolt or outside the cube.
+        Motion motion(RigidBody const& rigid) const;
+
+        // What pulls on a body at a world point, as Jolt is to have it: all of
+        // gravity, or in the cube only what is not the same as on its owner,
+        // which falls with it. `on_owner` is the gravity there.
+        f64vec3 pull(entt::registry const& registry, f64vec3 const& point, f64vec3 const& on_owner) const;
+
+        // No drag, and no sleep, which would stop a drift under 3 cm/s dead.
+        static void in_vacuum(JPH::BodyCreationSettings& settings);
+
+        // The world's space becomes the cube of a ship that has just got its
+        // body, moving at `velocity`. What is in it already keeps its place and
+        // velocity in the world.
+        void begin_cube(entt::registry& registry, entt::entity owner, f64vec3 const& velocity);
+
+        // Before Jolt's step: what gravity will give each ship in it.
+        void note_falls(entt::registry const& registry, f64 dt);
+
+        // After it: the cube moves on along its owner's rail, and what the step
+        // did to the owner becomes the rail's, so she is at rest in the middle
+        // again.
+        void advance_cube(entt::registry& registry, f64 dt);
+
+        // Moves the cube's middle by `by`, and changes its velocity by
+        // `faster`, with everything in Jolt left where it is in the world.
+        void shift_cube(entt::registry& registry, f64vec3 const& by, JPH::Vec3 faster);
+
+        // After the bodies' poses are read: those outside go on along their
+        // rails, and then what has crossed a face leaves Jolt or comes back.
+        void follow_rails(entt::registry& registry, f64 dt);
 
         // -- ship_spaces.cpp --
 
@@ -166,7 +219,7 @@ namespace encke::physics
         // velocity in the world, then removed here. Its Transform is
         // reparented to the new space's ship, and its last two poses are
         // carried into its frame, so it draws where it was.
-        static void move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to);
+        void move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to) const;
 
         // -- character.cpp --
 
