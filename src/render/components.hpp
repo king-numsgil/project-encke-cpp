@@ -151,6 +151,43 @@ namespace encke
         f32vec4 kelvin{0.0f};
     };
 
+    // On a model's node that the game moves (Scene::set_moves): a door, a leg, a
+    // stick. Its Transform is its rest, as it was modelled, moved by a value along
+    // or about the axis. Nothing collides with it where it goes: colliders are made
+    // of its rest.
+    struct MovingPart
+    {
+        u32     index  = 0;          // its place among the ship's
+        bool    slides = false;      // metres; else degrees, by the right hand
+        f64vec3 axis{0.0, 1.0, 0.0};   // its own, unit
+        f64     scale = 1.0;         // its model's, for a slide
+        f64vec3 position{0.0};       // at rest, as the Transform's
+        f64quat rotation{1.0, 0.0, 0.0, 0.0};
+
+        // Another that it goes along with, a child of the same parent, or null: a
+        // leg's foot, whose own joint is its ankle alone.
+        entt::entity carrier = entt::null;
+    };
+
+    // What an engine blows out behind it: a cone of glowing gas from the entity's
+    // position along its -Z (shaders/plume.slang). Beside it, a Light of its own.
+    struct Plume
+    {
+        u32 index     = 0;       // its place among the ship's (Scene::set_plumes)
+        f32 radius    = 1.0f;    // metres, where it comes out
+        f32 length    = 10.0f;   // metres, at a strength of 1
+        f32 luminance = 1.0f;    // cd/m^2, likewise
+        f32 light     = 0.0f;    // candela, likewise
+
+        // 0 for none, and over 1 for an engine pushed past its full.
+        f32 strength = 0.0f;
+        // How much of its colour is neon's, 0 to 1. The rest is a hot blue-white.
+        f32 neon = 0.0f;
+        // The puffs a second that run down it, and where they are, 0 to 1.
+        f32 pulses = 0.0f;
+        f32 phase  = 0.0f;
+    };
+
     // Beside a Renderable inside something without windows, such as a ship's
     // interior: the star, the sky and the ground do not reach it. It takes
     // render.json's cabin_ambient instead, and lamps as anything does.

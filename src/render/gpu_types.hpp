@@ -111,6 +111,13 @@ namespace encke::gpu
         // The sun's maps of single ships, which are in no cascade: x the first
         // one's shadow view, y how many. zw unused.
         u32vec4 ship_shadows;
+
+        // A view-space direction to the world's, by rotation alone: what the
+        // stars are fixed to (lib/stars).
+        f32mat4 view_to_world;
+        // x a faint star's brightness, in display values; y how many cells of
+        // the sky have one; z a star's radius in pixels. w unused.
+        f32vec4 stars;
     };
 
     // One end of a debug line, in view space like everything else. The
@@ -173,6 +180,19 @@ namespace encke::gpu
     };
 
     inline constexpr u32 kNoShadow = ~0u;
+
+    // An engine's plume (encke::Plume), each an instance of kPlumeVertices.
+    struct Plume
+    {
+        f32vec4 position_radius;     // view-space xyz, w the nozzle's radius (m)
+        f32vec4 along_length;        // view-space unit direction it blows in, w how far (m)
+        f32vec4 radiance;            // linear rgb of it at the nozzle; w where its puffs are, 0 to 1
+        f32vec4 puffs;               // x how deep they are, 0 for a steady plume; yzw unused
+    };
+
+    // Two cones of kRings by kSides quads, and the glow at the nozzle
+    // (shaders/plume.slang, which has the same numbers).
+    inline constexpr u32 kPlumeVertices = 2 * 24 * 32 * 6 + 6;
 
     // One shadow map: a sun cascade (orthographic) or a spot (perspective).
     // The lighting pass takes a view-space position straight to the map's clip
@@ -268,7 +288,7 @@ namespace encke::gpu
         u32 gbuffer_depth;
         u32 hdr_storage;
         u32 hdr_sampled;
-        u32 pad0;                    // keeps ui_transform 16-byte aligned
+        u32 plumes;                  // Plume per plume that burns; the plume pass's alone
 
         f32 exposure;
         u32 debug_view;
@@ -304,11 +324,12 @@ namespace encke::gpu
         u32 tonemap;
     };
 
-    static_assert(sizeof(Frame) == 640);
+    static_assert(sizeof(Frame) == 720);
     static_assert(sizeof(DebugVertex) == 16);
     static_assert(sizeof(TerrainMaterial) == 48);
     static_assert(sizeof(Atmosphere) == 160);
     static_assert(sizeof(Light) == 64);
+    static_assert(sizeof(Plume) == 64);
     static_assert(sizeof(ShadowView) == 96);
     static_assert(sizeof(Object) == 400);
     static_assert(sizeof(Push) == 124,"must fit the 128-byte guaranteed minimum");

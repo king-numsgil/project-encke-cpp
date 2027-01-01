@@ -57,6 +57,15 @@ namespace encke
         Light   light;
     };
 
+    // A plume that burns, and the colour of its Light.
+    struct RenderPlume
+    {
+        f64vec3 position{0.0};              // world
+        f64vec3 direction{0.0, 0.0, -1.0};  // world, unit: where it blows
+        f32vec3 colour{1.0f};
+        Plume   plume;
+    };
+
     // The scene's sensor camera, which every view screen (RenderObject::
     // screen) shows. The renderer works out how wide it looks from the
     // screens.
@@ -79,6 +88,7 @@ namespace encke
         CameraView           camera;
         vector<RenderObject> objects;
         vector<RenderLight>  lights;
+        vector<RenderPlume>  plumes;   // config::kMaxPlumes at most
         vector<RenderShip>   ships;
 
         // At the camera: the brightest star, and the nearest body's

@@ -68,6 +68,7 @@ public sealed class CandleSystem
     private bool _found;
     private Gauge _mass = null!;
     private Gauge _left = null!;
+    private Gauge _feed = null!;
     private Knob _lever = null!;
     private Knob _doorsKnob = null!;
     private Knob _neon = null!;
@@ -153,8 +154,8 @@ public sealed class CandleSystem
     }
 
     /// <summary>
-    /// Answers the lever, every step, and after <see cref="Tick"/> in one that has a
-    /// tick. All else about them goes by the ticks.
+    /// Answers the lever and moves the tail doors, every step, and after <see cref="Tick"/>
+    /// in one that has a tick. All else about them goes by the ticks.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
     /// <param name="controls">What the pilot asks: centred while nothing carries it to the candles.</param>
@@ -163,7 +164,8 @@ public sealed class CandleSystem
     public double Step(SimShip ship, in FlightControls controls, double seconds)
     {
         Find(ship);
-        double lever = _lever.IsOn ? Math.Clamp(controls.Thrust, 0, 1) : 0;
+        MoveDoors(ship, seconds);
+        double lever =_lever.IsOn ? Math.Clamp(controls.Thrust, 0, 1) : 0;
         double most = (1 - _file.Idle) * seconds / _file.ThrottleSeconds;
         _thrust = 0;
         for (int i = 0; i < _candles.Length; ++i)
@@ -171,6 +173,7 @@ public sealed class CandleSystem
             Candle candle = _candles[i];
             if (candle.Stage != CandleStage.Lit)
             {
+                ship.SetGauge(CandleNames.Plume[i], 0);
                 continue;
             }
             double wanted = _file.Idle + (Paired(i) ? lever : 0) * (1 - _file.Idle);
@@ -179,6 +182,7 @@ public sealed class CandleSystem
             double flow = FlowAt(candle.Density);
             _used += flow / _candles.Length * seconds;
             _thrust += _file.Thrust(candle.Density, flow) / _candles.Length;
+            ship.SetGauge(CandleNames.Plume[i], candle.Density);
         }
         ship.SetGauge(CandleNames.NeonPort.Used, _used);
         return _thrust;
@@ -207,6 +211,7 @@ public sealed class CandleSystem
         }
         _mass = ship.Gauge(TankNames.ShipMass)!;
         _left = ship.Gauge(CandleNames.NeonPort.Left)!;
+        _feed = ship.Gauge(CandleNames.PowerPort.Feed)!;
     }
 
     private static double Read(SimShip ship, string gauge) => ship.Gauge(gauge)?.Value ?? 0;
@@ -225,16 +230,15 @@ public sealed class CandleSystem
 
     /// <summary>
     /// Goes on by a tick of the <see cref="SystemClock"/>, after the ship's
-    /// <see cref="ShipTanks"/> and its <see cref="PowerSystem"/>: the doors, the magnets, and
-    /// each candle's start and heat.
+    /// <see cref="ShipTanks"/> and its <see cref="PowerSystem"/>: the magnets, and each
+    /// candle's start and heat.
     /// </summary>
     /// <param name="ship">The same ship every time, one with power.</param>
     /// <param name="seconds">How long the tick is.</param>
     public void Tick(SimShip ship, double seconds)
     {
         Find(ship);
-        bool powered = Read(ship, CandleNames.PowerPort.Feed) > 0;
-        MoveDoors(ship, powered, seconds);
+        bool powered = _feed.Value > 0;
         // Only the check takes power. What it found holds until the magnets are let go.
         _field = !_fieldKnob.IsOn ? 0 : powered ? Whole(_field + seconds / _file.FieldSeconds) : _field;
 
@@ -257,8 +261,9 @@ public sealed class CandleSystem
     // Tenths do not add up to quite 1.
     private static double Whole(double share) => share > 1 - 1e-9 ? 1 : share;
 
-    // They stay open under a candle that burns: the switch springs back.
-    private void MoveDoors(SimShip ship, bool powered, double seconds)
+    // They stay open under a candle that burns: the switch springs back. Every step, since
+    // they are seen to move.
+    private void MoveDoors(SimShip ship, double seconds)
     {
         foreach (Candle candle in _candles)
         {
@@ -267,10 +272,11 @@ public sealed class CandleSystem
                 ship.Turn(_doorsKnob, "OPEN");
             }
         }
-        if (powered)
+        if (_feed.Value > 0)
         {
             _doors = Whole(Math.Max(0, _doors + (_doorsKnob.IsOn ? seconds : -seconds) / _file.DoorSeconds));
         }
+        ship.SetGauge(CandleNames.DoorsOpen, _doors);
     }
 
     // What is in the way of having plasma in one. A lit one needs only its magnets: without
@@ -392,11 +398,11 @@ public sealed class CandleSystem
         }
         double weight = _mass.Value * StandardGravity;
         double share = paired > 0 ? (double)paired / _candles.Length : 1;
-        ship.SetGauge(CandleNames.DoorsOpen, _doors);
         ship.SetGauge(CandleNames.FieldChecked, _field);
         ship.SetGauge(CandleNames.HoldKelvin, _file.Heat.Hold);
         ship.SetGauge(CandleNames.TripKelvin, _file.Heat.Trip);
         ship.SetGauge(CandleNames.FlowNow, flow);
+        ship.SetGauge(CandleNames.PlumeNeon, flow > 0 ? 1 : 0);
         ship.SetGauge(CandleNames.ThrustG, _thrust / weight);
         ship.SetGauge(CandleNames.FullG, _file.Thrust(1, FlowAt(1)) * share / weight);
         ship.SetGauge(CandleNames.TankLasts, flow > 0 ? _left.Value / flow : 0);

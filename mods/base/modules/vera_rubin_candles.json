@@ -93,6 +93,37 @@
         "nozzle_d": { "model": "hotbay", "marker": "Candle_D", "material": "VR_Nozzle", "gauges": ["candle_d_kelvin"], "luminance": 10000 }
     },
 
+    // The tail doors under them, as "moves" in ships/vera_rubin.json says: each leaf is lifted
+    // first, and then its carriage turns, or it would be dragged through the heat shield. Shut,
+    // the other way round. The model has them open.
+    "moves": {
+        "doors_lift": {
+            "model": "hotbay",
+            "parts": [
+                "Door_Candle_A_L", "Door_Candle_A_R", "Door_Candle_B_L", "Door_Candle_B_R",
+                "Door_Candle_C_L", "Door_Candle_C_R", "Door_Candle_D_L", "Door_Candle_D_R"
+            ],
+            "gauge": "candle_doors_open", "when": [0, 0.3], "to": [-0.18, 0]
+        },
+        "doors_turn": {
+            "model": "hotbay",
+            "parts": [
+                "Door_Candle_A_L_Carriage", "Door_Candle_A_R_Carriage", "Door_Candle_B_L_Carriage", "Door_Candle_B_R_Carriage",
+                "Door_Candle_C_L_Carriage", "Door_Candle_C_R_Carriage", "Door_Candle_D_L_Carriage", "Door_Candle_D_R_Carriage"
+            ],
+            "gauge": "candle_doors_open", "when": [0.3, 1], "to": [-11.2, 0]
+        }
+    },
+
+    // What each blows out, as the torch does: from the end of its nozzle, which leans out by
+    // 10 degrees. It is neon through and through, and steady.
+    "plumes": {
+        "a": { "at": [5.16, 0.87, 0],  "along": [0.1736, -0.9848, 0],  "radius": 0.66, "length": 32, "luminance": 18000, "light": 3.0e5, "strength": "candle_a_plume", "neon": "candle_neon_colour" },
+        "b": { "at": [0, 0.87, -5.16], "along": [0, -0.9848, -0.1736], "radius": 0.66, "length": 32, "luminance": 18000, "light": 3.0e5, "strength": "candle_b_plume", "neon": "candle_neon_colour" },
+        "c": { "at": [-5.16, 0.87, 0], "along": [-0.1736, -0.9848, 0], "radius": 0.66, "length": 32, "luminance": 18000, "light": 3.0e5, "strength": "candle_c_plume", "neon": "candle_neon_colour" },
+        "d": { "at": [0, 0.87, 5.16],  "along": [0, -0.9848, 0.1736],  "radius": 0.66, "length": 32, "luminance": 18000, "light": 3.0e5, "strength": "candle_d_plume", "neon": "candle_neon_colour" }
+    },
+
     // For the panel that their slot says.
     "pages": ["base:candle_panel"]
 }

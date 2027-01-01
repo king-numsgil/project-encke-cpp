@@ -27,7 +27,7 @@ namespace encke
         CHECK(play.says("pilot_control_left", "SOURCES"));
 
         // The displays' own switch waits for the avionics.
-        play.touch(-46.7, -52.3);
+        play.touch(-45.0, -51.5);
         CHECK(play.text("pilot_mfd_centre").empty());
         play.turn("bank_1", "COOL");
         play.seconds(13.0);
@@ -215,6 +215,92 @@ namespace encke
         CHECK(play.says(kPanel, "NEEDS B"));
         CHECK(play.flight().engines < 0.6 * four);
         CHECK(play.flight().engines > 0.4 * four);
+    }
+
+    TEST_CASE("her legs, fins and seat move by their switches, and what is touched goes along", "[game][cockpit]")
+    {
+        PlayedGame play;
+        play.turn("battery", "ON");
+        play.turn("bank_1", "COOL");
+        play.seconds(13.0);
+        play.turn("bank_1", "A");
+        play.turn("avionics_1", "A");
+
+        // A part of hers, by its place among the moves of her file, in her frame.
+        auto const part = [&](u32 index) {
+            Scene& scene = play.game().scene;
+            for (auto const [entity, moving] : scene.registry.view<MovingPart const>().each())
+            {
+                if (moving.index == index)
+                {
+                    return scene.in_ship(entity).position;
+                }
+            }
+            return f64vec3{0.0};
+        };
+        // The struts are first, four outer and four inner, then the feet.
+        f64vec3 const strut = part(4);
+        f64vec3 const foot  = part(8);
+
+        // The third tab of the left control panel.
+        constexpr string_view kPanel = "pilot_control_left";
+        play.show(kPanel, "base:hull_panel");
+        CHECK(play.says(kPanel, "STOWED"));
+        play.turn("legs", "OUT");
+        CHECK(play.says(kPanel, "MOVING"));
+        play.seconds(8.5);
+        CHECK_FALSE(play.says(kPanel, "MOVING"));
+        CHECK_THAT(glm::distance(part(4), strut), WithinAbs(4.07, 1e-4));
+        CHECK_THAT(glm::distance(part(8), foot), WithinAbs(4.07, 1e-4));
+
+        // Back, the eyes go with the dome, and the same switch is under the same look.
+        f64vec3 const eye = play.game().scene.pilot_eye.position;
+        play.touch(-46.7, -52.3);
+        play.seconds(4.5);
+        f64vec3 const back = play.game().scene.pilot_eye.position;
+        CHECK(glm::distance(back, eye) > 0.5);
+        CHECK(back.z < eye.z);
+        CHECK(play.text("pilot_mfd_centre").empty());
+        play.touch(-45.0, -51.5);
+        CHECK(play.says("pilot_mfd_centre", "FLIGHT"));
+
+        // A save has it all where it was.
+        play.save();
+        play.load();
+        play.frames(3);
+        CHECK(glm::distance(play.game().scene.pilot_eye.position, back) < 1e-6);
+        CHECK_THAT(glm::distance(part(4), strut), WithinAbs(4.07, 1e-4));
+    }
+
+    TEST_CASE("the torch's plume and its light follow the lever", "[game][cockpit]")
+    {
+        PlayedGame play;
+        play.power();
+        play.torch(true);
+
+        // The torch's is the first, before the candles'.
+        auto const burning = [&] {
+            for (auto const [entity, plume, light] : play.game().scene.registry.view<Plume const, Light const>().each())
+            {
+                if (plume.index == 0)
+                {
+                    return f32vec2{plume.strength, light.intensity};
+                }
+            }
+            return f32vec2{-1.0f};
+        };
+        CHECK(burning() == f32vec2{0.0f});
+        play.hold("thrust", f32vec3{0.5f, 0.0f, 0.0f});
+        play.seconds(1.0);
+        f32vec2 const half = burning();
+        CHECK(half.x == 0.5f);
+        CHECK(half.y > 0.0f);
+        play.hold("thrust", f32vec3{1.0f, 0.0f, 0.0f});
+        play.seconds(0.2);
+        CHECK(burning() == 2.0f * half);
+        play.let_go("thrust");
+        play.seconds(0.2);
+        CHECK(burning() == f32vec2{0.0f});
     }
 
     TEST_CASE("the hull glows with the torch's heat, and half of it goes dark with a loop", "[game][cockpit]")

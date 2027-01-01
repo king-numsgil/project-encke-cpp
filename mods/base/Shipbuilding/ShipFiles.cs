@@ -1,6 +1,7 @@
 using Encke.Base.Cooling;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
+using Encke.Base.Hull;
 using Encke.Base.Ports;
 using Encke.Base.Power;
 
@@ -30,13 +31,37 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Cooling">What cools its torch, or none for one that stays cool. It needs power.</param>
 /// <param name="Glows">Its materials that glow by how hot they are, by a name of their own, or none.</param>
 /// <param name="Tanks">What its torch burns, or none for a ship whose engines do not run dry.</param>
+/// <param name="Actuators">What moves its parts by a switch, each by the name of its gauge, which is 0 at one end and 1 at the other, or none.</param>
+/// <param name="Moves">Its parts that move, by a name of their own, or none.</param>
 public sealed record ShipFile(
     string Name, double Mass, double Luminance, OrderedDictionary<string, ModelFile> Models,
     OrderedDictionary<string, SlotFile> Slots, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     OrderedDictionary<string, ShipLightPlan>? Lights = null, OrderedDictionary<string, DisplayFile>? Displays = null,
     OrderedDictionary<string, DomeFile>? Domes = null, OrderedDictionary<string, KnobFile>? Knobs = null, string? PilotModel = null,
     PowerFile? Power = null, string[]? Gauges = null, CoolingFile? Cooling = null, OrderedDictionary<string, GlowFile>? Glows = null,
-    TanksFile? Tanks = null);
+    TanksFile? Tanks = null, OrderedDictionary<string, ActuatorFile>? Actuators = null, OrderedDictionary<string, MoveFile>? Moves = null);
+
+/// <summary>Parts of a model that move as one, by a gauge.</summary>
+/// <param name="Model">Which model they are in, by its name in the ship's file.</param>
+/// <param name="Parts">Their nodes' names in the model's file, which gives each its joint.</param>
+/// <param name="Gauge">The gauge that says where they are.</param>
+/// <param name="When">What it reads at the two ends of the movement, going up. They stay still outside that.</param>
+/// <param name="To">Where they are at those two: metres or degrees along or about the joint's axis, from how the model was exported.</param>
+/// <param name="With">For each of the parts, another beside it that it goes along with, or none for parts that go by themselves.</param>
+public sealed record MoveFile(string Model, string[] Parts, string Gauge, double[] When, double[] To, string[]? With = null);
+
+/// <summary>What an engine blows out. The gauges are the engine's own.</summary>
+/// <param name="At">The middle of the nozzle's end, in metres from where the slot has the module.</param>
+/// <param name="Along">The direction it blows in, in the ship's frame.</param>
+/// <param name="Radius">The nozzle's at its end, in metres.</param>
+/// <param name="Length">How long it is at a strength of 1, in metres.</param>
+/// <param name="Luminance">How bright it is there, in candela a square metre.</param>
+/// <param name="Light">The light it gives there, in candela.</param>
+/// <param name="Strength">The gauge that says how strong it is, 1 at full.</param>
+/// <param name="Neon">The gauge that says how much of its colour is neon's, 0 to 1, or none.</param>
+/// <param name="Pulses">The gauge that says how many times a second it pulses, or none for a steady one.</param>
+public sealed record PlumeFile(
+    Vec3 At, Vec3 Along, double Radius, double Length, double Luminance, double Light, string Strength, string? Neon = null, string? Pulses = null);
 
 /// <summary>A material that glows by how hot it is. Its emission map in the model's file is a mask over that.</summary>
 /// <param name="Model">Which model it is in, by its name in the ship's file.</param>
@@ -96,10 +121,13 @@ public sealed record SlotFile(string Fits, Vec3 At, string? Panel = null);
 /// <param name="Glows">Its materials that glow by how hot they are, in its own models or the ship's, or none.</param>
 /// <param name="Pages">The pages it brings, each a tab on the panel of its slot, or none.</param>
 /// <param name="Ports">What it takes from the ship and gives her, or none.</param>
+/// <param name="Moves">The parts it moves, in its own models or the ship's, or none.</param>
+/// <param name="Plumes">What its engines blow out, by a name of their own, or none.</param>
 public sealed record ModuleFile(
     string Name, string Fits, double Mass, OrderedDictionary<string, ModelFile>? Models = null, EnginesFile? Flight = null, TorchFile? Torch = null,
     CandlesFile? Candles = null, OrderedDictionary<string, KnobFile>? Knobs = null, string[]? Gauges = null,
-    OrderedDictionary<string, GlowFile>? Glows = null, string[]? Pages = null, PortsFile? Ports = null);
+    OrderedDictionary<string, GlowFile>? Glows = null, string[]? Pages = null, PortsFile? Ports = null,
+    OrderedDictionary<string, MoveFile>? Moves = null, OrderedDictionary<string, PlumeFile>? Plumes = null);
 
 /// <summary>A glTF file that a ship or a module is made from.</summary>
 /// <param name="File">The file: the mod's own, or another's with its id before it.</param>

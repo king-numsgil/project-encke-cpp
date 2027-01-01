@@ -383,6 +383,7 @@ namespace encke
                 .scale    = f64vec3{node.scale},
                 .mesh     = node.mesh,
                 .moving   = node.moving,
+                .joint    = node.joint,
                 .shape    = node.shape,
                 .dome     = node.dome,
                 .screen   = node.screen,

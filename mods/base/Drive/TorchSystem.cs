@@ -31,6 +31,9 @@ public sealed class TorchSystem
 {
     private const double StandardGravity = 9.80665;
 
+    // What the bell starts at, in kelvin.
+    private const double ColdBell = 291;
+
     private readonly TorchFile _file;
 
     // 0 to 1.
@@ -49,6 +52,7 @@ public sealed class TorchSystem
 
     private double _rate;
     private double _ratio;
+    private double _bell = ColdBell;
 
     // Since the game began, in kilograms.
     private double _neonUsed;
@@ -84,10 +88,11 @@ public sealed class TorchSystem
     /// <param name="Wrecked">Whether its bell is.</param>
     /// <param name="NeonUsed">Since the game began, in kilograms.</param>
     /// <param name="PelletsUsed">Since the game began, in kilograms.</param>
-    public sealed record State(double Field, double Drivers, bool Wrecked, double NeonUsed, double PelletsUsed);
+    /// <param name="Bell">How hot its bell is, in kelvin.</param>
+    public sealed record State(double Field, double Drivers, bool Wrecked, double NeonUsed, double PelletsUsed, double Bell);
 
     /// <summary>How it is now, for a save.</summary>
-    public State Save() => new(_field, _drivers, _wrecked, _neonUsed, _pelletsUsed);
+    public State Save() => new(_field, _drivers, _wrecked, _neonUsed, _pelletsUsed, _bell);
 
     /// <summary>
     /// Goes on from a save, with the torch out. The lever has to come to zero before it lights,
@@ -96,7 +101,7 @@ public sealed class TorchSystem
     /// <param name="state">What <see cref="Save"/> gave.</param>
     public void Restore(State state)
     {
-        (_field, _drivers, _wrecked, _neonUsed, _pelletsUsed) = state;
+        (_field, _drivers, _wrecked, _neonUsed, _pelletsUsed, _bell) = state;
         _stage = TorchStage.Out;
         _rate = 0;
         _waits = true;
@@ -125,6 +130,7 @@ public sealed class TorchSystem
         Require(file.PulseEnergy > 0 && file.LightPulses > 0 && file.TapSpare >= 0, "its pulse_energy and light_pulses must be over 0, and its tap_spare not under it");
         Require(file.AutoG >= 0, "its auto_g cannot be under 0");
         Require(file.Heat.PulseHeat > 0 && file.Heat.SteadyHeat >= 0, "its heat's pulse_heat must be over 0, and its steady_heat not under it");
+        Require(file.Bell is null or { Hot: > 0, HeatSeconds: > 0, CoolSeconds: > 0 }, "its bell needs a hot, a heat_seconds and a cool_seconds over 0");
         foreach (WarmUpFile part in (WarmUpFile[])[file.Field, file.Drivers])
         {
             Require(part.Seconds > 0 && part.CoolSeconds > 0 && part.Power >= 0, "its field and its drivers need times over 0, and a power that is not under 0");
@@ -279,6 +285,10 @@ public sealed class TorchSystem
         _field = Move(_field, powered && _fieldKnob.IsOn, _file.Field, seconds);
         _drivers = Move(_drivers, powered && _driversKnob.IsOn, _file.Drivers, seconds);
         _ratio = FindRatio();
+        WarmBell(seconds);
+        ship.SetGauge(TorchNames.BellKelvin, _bell);
+        // By its logarithm, as what AUTO takes is a small part of the most there is.
+        ship.SetGauge(TorchNames.PlumeNeon, Math.Min(1, Math.Log(1 + _ratio) / Math.Log(1 + Math.Max(_ratios[^1], 1))));
 
         double rate = _rate > 0 ? _rate : _file.Rate;
         double flow = rate * _file.Pellet;
@@ -290,6 +300,17 @@ public sealed class TorchSystem
         ship.SetGauge(TorchNames.Lights, Math.Floor(Read(ship, TorchNames.PowerPort.Banks) / _file.LightEnergy));
         ship.SetGauge(TorchNames.StartPower, _file.DriverPower);
         ship.SetGauge(TorchNames.CooledRate, Math.Max(0, (Read(ship, TorchNames.HeatPort.Cooled) - _file.Heat.SteadyHeat) / _file.Heat.PulseHeat));
+    }
+
+    // For its looks alone. The heat that the ship has to be rid of is the port's.
+    private void WarmBell(double seconds)
+    {
+        if (_file.Bell is not { } bell)
+        {
+            return;
+        }
+        double toward = Math.Max(ColdBell, bell.Hot * Math.Pow(_rate / _file.Rate, 0.25));
+        _bell += (toward - _bell) * (1 - Math.Exp(-seconds / (_rate > 0 ? bell.HeatSeconds : bell.CoolSeconds)));
     }
 
     // AUTO goes by what the ship weighs now, and never over the last that can be set by hand.
@@ -320,6 +341,7 @@ public sealed class TorchSystem
         ship.SetGauge(TorchNames.PelletsPort.Used, _pelletsUsed);
         ship.SetGauge(TorchNames.Lit, _stage == TorchStage.Lit ? 1 : 0);
         ship.SetGauge(TorchNames.Rate, _rate);
+        ship.SetGauge(TorchNames.Plume, _rate / _file.Rate);
         ship.SetGauge(TorchNames.Stage, (int)_stage);
         ship.SetGauge(TorchNames.Hold, (int)_hold);
     }

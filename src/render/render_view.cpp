@@ -81,6 +81,7 @@ namespace encke
                 !slot.lights.init_mapped(allocator, kMaxLights * sizeof(gpu::Light), storage) ||
                 !slot.shadow_views.init_mapped(allocator, kShadowViewCount * sizeof(gpu::ShadowView), storage) ||
                 !slot.atmosphere.init_mapped(allocator, sizeof(gpu::Atmosphere), storage) ||
+                !slot.plumes.init_mapped(allocator, config::kMaxPlumes * sizeof(gpu::Plume), storage) ||
                 !slot.draws.init_mapped(allocator, kMaxObjects * sizeof(VkDrawIndexedIndirectCommand),
                                         VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT))
             {
@@ -91,6 +92,7 @@ namespace encke
             slot.lights_handle       = bindless.add_storage_buffer(slot.lights.handle(), slot.lights.size());
             slot.shadow_views_handle = bindless.add_storage_buffer(slot.shadow_views.handle(), slot.shadow_views.size());
             slot.atmosphere_handle   = bindless.add_storage_buffer(slot.atmosphere.handle(), slot.atmosphere.size());
+            slot.plumes_handle       = bindless.add_storage_buffer(slot.plumes.handle(), slot.plumes.size());
         }
         return true;
     }
@@ -142,6 +144,7 @@ namespace encke
             slot.lights.shutdown();
             slot.shadow_views.shutdown();
             slot.atmosphere.shutdown();
+            slot.plumes.shutdown();
             slot.draws.shutdown();
         }
     }

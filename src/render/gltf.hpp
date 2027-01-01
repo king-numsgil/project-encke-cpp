@@ -89,6 +89,7 @@ namespace encke
         f32vec3       scale{1.0f};      // own size only
         optional<u32> mesh;     // into GltfModel::meshes
         bool          moving = false;   // has a `joint` in its extras
+        optional<NodeJoint> joint;      // that, with its `axis`, if it can be read
         NodeShape     shape;            // from a `physics` in its extras
         optional<DomeScreen> dome;      // from `"screen": "seat_dome"` in its extras
         string               screen;    // the `screen` in its extras, whatever it names

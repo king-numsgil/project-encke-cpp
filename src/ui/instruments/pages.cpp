@@ -77,6 +77,8 @@ namespace encke::instruments
         frames_.assign(scene.displays.size(), mods::wire::DisplayFrame{});
         domes_lit_.assign(scene.domes, 1);
         glows_.assign(scene.glows, f32vec4{0.0f});
+        moves_.assign(scene.moves, 0.0f);
+        plumes_.assign(scene.plumes, f32vec3{0.0f});
         mods::wire::ShipData const live = ship_data(readings_.live);
         mods::wire::ShipData const held = ship_data(readings_.held);
         if (!mods.draw_client(mods::wire::ClientFrame{
@@ -88,6 +90,10 @@ namespace encke::instruments
                 .domes_lit     = domes_lit_.data(),
                 .glows         = glows_.empty() ? nullptr : &glows_.front().x,
                 .glow_count    = static_cast<i32>(glows_.size()),
+                .move_count    = static_cast<i32>(moves_.size()),
+                .moves         = moves_.data(),
+                .plumes        = plumes_.empty() ? nullptr : &plumes_.front().x,
+                .plume_count   = static_cast<i32>(plumes_.size()),
             }))
         {
             return Result::Faulted;
@@ -99,6 +105,8 @@ namespace encke::instruments
         }
         scene.set_lit(displays_lit_, domes_lit_);
         scene.set_glows(glows_);
+        scene.set_moves(moves_);
+        scene.set_plumes(plumes_);
         return Result::Drawn;
     }
 }

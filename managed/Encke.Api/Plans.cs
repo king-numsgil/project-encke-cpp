@@ -171,6 +171,53 @@ public sealed record ShipDomePlan(int Model, IReadOnlyList<string> Power);
 /// </param>
 public sealed record ShipGlowPlan(int Model, string Material, IReadOnlyList<string> Gauges, double Luminance, string? Marker = null);
 
+/// <summary>
+/// A part of a ship that moves as a gauge says: a door, a leg, a stick. The model's file
+/// gives the part its joint, a <c>joint</c> of <c>hinge</c> or <c>slide</c> and an
+/// <c>axis</c> such as <c>-Y</c> in the node's extras.
+/// </summary>
+/// <remarks>
+/// Only the ship that the player at this computer flies moves its parts; any other stands as
+/// it was modelled. What collides does not move with what is seen.
+/// </remarks>
+/// <param name="Model">The model it is in, by its place in <see cref="ShipPlan.Models"/>. That one may be attached to another.</param>
+/// <param name="Part">
+/// The node's name in that model's file. One that is not there, or has no joint, stops the
+/// game once the model has loaded, on the player's own ship.
+/// </param>
+/// <param name="Gauge">The gauge, by name, that says where it is.</param>
+/// <param name="From">What the gauge reads at one end of the movement. Under that, the part stays there.</param>
+/// <param name="To">What it reads at the other end, over <paramref name="From"/>. Over that, the part stays there.</param>
+/// <param name="Start">Where the part is at <paramref name="From"/>: metres along its axis or degrees about it, by the right hand, from how it was modelled.</param>
+/// <param name="End">Where it is at <paramref name="To"/>, likewise.</param>
+/// <param name="Carrier">
+/// Another part that moves, a child of the same node, that this one goes along with, or null.
+/// For a part whose file leaves that to the game, as the foot of a leg that slides out.
+/// </param>
+public sealed record ShipMovePlan(int Model, string Part, string Gauge, double From, double To, double Start, double End, string? Carrier = null)
+{
+    /// <summary>Where the part is, in metres or degrees from how it was modelled.</summary>
+    /// <param name="gauge">What the gauge reads.</param>
+    internal double At(double gauge) => Start + (End - Start) * Math.Clamp((gauge - From) / (To - From), 0, 1);
+}
+
+/// <summary>
+/// Where an engine of a ship blows out gas that glows. It lights what is around it that is
+/// not <see cref="ShipModelPlan.Indoors"/>, through walls, since it casts no shadow. Only the
+/// ship that the player at this computer flies has any.
+/// </summary>
+/// <param name="At">The middle of the nozzle's end, in metres and the ship's frame.</param>
+/// <param name="Along">The direction it blows in, in the ship's frame. Any length but 0.</param>
+/// <param name="Radius">The nozzle's at its end, in metres.</param>
+/// <param name="Length">How long it is at a strength of 1, in metres.</param>
+/// <param name="Luminance">How bright it is there, in candela a square metre. White paint in the Sun has some 30000.</param>
+/// <param name="Light">The light it gives there, in candela. 0 for none.</param>
+/// <param name="Strength">The gauge, by name, that says how strong it is: 0 for none, 1 at full, and over that for an engine pushed past it.</param>
+/// <param name="Neon">The gauge that says how much of its colour is the orange of neon, 0 to 1, or null for none: a hot blue-white.</param>
+/// <param name="Pulses">The gauge that says how many times a second it pulses, or null for a steady one.</param>
+public sealed record ShipPlumePlan(
+    Vec3 At, Vec3 Along, double Radius, double Length, double Luminance, double Light, string Strength, string? Neon = null, string? Pulses = null);
+
 /// <summary>A knob of a ship: a switch, a selector.</summary>
 /// <param name="Name">Its own among the ship's, such as <c>pilot_mfd_power</c>.</param>
 /// <param name="Label">What a panel writes beside it.</param>
@@ -191,11 +238,14 @@ public sealed record KnobPlan(string Name, string Label, IReadOnlyList<string> P
 /// <param name="PilotModel">The model that is the pilot's seat, by its place in <paramref name="Models"/>: sitting there, a player can touch its displays. Null for none.</param>
 /// <param name="Gauges">The names of its gauges, which its systems set and its pages read, or null for none. No knob has the name of one.</param>
 /// <param name="Glows">Its materials that glow by how hot they are, or null for none.</param>
+/// <param name="Moves">Its parts that move, or null for none. No part is listed twice.</param>
+/// <param name="Plumes">What its engines blow out, or null for none.</param>
 public sealed record ShipPlan(
     double Mass, double Luminance, IReadOnlyList<ShipModelPlan> Models, ViewpointPlan? PilotEye = null, ViewpointPlan? Sensor = null,
     IReadOnlyList<ShipLightPlan>? Lights = null, IReadOnlyList<ShipDisplayPlan>? Displays = null,
     IReadOnlyList<ShipDomePlan>? Domes = null, IReadOnlyList<KnobPlan>? Knobs = null, int? PilotModel = null,
-    IReadOnlyList<string>? Gauges = null, IReadOnlyList<ShipGlowPlan>? Glows = null);
+    IReadOnlyList<string>? Gauges = null, IReadOnlyList<ShipGlowPlan>? Glows = null, IReadOnlyList<ShipMovePlan>? Moves = null,
+    IReadOnlyList<ShipPlumePlan>? Plumes = null);
 
 /// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
 /// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>

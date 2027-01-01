@@ -305,6 +305,8 @@ namespace encke
                       .displays         = {},
                       .dome             = nullopt,
                       .glows            = {},
+                      .moves            = {},
+                      .pilots           = false,
                       .attachments      = {},
                       .inside           = {},
                   });

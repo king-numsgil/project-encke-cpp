@@ -65,7 +65,27 @@
         "drivers": { "seconds": 10, "cool_seconds": 60, "power": 1.0e6 },
 
         // The heat that each pulse leaves behind, with "steady_heat" on top while it burns.
-        "heat": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7 }
+        "heat": { "pulse_heat": 6.637e7, "steady_heat": 2.105e7 },
+
+        // How hot the bell gets with the lever full, in kelvin, and how long it takes there
+        // and back. For its glow: none of that comes into the ship.
+        "bell": { "hot": 1900, "heat_seconds": 5, "cool_seconds": 40 }
+    },
+
+    // As in ships/vera_rubin.json. The hot bay has a marker where the torch goes.
+    "glows": {
+        "bell": { "model": "hotbay", "marker": "Torch", "material": "VR_Bell", "gauges": ["torch_bell_kelvin"], "luminance": 10000 }
+    },
+
+    // What it blows out: from the bell's end, downward, "length" metres at the full lever
+    // and longer boosted. "luminance" is in candela a square metre, and "light" what it
+    // gives the tail and the legs, in candela. Neon turns it from blue-white to orange, and it
+    // flickers with the pulses.
+    "plumes": {
+        "torch": {
+            "at": [0, -0.1, 0], "along": [0, -1, 0], "radius": 2.3, "length": 70, "luminance": 22000, "light": 2.0e6,
+            "strength": "torch_plume", "neon": "torch_plume_neon", "pulses": "torch_rate"
+        }
     },
 
     // Its switches, which it has to have all of, with these positions. "torch_power" is what

@@ -138,7 +138,8 @@ parented as in the file under one root, and an entity per primitive with the
   fits through its holes.
 - `doubleSided` counts on a `MASK` material, and on no other: Blender sets it
   on every material with culling off by default.
-- Node extras read: `joint` (`ModelNode::moving`), `physics`
+- Node extras read: `joint` (`ModelNode::moving`), and with it `axis` (`ModelNode::joint`,
+  below), `physics`
   (`"convex_hull"`, or `"box"` with `half_extents`) as `ModelNode::shape`,
   and `"screen": "seat_dome"` with `fov_deg` and `el_deg` as `ModelNode::dome`,
   whose parts get a `ViewScreen`. A shape node is never drawn and is left
@@ -154,6 +155,20 @@ parented as in the file under one root, and an entity per primitive with the
   emission to a luminance, attach further models at named nodes (the
   torchship's seats), and say how its parts collide and which ship its shape
   nodes belong to; see `docs/physics.md`.
+- **A part with a joint can be moved** by the game: `"joint"` is `"hinge"` or `"slide"` and
+  `"axis"` one of the node's own, such as `"-Y"`. The ship's file names it under `moves` with a
+  gauge, and each frame the mods give one number for it, metres or degrees **from how it was
+  modelled** (`MovingPart`, `Scene::set_moves`). The limits in the extras are not read: the
+  ship's file says how far.
+  - `carrier` has a part go along with another beside it, for the Vera Rubin's feet, which her
+    file does not hang from her legs.
+  - Nothing moves until every model is in, because the physics takes its shapes from the parts
+    as they were modelled. What collides stays there.
+  - The pilot's eyes go with the view dome of their seat: `Scene::pilot_eye` is worked out
+    again each time, and `SeatCamera::move` takes it.
+  - Only the ship the player flies moves anything. Another stands as she was modelled, which
+    has the Vera Rubin on her legs in the field.
+  - `scenarios/moving_parts.json`.
 - A part's triangles stay on the CPU as `ModelPart::collision` after its
   vertices go to the GPU.
 - `assets/models/SecondUv/` is synthetic, written by its `make.py`: panels for
@@ -218,7 +233,7 @@ pole in a valley of sand and gravel (`kSiteEye`, `kSiteHeading`).
   travel) with the ship's -Z its up: the pilot's view lying back for a
   burn. The dome's middle, at 15 degrees elevation, is 15 degrees off the
   bow. Its rotation is what the screens show as ahead, whatever the dome's
-  hinge does; the hinge is not driven yet. Both bridge domes show it, the
+  hinge does. Both bridge domes show it, the
   same picture the same way round. `scenarios/dome.json`.
 
 ## Known gaps

@@ -317,6 +317,140 @@ namespace encke
         }
     }
 
+    TEST_CASE("a ship's parts move by their joints, from how they were modelled", "[scene]")
+    {
+        // A door that slides along its own -Y, on a node turned a quarter about +Z, so
+        // along the ship's +X; a leg down its +Y, whose foot is beside it and not on it,
+        // with an ankle; and a seat with a dome, for the pilot's eyes, that leans back.
+        Folder const folder;
+        folder.add("hull", R"({ "name": "door", "mesh": 0, "translation": [1, 0, 0], "rotation": [0, 0, 0.70710678, 0.70710678],
+                                "extras": { "joint": "slide", "axis": "-Y" } },
+                              { "name": "leg", "mesh": 0, "translation": [0, 0, 5], "extras": { "joint": "slide", "axis": "+Y" } },
+                              { "name": "foot", "mesh": 0, "translation": [0, 1, 5], "extras": { "joint": "hinge", "axis": "+Z" } },
+                              { "name": "stuck", "mesh": 0 },
+                              { "name": "Seat", "translation": [0, 0, -9] })", 5, "skin.png");
+        folder.add("seat", R"({ "name": "couch", "children": [1], "extras": { "joint": "hinge", "axis": "+X" } },
+                              { "name": "dome", "mesh": 0, "extras": { "screen": "seat_dome", "eye": [0, 1, 0],
+                                "fov_deg": [120, 60], "el_deg": [-15, 45] } })", 1, "skin.png");
+
+        ShipPlan plan;
+        plan.id        = 1;
+        plan.players   = true;
+        plan.mass      = 1.0;
+        plan.pilot_eye = Transform{.position = f64vec3{0.0, 1.0, -9.0}};
+        plan.models    = {{.file      = folder.file("hull"),
+                           .position  = f64vec3{0.0},
+                           .indoors   = false,
+                           .collision = ModelSpawn::Collision::None,
+                           .on        = nullopt,
+                           .node      = {}},
+                          {.file      = folder.file("seat"),
+                           .position  = f64vec3{0.0},
+                           .indoors   = true,
+                           .collision = ModelSpawn::Collision::None,
+                           .on        = 0,
+                           .node      = "Seat"}};
+        plan.pilot_model = 1;
+        plan.moves       = {{.model = 0, .part = "door", .carrier = {}},
+                            {.model = 0, .part = "foot", .carrier = "leg"},
+                            {.model = 0, .part = "leg", .carrier = {}},
+                            {.model = 1, .part = "couch", .carrier = {}}};
+
+        AssetManager assets;
+        Scene        scene;
+        scene.add_ship(assets, plan);
+        assets.start();
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+        CHECK(scene.mistake.empty());
+        REQUIRE(scene.moves == 4);
+
+        auto const near = [](f64vec3 const& a, f64vec3 const& b) { return glm::distance(a, b) < 1e-6; };
+        auto const part = [&](u32 index) {
+            for (auto const [entity, world, moving] : scene.registry.view<WorldTransform const, MovingPart const>().each())
+            {
+                if (moving.index == index)
+                {
+                    return world;
+                }
+            }
+            return WorldTransform{};
+        };
+
+        scene.set_moves(array<f32, 4>{{2.0f, 90.0f, 3.0f, -90.0f}});
+        scene.update(0.0, assets);
+        CHECK(near(part(0).position, f64vec3{3.0, 0.0, 0.0}));
+        CHECK(near(part(2).position, f64vec3{0.0, 3.0, 5.0}));
+        CHECK(near(part(1).position, f64vec3{0.0, 4.0, 5.0}));
+        CHECK(near(part(1).rotation * f64vec3{1.0, 0.0, 0.0}, f64vec3{0.0, 1.0, 0.0}));
+
+        // The eyes were a metre over the couch's hinge, and now are a metre before it,
+        // looking down.
+        CHECK(near(scene.pilot_eye.position, f64vec3{0.0, 0.0, -10.0}));
+        CHECK(near(scene.pilot_eye.rotation * f64vec3{0.0, 0.0, -1.0}, f64vec3{0.0, -1.0, 0.0}));
+
+        // And back, to the last bit.
+        scene.set_moves(array<f32, 4>{});
+        scene.update(0.0, assets);
+        CHECK(part(1).position == f64vec3{0.0, 1.0, 5.0});
+        CHECK(scene.pilot_eye.position == f64vec3{0.0, 1.0, -9.0});
+
+        // One with no joint, one that is not there, and one carried by what does not move.
+        for (auto const& [name, carrier, complaint] : {std::tuple{"stuck", "", "no joint"}, std::tuple{"dor", "", "dor"},
+                                                       std::tuple{"foot", "leg", "goes along"}})
+        {
+            scene.begin_game();
+            plan.moves = {{.model = 0, .part = name, .carrier = carrier}};
+            scene.add_ship(assets, plan);
+            REQUIRE(load_all(assets));
+            REQUIRE(spawn_all(scene, assets));
+            CHECK_FALSE(scene.mistake.empty());
+            CHECK((scene.mistake.contains(complaint) || scene.mistake.contains("go along with")));
+        }
+    }
+
+    TEST_CASE("an engine's plume burns as it is told, and its light with it", "[scene]")
+    {
+        Folder const folder;
+        folder.add("hull", kTriangle, 1, "skin.png");
+
+        ShipPlan plan;
+        plan.id      = 1;
+        plan.players = true;
+        plan.mass    = 1.0;
+        plan.models  = {{.file      = folder.file("hull"),
+                         .position  = f64vec3{0.0},
+                         .indoors   = false,
+                         .collision = ModelSpawn::Collision::None,
+                         .on        = nullopt,
+                         .node      = {}}};
+        plan.plumes  = {{.position = f64vec3{0.0, -2.0, 0.0}, .along = f64vec3{0.0, -3.0, 0.0}, .radius = 1.0f, .length = 9.0f,
+                         .luminance = 5.0f, .light = 100.0f}};
+
+        AssetManager assets;
+        Scene        scene;
+        scene.add_ship(assets, plan);
+        assets.start();
+        REQUIRE(load_all(assets));
+        REQUIRE(spawn_all(scene, assets));
+        REQUIRE(scene.plumes == 1);
+
+        auto const burning = [&] {
+            auto const view = scene.registry.view<WorldTransform const, Plume const, Light const>();
+            return view.get<WorldTransform const, Plume const, Light const>(view.front());
+        };
+        CHECK(std::get<1>(burning()).strength == 0.0f);
+        CHECK(std::get<2>(burning()).intensity == 0.0f);
+        CHECK(glm::distance(forward(std::get<0>(burning()).rotation), f64vec3{0.0, -1.0, 0.0}) < 1e-9);
+
+        scene.set_plumes(array<f32vec3, 1>{{f32vec3{0.5f, 1.0f, 10.0f}}});
+        CHECK(std::get<2>(burning()).intensity == 50.0f);
+        // Ten pulses a second: in a 40th, a quarter of one.
+        scene.update(0.0, assets);
+        scene.update(0.025, assets);
+        CHECK(std::abs(std::get<1>(burning()).phase - 0.25f) < 1e-5f);
+    }
+
     TEST_CASE("markers that lead back to their own model end", "[scene]")
     {
         Folder const folder;

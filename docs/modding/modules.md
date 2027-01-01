@@ -39,6 +39,12 @@ it:
     "reactor_run":     { "label": "RUN",     "positions": ["OFF", "ON"], "start": "OFF" }
 },
 "gauges": ["reactor_started"],
+"plumes": {
+    "vent": {
+        "at": [3.4, -0.2, 3.4], "along": [0, -1, 0], "radius": 0.1, "length": 3, "luminance": 2000, "light": 0,
+        "strength": "reactor_started"
+    }
+},
 "pages": ["reactor:reactor"]
 ```
 
@@ -47,6 +53,9 @@ power port `reactor` has `reactor_draw`, `reactor_gives`, `reactor_feed` and two
 This one is wired to bus B; without `bus`, the breaker would say which it is on.
 [Power, cooling and propellant](switches.md#power-cooling-and-propellant) lists them all.
 Those gauges are there by themselves; `gauges` is for any others.
+
+The **plume** is a wisp of gas that leaves the tail, as strong as the gauge it names.
+[Something that burns](switches.md#something-that-burns) has the rest about those.
 
 ## What it does
 

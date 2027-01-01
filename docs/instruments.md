@@ -106,9 +106,9 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - A front seat has three **MFDs**, `pilot_mfd_left`, `_centre` and `_right`; two
   **armrest panels**, `pilot_armrest_left` and `_right`; and beside it two large
   **control panels**. The pilot's left, `pilot_control_left`, starts the ship's power
-  and her cooling; `pilot_control_right` starts the torch and the candles and sets their neon.
+  and her cooling, and moves her legs and fins; `pilot_control_right` starts the torch and the candles and sets their neon.
   Which of them the lever works is on the left armrest, beside it, with the battery, and the
-  right one has the displays' and the dome's power. A display's
+  right one has the displays' and the dome's power, and leans the seat back. A display's
   name is the seat, what it is there, and which.
 - A **knob** is whatever can be set by hand: a name, a label, and positions, the first
   of which is off. The ship's file declares them. `ShipKnobs` in Encke.Api has how they
@@ -125,7 +125,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   dark the sensor is not drawn.
 - A **panel** is a display with a list of `knobs`: the two on each front seat's
   armrests, always lit, and the pilot's two control panels. It has tabs only if the
-  ship's file gives it `pages`, as it does the control panels, POWER and COOLING on the
+  ship's file gives it `pages`, as it does the control panels, POWER, COOLING and HULL on the
   left and TORCH and CANDLES on the right, and for those alone. It shows only pages registered for
   panels.
 - `KnobButton` has the buttons that panels share: one for a position, one that toggles,

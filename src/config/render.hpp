@@ -55,6 +55,13 @@ namespace encke::config
             f64 shadow_reach;
         };
 
+        struct Stars
+        {
+            f32 brightness;
+            f32 density;
+            f32 radius;
+        };
+
         struct Taa
         {
             u32 jitter_count;
@@ -84,7 +91,8 @@ namespace encke::config
         f64           sun_angular_radius;
         Shadows       shadows;
         Planetshine   planetshine;
-        Taa           taa;
+        Stars         stars;
+        Taa          taa;
         Exposure      exposure;
     };
 

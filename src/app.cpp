@@ -359,11 +359,12 @@ namespace encke
                 // steps by the frame, so its runs match.
                 seat_.zoom(input_.active(actions_.zoom), scripted ? 1.0 / kScenarioStepHz : delta);
                 seat_.look(input_.axis2(actions_.look));
+                seat_.move(scene_.pilot_eye);
                 seat_.place(scene_.registry.get<Transform>(scene_.camera),
                             scene_.registry.get<Camera>(scene_.camera));
             }
             game_.take_input(input_, Game::Player{
-                                         .in_seat = movement_ == Movement::Seat,
+                                         .in_seat = movement_ == Movement::Seat || (scripted && keep_helm_),
                                          .pointed = pointed_at(),
                                          .presses = input_.fired(actions_.press),
                                      });

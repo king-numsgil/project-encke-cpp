@@ -143,6 +143,19 @@ internal sealed unsafe class ClientSession
             Gauge[] heat = i / 4 < glows.Length ? glows[i / 4] : [];
             frame->Glows[i] = heat.Length == 0 ? 0 : (float)Math.Max(0, heat[heat.Length == 1 ? 0 : i % 4].Value);
         }
+        ReadOnlySpan<(ShipMovePlan Plan, Gauge Gauge)> moves = _signals.MovesOf(_ship);
+        for (int i = 0; i < frame->MoveCount; ++i)
+        {
+            frame->Moves[i] = i < moves.Length ? (float)moves[i].Plan.At(moves[i].Gauge.Value) : 0;
+        }
+        ReadOnlySpan<ShipSignals.PlumeGauges> plumes = _signals.PlumesOf(_ship);
+        for (int i = 0; i < frame->PlumeCount; ++i)
+        {
+            ShipSignals.PlumeGauges? plume = i < plumes.Length ? plumes[i] : null;
+            frame->Plumes[3 * i] = (float)Math.Max(0, plume?.Strength.Value ?? 0);
+            frame->Plumes[3 * i + 1] = (float)Math.Clamp(plume?.Neon?.Value ?? 0, 0, 1);
+            frame->Plumes[3 * i + 2] = (float)Math.Max(0, plume?.Pulses?.Value ?? 0);
+        }
         int count = Math.Min(frame->DisplayCount, _board.Displays.Length);
         for (int i = 0; i < count; ++i)
         {

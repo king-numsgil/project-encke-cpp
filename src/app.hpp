@@ -385,6 +385,9 @@ namespace encke
 
         // Whether orbits go on under a scenario; without one they always do.
         bool run_orbits_ = false;
+
+        // Whether the pilot flies on under a scenario while the camera is elsewhere.
+        bool keep_helm_ = false;
         DebugLines debug_lines_;
 
         // Wall-clock stamp of the previous completed frame, for frame time.

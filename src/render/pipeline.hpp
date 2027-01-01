@@ -52,6 +52,9 @@ namespace encke
             // rgb = src * a + dst * (1 - a), alpha accumulates coverage.
             bool alpha_blend = false;
 
+            // Or its rgb on top of what is there, whose alpha stays.
+            bool additive = false;
+
             VkDescriptorSetLayout set_layout         = VK_NULL_HANDLE;
             u32                   push_constant_size = 0;
         };

@@ -32,14 +32,31 @@ internal sealed class ShipSignals(List<ShipUpdate>? changes = null)
     /// <summary>For each of a ship's materials that glow, in the order of its plan, the gauge of all of it or the four of its quarters.</summary>
     public ReadOnlySpan<Gauge[]> GlowsOf(ShipId ship) => _glows.TryGetValue(ship, out Gauge[][]? glows) ? glows : [];
 
+    private readonly Dictionary<ShipId, (ShipMovePlan, Gauge)[]> _moves = [];
+    private readonly Dictionary<ShipId, PlumeGauges[]> _plumes = [];
+
+    /// <summary>What a plume goes by, as <see cref="ShipPlumePlan"/> names them.</summary>
+    public readonly record struct PlumeGauges(Gauge Strength, Gauge? Neon, Gauge? Pulses);
+
+    /// <summary>Each of a ship's parts that move, in the order of its plan, and the gauge it goes by.</summary>
+    public ReadOnlySpan<(ShipMovePlan Plan, Gauge Gauge)> MovesOf(ShipId ship) => _moves.TryGetValue(ship, out (ShipMovePlan, Gauge)[]? moves) ? moves : [];
+
+    /// <summary>What each of a ship's plumes goes by, in the order of its plan.</summary>
+    public ReadOnlySpan<PlumeGauges> PlumesOf(ShipId ship) => _plumes.TryGetValue(ship, out PlumeGauges[]? plumes) ? plumes : [];
+
     public void Add(
         ShipId ship, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes,
-        IReadOnlyList<ShipGlowPlan>? glows = null)
+        IReadOnlyList<ShipGlowPlan>? glows = null, IReadOnlyList<ShipMovePlan>? moves = null, IReadOnlyList<ShipPlumePlan>? plumes = null)
     {
         Knobs.Add(ship, knobs);
         Gauges.Add(ship, gauges);
         Displays.Add(ship, displays, domes, Knobs, Gauges);
-        _glows.Add(ship, [.. (glows ?? []).Select(g => g.Gauges.Select(n => Gauges.Find(ship, n)!).ToArray())]);
+
+        // Each is there: SimWorld has checked the names.
+        Gauge? Named(string? name) => name is null ? null : Gauges.Find(ship, name);
+        _glows.Add(ship, [.. (glows ?? []).Select(g => g.Gauges.Select(n => Named(n)!).ToArray())]);
+        _moves.Add(ship, [.. (moves ?? []).Select(m => (m, Named(m.Gauge)!))]);
+        _plumes.Add(ship, [.. (plumes ?? []).Select(p => new PlumeGauges(Named(p.Strength)!, Named(p.Neon), Named(p.Pulses)))]);
     }
 }
 
@@ -64,10 +81,10 @@ internal sealed class ShipBus
     /// <summary>Puts a ship on it, at both ends.</summary>
     public void Add(
         ShipId ship, IReadOnlyList<KnobPlan> knobs, IReadOnlyList<string> gauges, IReadOnlyList<ShipDisplayPlan> displays, IReadOnlyList<ShipDomePlan> domes,
-        IReadOnlyList<ShipGlowPlan>? glows = null)
+        IReadOnlyList<ShipGlowPlan>? glows = null, IReadOnlyList<ShipMovePlan>? moves = null, IReadOnlyList<ShipPlumePlan>? plumes = null)
     {
-        Sim.Add(ship, knobs, gauges, displays, domes, glows);
-        Client.Add(ship, knobs, gauges, displays, domes, glows);
+        Sim.Add(ship, knobs, gauges, displays, domes, glows, moves, plumes);
+        Client.Add(ship, knobs, gauges, displays, domes, glows, moves, plumes);
     }
 
     /// <summary>Takes the panels' changes from now on. Before the queue is sealed.</summary>

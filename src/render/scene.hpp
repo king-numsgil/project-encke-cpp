@@ -128,6 +128,21 @@ namespace encke
         };
         vector<HotMaterial> glows;
 
+        // Its nodes that the game moves (MovingPart), by their names. With
+        // `carrier`, the name of another node that one goes along with, a child
+        // of the same parent and itself among these.
+        struct Move
+        {
+            string part;
+            string carrier;
+            u32    index = 0;   // among the ship's
+        };
+        vector<Move> moves;
+
+        // It is the seat of the pilot at this computer: their eyes go where its
+        // view dome does.
+        bool pilots = false;
+
         // Further models spawned at named nodes of this one, at its scale
         // and luminance: a placement node carrying no geometry of its own,
         // such as a ship's seat.
@@ -138,6 +153,8 @@ namespace encke
             Collision       collision = Collision::None;
             vector<Display> displays;
             optional<u32>   dome;
+            vector<Move>    moves  = {};
+            bool            pilots = false;
         };
         vector<Attachment> attachments;
 
@@ -232,6 +249,27 @@ namespace encke
             f32    luminance = 1.0f;   // Glow's
         };
         vector<HotMaterial> glows;
+
+        // Parts that move, ModelSpawn::Move's.
+        struct Move
+        {
+            size_t model = 0;   // into `models`
+            string part;
+            string carrier;     // or empty
+        };
+        vector<Move> moves = {};
+
+        // What its engines blow out, in its frame: Plume's.
+        struct Exhaust
+        {
+            f64vec3 position{0.0};
+            f64vec3 along{0.0, -1.0, 0.0};   // any length but 0
+            f32     radius    = 1.0f;
+            f32     length    = 10.0f;
+            f32     luminance = 1.0f;
+            f32     light     = 0.0f;
+        };
+        vector<Exhaust> plumes = {};
     };
 
     class Scene
@@ -356,7 +394,23 @@ namespace encke
         u32  glows = 0;
         void set_glows(span<f32vec4 const> kelvin);
 
-        // What is wrong with a display or a glow the game gave that ship, the first such
+        // How many of its parts move, and where each is: metres or degrees from
+        // how it was modelled, in their order. Not before every model is in, since
+        // the physics takes its shapes from them as they were modelled. Where the
+        // pilot's seat takes them, `pilot_eye` goes. Drawn from the next update.
+        u32  moves = 0;
+        void set_moves(span<f32 const> values);
+
+        // Where an entity that hangs from the player's ship is in its frame, by
+        // the Transforms between them.
+        Transform in_ship(entt::entity entity) const;
+
+        // How many plumes it has, and how each is: Plume's strength, neon and
+        // pulses, in their order. None burns until this says otherwise.
+        u32  plumes = 0;
+        void set_plumes(span<f32vec3 const> states);
+
+        // What is wrong with a display, a glow or a move the game gave that ship, the first such
         // thing, or empty. A mod's mistake, for which the game is to stop. Some
         // only show in update(), once a model has loaded.
         string mistake;
@@ -433,6 +487,16 @@ namespace encke
         // The roots of what the game added, and the spheres its bodies are
         // drawn as, by segments.
         vector<entt::entity>               made_;
+
+        // The view dome of the pilot's seat, null without one, and where it and
+        // the pilot's eyes are in the ship as modelled.
+        entt::entity eye_mount_ = entt::null;
+        Transform    mount_rest_;
+        Transform    eye_rest_;
+
+        // The scene clock at the last update, for what runs on by it.
+        optional<f64> last_seconds_;
+
         std::unordered_map<u32, MeshHandle> spheres_;
     };
 }

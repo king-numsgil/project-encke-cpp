@@ -89,6 +89,7 @@ namespace encke::config
                    "planetshine wants fade_low < fade_high");
         check.that(render.planetshine.shadow_blur > 0.0 && render.planetshine.shadow_reach > 0.0,
                    "planetshine.shadow_blur and shadow_reach must be over 0");
+        check.that(render.stars.radius > 0.0f, "stars.radius must be over 0");
         check.that(render.taa.jitter_count > 0, "taa.jitter_count must be over 0");
         check.that(render.exposure.log_range > 0.0f, "exposure.log_range must be over 0");
         return check.ok ? optional<Render>{render} : nullopt;

@@ -158,8 +158,8 @@ namespace encke
             .gbuffer_depth      = view.depth_handle,
             .hdr_storage        = view.hdr_storage_handle,
             .hdr_sampled        = view.hdr_sampled_handle,
-            .pad0               = 0,
-            .exposure           = exposure_from_ev100(scene.ev100),
+            .plumes             = buffers.plumes_handle,
+            .exposure          = exposure_from_ev100(scene.ev100),
             .debug_view         = static_cast<u32>(debug_view_),
             .gbuffer_motion     = view.motion_handle,
             .debug_target       = BindlessSet::kInvalid,
@@ -218,9 +218,10 @@ namespace encke
             entry[4] = {view.hdr.handle(), VK_IMAGE_LAYOUT_UNDEFINED,
                         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                         VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, kWrite, kWriteAccess};
-            // Depth was also tested against by last frame's debug draw.
-            entry[5] = {view.depth.handle(), VK_IMAGE_LAYOUT_UNDEFINED,
-                        VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, kCompute | kDepthTests, 0, kDepthTests,
+            // Depth was also read by last frame's tonemap, and tested against by its
+            // plumes and debug draw.
+            entry[5] = {view.depth.handle(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                        kCompute | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | kDepthTests, 0, kDepthTests,
                         kDepthWrite, VK_IMAGE_ASPECT_DEPTH_BIT};
             barrier(command, entry);
         }
@@ -314,10 +315,12 @@ namespace encke
             reads[4] = {view.hdr.handle(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                         VK_IMAGE_LAYOUT_GENERAL, kWrite, kWriteAccess, kCompute,
                         VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
-            // The debug draw after tonemap tests against it too, read-only.
+            // Tonemap reads it for where the stars show, and the plumes and the debug
+            // draw test against it, read-only.
             reads[5] = {view.depth.handle(), VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, kReadOnly,
                         kDepthStored, kDepthWrite,
-                        kCompute | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                        kCompute | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                            VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
                             VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                         kSampled | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT, VK_IMAGE_ASPECT_DEPTH_BIT};
 
@@ -362,6 +365,9 @@ namespace encke
         atmosphere_.record_apply(command, push, extent);
 
         mark("atmosphere");
+
+        record_plumes(command, view, push);
+        mark("plumes");
 
         // -- TAA ---------------------------------------------------------------
         // Resolves HDR and the other history into this frame's history, which
@@ -449,6 +455,58 @@ namespace encke
 
         mark("exposure");
         return push;
+    }
+
+    void Renderer::record_plumes(VkCommandBuffer command, RenderView const& view, gpu::Push const& push)
+    {
+        // A debug view is no picture to add light to.
+        u32 const count = static_cast<u32>(render_list_.plumes.size());
+        if (count == 0 || debug_view_ != DebugView::Lit)
+        {
+            return;
+        }
+
+        constexpr VkAccessFlags2 kBlend = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        auto const               hand   = [&](VkPipelineStageFlags2 from, VkAccessFlags2 wrote, VkPipelineStageFlags2 to,
+                              VkAccessFlags2 uses) {
+            VkMemoryBarrier2 const memory{
+                .sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                .pNext         = nullptr,
+                .srcStageMask  = from,
+                .srcAccessMask = wrote,
+                .dstStageMask  = to,
+                .dstAccessMask = uses,
+            };
+            barrier(command, {}, span<VkMemoryBarrier2 const>{&memory, 1});
+        };
+        hand(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+             VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, kBlend);
+
+        VkRenderingAttachmentInfo colour = colour_attachment(view.hdr.view(), {{0.0f, 0.0f, 0.0f, 0.0f}});
+        colour.imageLayout               = VK_IMAGE_LAYOUT_GENERAL;
+        colour.loadOp                    = VK_ATTACHMENT_LOAD_OP_LOAD;
+        VkRenderingInfo const rendering{
+            .sType                = VK_STRUCTURE_TYPE_RENDERING_INFO,
+            .pNext                = nullptr,
+            .flags                = 0,
+            .renderArea           = {.offset = {0, 0}, .extent = view.extent},
+            .layerCount           = 1,
+            .viewMask             = 0,
+            .colorAttachmentCount = 1,
+            .pColorAttachments    = &colour,
+            .pDepthAttachment     = nullptr,
+            .pStencilAttachment   = nullptr,
+        };
+        vkCmdBeginRendering(command, &rendering);
+        set_viewport(command, view.extent);
+        vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, plume_pipeline_.handle());
+        vkCmdPushConstants(command, plume_pipeline_.layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+        vkCmdDraw(command, gpu::kPlumeVertices, count, 0, 0);
+        vkCmdEndRendering(command);
+
+        hand(VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+             VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+             VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     }
 
     void Renderer::handoff(VkCommandBuffer command, RenderView& view)

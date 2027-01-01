@@ -153,8 +153,9 @@ namespace encke::scenario
     {
         optional<Scenario> const scenario =
             parse(R"({ "settings": { "scene": "space", "movement": "seat" },
-                       "steps": [{ "op": "set", "orbits": true }] })", "test");
+                       "steps": [{ "op": "set", "orbits": true, "helm": true }] })", "test");
         REQUIRE(scenario.has_value());
+        CHECK(std::get<Settings>(scenario->steps[0]).helm == true);
         CHECK_FALSE(scenario->settings.orbits.has_value());
         CHECK(std::get<Settings>(scenario->steps[0]).orbits == true);
         CHECK(scenario->settings.scene == SceneKind::Space);

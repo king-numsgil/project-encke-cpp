@@ -77,13 +77,13 @@ design changes: a new decision, a gap closed or found.
 
 | File | Covers |
 | --- | --- |
-| `docs/renderer.md` | the passes, geometry pool and indirect draws, frames in flight, staging, colour and the UI fork, clustering, debug views and drawing, shadows, atmosphere, exposure, TAA, shaders, bindless |
+| `docs/renderer.md` | the passes, geometry pool and indirect draws, glows, plumes, stars, frames in flight, staging, colour and the UI fork, clustering, debug views and drawing, shadows, atmosphere, exposure, TAA, shaders, bindless |
 | `docs/terrain.md` | noise and its bit-exactness, the FastNoise2 port, the example planet, the octree, geomorph and seams, modifiers, ground materials, surface maps and impostors |
 | `docs/physics.md` | stepping, determinism, terrain collision, static colliders, ship spaces, flying a ship, the walking character, camera control |
-| `docs/scene-and-assets.md` | the registry and the extract, transforms, assets and streaming, textures and UVs, glTF, the test scene |
+| `docs/scene-and-assets.md` | the registry and the extract, transforms, assets and streaming, textures and UVs, glTF, parts that move, the test scene |
 | `docs/input.md` | joysticks and the HOTAS, the probe, the device monitor and its JSONL log, the action layer: controls, bindings, modifiers, triggers, contexts, layered binding files; the bindings editor |
 | `docs/instruments.md` | the ship's displays and the dome's overlay: where to change what, pages, knobs, panels and touch, the shared image, the star angles, the marker arrows |
-| `docs/ship-systems.md` | the bus that a ship's panels and systems talk through, gauges; what a module brings, and its ports; power: banks, buses, the start, what trips; cooling: loops, pumps, the hull's heat; the torch: its start, neon, tanks, the tap; the candles: their start, the lever, neon as coolant |
+| `docs/ship-systems.md` | the bus that a ship's panels and systems talk through, gauges; what a module brings, and its ports; power: banks, buses, the start, what trips; cooling: loops, pumps, the hull's heat; the torch: its start, neon, tanks, the tap; the candles: their start, the lever, neon as coolant; actuators: legs, fins, the seat |
 | `docs/profiling.md` | where a terrain cold start's time goes and how to measure it: the settle log, `--headless`, `--sweep`; job counts per LOD; what was done, what was ruled out, what is open |
 | `docs/dependencies.md` | mimalloc and why it is built as it is, Jolt's build, glaze, ImGui, volk, and the rest's traps |
 | `docs/mods.md` | .NET in the engine: starting and ending it, the boundary and its generator, loading mods, building the C# |
@@ -281,7 +281,8 @@ game mod's scenes to put in the field or in space, and may differ between files.
   `save` saves the game beside the captures and `load` goes on from that in a new game, in
   space only; no scenario saves by itself.
   `look` turns the pilot's head, and the action `press` touches what the frame before
-  had in the middle of the view. `action` holds an action
+  had in the middle of the view. With the setting `"helm": true` the pilot flies on while the
+  camera is out of the seat, to see her burn from outside. `action` holds an action
   at a value for some frames, in place of the devices, and with `"hold"`
   through the steps after it; it counts frames, so walking by it is not
   reproducible where `walk` is.

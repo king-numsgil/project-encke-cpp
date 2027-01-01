@@ -210,7 +210,23 @@ namespace encke
             .push_constant_size = sizeof(gpu::Push),
         };
 
+        // Over lit HDR, where it reads depth itself.
+        GraphicsPipeline::Config const plume_config{
+            .spirv_name         = "plume.spv",
+            .vertex_entry       = "plume_vertex",
+            .fragment_entry     = "plume_fragment",
+            .colour_formats     = span<VkFormat const>{&kHdrFormat, 1},
+            .depth_format       = VK_FORMAT_UNDEFINED,
+            .bindings           = {},
+            .attributes         = {},
+            .cull_mode          = VK_CULL_MODE_NONE,
+            .additive           = true,
+            .set_layout         = bindless_.layout(),
+            .push_constant_size = sizeof(gpu::Push),
+        };
+
         return taa_pipeline_.init(*device_, compute("taa.spv", "compute_main")) &&
+               plume_pipeline_.init(*device_, plume_config) &&
                gbuffer_pipeline_.init(*device_, gbuffer_config) &&
                cutout_pipeline_.init(*device_, cutout_config) &&
                impostor_pipeline_.init(*device_, impostor_config) &&
@@ -577,6 +593,7 @@ namespace encke
         tonemap_pipeline_.shutdown();
         wire_pipeline_.shutdown();
         line_pipeline_.shutdown();
+        plume_pipeline_.shutdown();
         cluster_pipeline_.shutdown();
         lighting_pipeline_.shutdown();
         debug_pipeline_.shutdown();

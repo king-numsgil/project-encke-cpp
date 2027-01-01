@@ -148,9 +148,18 @@ public static class TorchNames
     /// <summary>The pulses a second that the ship's cooling could keep up with, by the pumps that run.</summary>
     public const string CooledRate = "torch_cooled_rate";
 
+    /// <summary>How strong what it blows out is: 0, to 1 at the full rate without boost, and over that with.</summary>
+    public const string Plume = "torch_plume";
+
+    /// <summary>How orange that is, 0 on pellets alone to 1 with the most neon that can be set by hand.</summary>
+    public const string PlumeNeon = "torch_plume_neon";
+
+    /// <summary>How hot its bell is, in kelvin.</summary>
+    public const string BellKelvin = "torch_bell_kelvin";
+
     /// <summary>Every gauge, for the ship's plan, but for those of its ports.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
-        [Stage, Hold, FieldUp, DriversWarm, Ratio, FullG, Lasts, Lights, StartPower, Lit, Rate, CooledRate];
+        [Stage, Hold, FieldUp, DriversWarm, Ratio, FullG, Lasts, Lights, StartPower, Lit, Rate, CooledRate, Plume, PlumeNeon, BellKelvin];
 
     /// <summary>What each knob must be able to do, in order. <see cref="DopingRatio"/> has numbers of the module's own.</summary>
     internal static IEnumerable<(string Name, string[] Positions)> Knobs =>

@@ -359,7 +359,8 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
 ## Known gaps
 
 - The props are static: the spinner and anything moved later keep no
-  collider, and a model's moving parts have none in any pose.
+  collider, and a model's moving parts collide, if at all, where they were modelled,
+  wherever the game has moved them (`docs/scene-and-assets.md`).
 - The ship's decks are joined by ladders and the character cannot climb. The
   floor hatches are modelled open and have no colliders, so the deck centres
   are holes down the ladder shaft.
@@ -374,16 +375,14 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   ships in range are to share one and others to have their own. A collider
   fixed in the world is left out there. What is aboard a ship outside the cube
   still steps in Jolt.
-- Flying: Jolt's body keeps a constant wet mass. The seat and its dome do not recline for a burn.
-  The pilot cannot get up and walk in space. The drive has no plume.
+- Flying: Jolt's body keeps a constant wet mass. The pilot cannot get up and walk in space.
 - Sun shadows snap their texels to a grid fixed in the world, so on a ship
   moving fast through it their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from
   the culler.
 - The Vera Rubin's hatches are shut to look at and open to walk on, like every
   moving part: her ladder openings are in line, so a step onto the cockpit's shut
-  hatch is a fall to Engineering. Her legs and fins are drawn, and collide,
-  extended in flight.
+  hatch is a fall to Engineering. Her legs and fins collide extended, stowed or not.
 - Near the torchship the collision view passes `kMaxDebugLines` and drops
   shapes.
 - LOD 1 collision lacks the octaves under 1 m that the drawn LOD 0 ground

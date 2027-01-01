@@ -263,6 +263,10 @@ namespace encke
         // tonemap reads them. `timed` marks each pass's section.
         gpu::Push record_view(VkCommandBuffer command, RenderView& view, Scene const& scene, bool timed);
 
+        // What the engines blow out, added to the view's lit HDR, which stays in
+        // GENERAL. Records nothing while none burns.
+        void record_plumes(VkCommandBuffer command, RenderView const& view, gpu::Push const& push);
+
         // After record_view: what tonemap samples -> READ_ONLY_OPTIMAL.
         void handoff(VkCommandBuffer command, RenderView& view);
 
@@ -374,6 +378,7 @@ namespace encke
         GraphicsPipeline tonemap_pipeline_;
         GraphicsPipeline wire_pipeline_;
         GraphicsPipeline line_pipeline_;
+        GraphicsPipeline plume_pipeline_;
         ComputePipeline  cluster_pipeline_;
         ComputePipeline  lighting_pipeline_;
         ComputePipeline  debug_pipeline_;

@@ -19,6 +19,7 @@ namespace encke
         Buffer lights;
         Buffer shadow_views;
         Buffer atmosphere;   // gpu::Atmosphere
+        Buffer plumes;       // gpu::Plume, kMaxPlumes
 
         // VkDrawIndexedIndirectCommand: the G-buffer's, then those with
         // holes, then impostors.
@@ -29,6 +30,7 @@ namespace encke
         u32 lights_handle       = BindlessSet::kInvalid;
         u32 shadow_views_handle = BindlessSet::kInvalid;
         u32 atmosphere_handle   = BindlessSet::kInvalid;
+        u32 plumes_handle       = BindlessSet::kInvalid;
     };
 
     // One camera's frame through the pipeline, G-buffer to exposure:

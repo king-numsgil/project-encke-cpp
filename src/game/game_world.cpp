@@ -113,7 +113,28 @@ namespace encke
                     .domes     = {},
                     .pilot_model = ship.pilot_model >= 0 ? optional{static_cast<size_t>(ship.pilot_model)} : nullopt,
                     .glows       = {},
+                    .moves       = {},
+                    .plumes      = {},
                 };
+                for (wire::ShipMove const& move : span{ship.moves, static_cast<size_t>(ship.move_count)})
+                {
+                    plan.moves.push_back(ShipPlan::Move{
+                        .model   = static_cast<size_t>(move.model),
+                        .part    = text(move.part, move.part_length),
+                        .carrier = text(move.carrier, move.carrier_length),
+                    });
+                }
+                for (wire::ShipPlume const& plume : span{ship.plumes, static_cast<size_t>(ship.plume_count)})
+                {
+                    plan.plumes.push_back(ShipPlan::Exhaust{
+                        .position  = f64vec3{plume.x, plume.y, plume.z},
+                        .along     = f64vec3{plume.along_x, plume.along_y, plume.along_z},
+                        .radius    = plume.radius,
+                        .length    = plume.length,
+                        .luminance = plume.luminance,
+                        .light     = plume.light,
+                    });
+                }
                 for (wire::ShipGlow const& glow : span{ship.glows, static_cast<size_t>(ship.glow_count)})
                 {
                     plan.glows.push_back(ShipPlan::HotMaterial{

@@ -17,6 +17,9 @@ namespace encke
         // dome, not zoomed.
         void begin(Transform const& eye);
 
+        // The seat moved, and the eyes with it. The head stays as it is turned.
+        void move(Transform const& eye) { eye_ = eye; }
+
         // Turns the head by `look`, mouse pixels, +x right, +y down: less the
         // further it is zoomed, so that what is looked at moves as fast.
         void look(f32vec2 const& pixels);

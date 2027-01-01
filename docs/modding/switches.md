@@ -35,7 +35,7 @@ more below:
             "path": "/knobs/dimmer_speed_light",
             "value": { "label": "SPEED LIGHT", "positions": ["OFF", "LOW", "HIGH"], "start": "LOW" }
         },
-        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" },
+        { "op": "add", "path": "/displays/pilot_armrest_left/knobs/-", "value": "dimmer_speed_light" },
         { "op": "add", "path": "/gauges/-", "value": "dimmer_glow" },
         { "op": "add", "path": "/displays/pilot_control_left/pages/-", "value": "dimmer:lamp" }
     ]
@@ -53,7 +53,7 @@ yours with your mod's id.
 
 A **panel** is a display with a list of `knobs`. The game's page
 `base:switches` draws a row for each of them, and grows with the list: the small panels on
-the armrests have room for two or three.
+the armrests have room for three at the most, and the pilot's right one has those.
 
 ## A system
 
@@ -165,8 +165,8 @@ from `canvas.Knobs`, the knobs of the panel it is on, or any others it finds by 
 
 A panel shows one page and has no tabs, unless the ship's file gives it `pages`: the full
 names of those it has tabs for, its first `page` among them. The pilot's two control panels
-do, so `dimmer` puts a page of its own on the left one, a tab beside the power's and the
-cooling's, with the last line of its patch:
+do, so `dimmer` puts a page of its own on the left one, a tab after the power's, the cooling's
+and the hull's, with the last line of its patch:
 
 ```json
 { "op": "add", "path": "/displays/pilot_control_left/pages/-", "value": "dimmer:lamp" }
@@ -208,6 +208,81 @@ copy glows. This is the nozzle of one candle:
 
 A mod's system sets such a gauge as any other. The two above are the cooling's, in
 `mods/base/Cooling`, and `CoolingNames` has the rest of what it says.
+
+## Something that moves
+
+A part of a model can move by a gauge, if its node in the glTF has a joint: extras with
+`"joint"`, `"hinge"` or `"slide"`, and `"axis"`, one of the node's own, such as `"-Y"`. These
+are the Vera Rubin's legs and feet, in her file. A module may have `moves` too:
+
+```json
+"moves": {
+    "legs_inner": { "model": "hull", "parts": ["Leg_1_Inner", "Leg_2_Inner"], "gauge": "legs_out", "when": [0, 1], "to": [-4.07, 0] },
+    "legs_feet": {
+        "model": "hull", "parts": ["Leg_1_Foot", "Leg_2_Foot"], "with": ["Leg_1_Inner", "Leg_2_Inner"],
+        "gauge": "legs_out", "when": [0.3, 1], "to": [-10.69, 0]
+    }
+}
+```
+
+| Key | What it is |
+| --- | --- |
+| `model` | which of the ship's `models` the parts are in |
+| `parts` | the names of their nodes |
+| `gauge` | the one they go by |
+| `when` | two of its values, the lower first; beyond them nothing moves further |
+| `to` | where the parts are at each, **from how they were modelled**: metres along the axis of a slide, degrees about that of a hinge |
+| `with` | for parts that go along with another one beside them: that one, for each. Left out otherwise |
+
+One gauge can move several things one after another, by what each has in `when`: a foot
+turns only once its leg is out of the tail. A part has one move at the most.
+
+Any system can set the gauge. For a switch and a time there is no need of one: `actuators`, in
+the ship's file, has the game do it.
+
+```json
+"actuators": {
+    "legs_out": { "knob": "legs", "seconds": 8, "power": ["avionics_live"] }
+}
+```
+
+That makes the gauge `legs_out`, which goes to 0 while the knob is in its first position and to 1
+in any other, in 8 seconds from one end to the other. It stops where it is while something in `power` is off;
+leave that out for one that always works.
+
+Every ship that flies has the gauges `stick_pitch` and `stick_roll`, -1 to 1, and
+`throttle_lever`, 0 to 1, which stand as her controls do. Hers move the stick and the throttle at the
+pilot's hands.
+
+It is all for the eye. What collides with a part is where it was modelled, and only the ship
+that the player flies moves anything.
+
+## Something that burns
+
+A **plume** is what an engine blows out. This is the torch's, in its module; a ship's own file
+has none:
+
+```json
+"plumes": {
+    "torch": {
+        "at": [0, -0.1, 0], "along": [0, -1, 0], "radius": 2.3, "length": 70, "luminance": 22000, "light": 2.0e6,
+        "strength": "torch_plume", "neon": "torch_plume_neon", "pulses": "torch_rate"
+    }
+}
+```
+
+| Key | What it is |
+| --- | --- |
+| `at` | the middle of the nozzle's end, in metres from the slot |
+| `along` | which way it blows |
+| `radius`, `length` | the nozzle's, and how far the plume reaches at a strength of 1, in metres |
+| `luminance` | how bright it is at 1, in candela a square metre |
+| `light` | what it gives the hull around it at 1, in candela; 0 for none |
+| `strength` | a gauge: 0 for nothing, 1 for all of the above, and more for more |
+| `neon` | a gauge from 0, blue-white, to 1, orange-red. May be left out |
+| `pulses` | a gauge, how many a second it flickers with. May be left out, for a steady one |
+
+It pushes nothing: thrust is the flight system's.
 
 A knob or gauge that is not declared, or a start that is not one of the positions, stops the
 game as it begins, with a report that names it.

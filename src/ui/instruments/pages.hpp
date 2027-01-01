@@ -35,8 +35,9 @@ namespace encke::instruments
         // Has the mods draw this frame's from the scene as last updated,
         // `seconds` after the last. `loading` is whether more of the scene's
         // models may be on their way.
-        // Which displays and domes have power, and how hot what glows is, by the
-        // mods, goes into the scene (Scene::set_lit, set_glows).
+        // Which displays and domes have power, how hot what glows is, where what
+        // moves is and how the engines burn, by the mods, goes into the scene
+        // (Scene::set_lit, set_glows, set_moves, set_plumes).
         Result update(Scene& scene, f64 seconds, mods::ModHost const& mods, bool loading);
 
         // As the last update() left them. The frames, one for each of the
@@ -59,5 +60,9 @@ namespace encke::instruments
 
         // How hot each of the ship's glows is.
         vector<f32vec4> glows_;
+
+        // Where each of its moving parts is, and how each of its plumes.
+        vector<f32>     moves_;
+        vector<f32vec3> plumes_;
     };
 }

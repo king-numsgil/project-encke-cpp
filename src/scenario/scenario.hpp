@@ -53,6 +53,10 @@ namespace encke::scenario
         // passes, and frames count from there.
         optional<bool> orbits;
 
+        // The pilot stays in the seat whatever the camera does, and their actions
+        // with the ship: to see her burn from outside.
+        optional<bool> helm;
+
         // Startup only: the scene to build. A scenario's is the field unless
         // this says otherwise.
         optional<SceneKind> scene;

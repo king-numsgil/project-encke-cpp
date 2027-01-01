@@ -478,6 +478,82 @@ internal unsafe struct ShipGlow
 }
 
 /// <summary>
+/// A part of one of a ship's models that moves, along or about the joint its file gives it.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipMove
+{
+    /// <summary>
+    /// The node's name in that model's file. Not terminated; read during the call.
+    /// </summary>
+    public byte* Part;
+    /// <summary>
+    /// In bytes.
+    /// </summary>
+    public int PartLength;
+    /// <summary>
+    /// Which of the ship's models it is in, by its place in the list.
+    /// </summary>
+    public int Model;
+    /// <summary>
+    /// Another part that moves, beside it in the file, that it goes along with. As part.
+    /// </summary>
+    public byte* Carrier;
+    /// <summary>
+    /// In bytes. 0 for none.
+    /// </summary>
+    public int CarrierLength;
+}
+
+/// <summary>
+/// Where an engine of a ship blows out gas that glows, and the light of that.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct ShipPlume
+{
+    /// <summary>
+    /// The middle of the nozzle's end, in the ship's frame, metres.
+    /// </summary>
+    public double X;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Y;
+    /// <summary>
+    /// See x.
+    /// </summary>
+    public double Z;
+    /// <summary>
+    /// The direction it blows in. Any length but 0.
+    /// </summary>
+    public double AlongX;
+    /// <summary>
+    /// See along_x.
+    /// </summary>
+    public double AlongY;
+    /// <summary>
+    /// See along_x.
+    /// </summary>
+    public double AlongZ;
+    /// <summary>
+    /// The nozzle's, metres.
+    /// </summary>
+    public float Radius;
+    /// <summary>
+    /// The plume's at a strength of 1, metres.
+    /// </summary>
+    public float Length;
+    /// <summary>
+    /// cd/m^2 at a strength of 1.
+    /// </summary>
+    public float Luminance;
+    /// <summary>
+    /// Candela at a strength of 1, on what is not indoors.
+    /// </summary>
+    public float Light;
+}
+
+/// <summary>
 /// Where something looks from, in the ship's frame.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -653,6 +729,22 @@ internal unsafe struct ShipSpawn
     /// How many.
     /// </summary>
     public int GlowCount;
+    /// <summary>
+    /// How many parts that move.
+    /// </summary>
+    public int MoveCount;
+    /// <summary>
+    /// Its parts that move, or null for none.
+    /// </summary>
+    public ShipMove* Moves;
+    /// <summary>
+    /// Its engines' plumes, or null for none.
+    /// </summary>
+    public ShipPlume* Plumes;
+    /// <summary>
+    /// How many.
+    /// </summary>
+    public int PlumeCount;
 }
 
 /// <summary>
@@ -1177,6 +1269,25 @@ internal unsafe struct ClientFrame
     /// How many ShipGlows.
     /// </summary>
     public int GlowCount;
+    /// <summary>
+    /// How many ShipMoves.
+    /// </summary>
+    public int MoveCount;
+    /// <summary>
+    /// One for each ShipMove of the ship, in their order: metres or degrees from how it was
+    /// modelled, filled in by .NET.
+    /// </summary>
+    public float* Moves;
+    /// <summary>
+    /// Three for each ShipPlume of the ship, in their order: its strength, 0 for none; how much of
+    /// its colour is neon's, 0 to 1; and its pulses a second, 0 for a steady one. Filled in by
+    /// .NET.
+    /// </summary>
+    public float* Plumes;
+    /// <summary>
+    /// How many ShipPlumes.
+    /// </summary>
+    public int PlumeCount;
 }
 
 /// <summary>
@@ -1316,7 +1427,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x00e0d22452a34e61;
+    public const ulong Version = 0x856124b510b5ede6;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1451,6 +1562,31 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipGlow.Luminance", (byte*)&value.Luminance - start, 28);
         }
         {
+            ShipMove value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipMove)", Unsafe.SizeOf<ShipMove>(), 32);
+            Expect(errors, "ShipMove.Part", (byte*)&value.Part - start, 0);
+            Expect(errors, "ShipMove.PartLength", (byte*)&value.PartLength - start, 8);
+            Expect(errors, "ShipMove.Model", (byte*)&value.Model - start, 12);
+            Expect(errors, "ShipMove.Carrier", (byte*)&value.Carrier - start, 16);
+            Expect(errors, "ShipMove.CarrierLength", (byte*)&value.CarrierLength - start, 24);
+        }
+        {
+            ShipPlume value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(ShipPlume)", Unsafe.SizeOf<ShipPlume>(), 64);
+            Expect(errors, "ShipPlume.X", (byte*)&value.X - start, 0);
+            Expect(errors, "ShipPlume.Y", (byte*)&value.Y - start, 8);
+            Expect(errors, "ShipPlume.Z", (byte*)&value.Z - start, 16);
+            Expect(errors, "ShipPlume.AlongX", (byte*)&value.AlongX - start, 24);
+            Expect(errors, "ShipPlume.AlongY", (byte*)&value.AlongY - start, 32);
+            Expect(errors, "ShipPlume.AlongZ", (byte*)&value.AlongZ - start, 40);
+            Expect(errors, "ShipPlume.Radius", (byte*)&value.Radius - start, 48);
+            Expect(errors, "ShipPlume.Length", (byte*)&value.Length - start, 52);
+            Expect(errors, "ShipPlume.Luminance", (byte*)&value.Luminance - start, 56);
+            Expect(errors, "ShipPlume.Light", (byte*)&value.Light - start, 60);
+        }
+        {
             Viewpoint value = default;
             byte* start = (byte*)&value;
             Expect(errors, "sizeof(Viewpoint)", Unsafe.SizeOf<Viewpoint>(), 72);
@@ -1467,7 +1603,7 @@ internal static unsafe class WireLayout
         {
             ShipSpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 216);
+            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 240);
             Expect(errors, "ShipSpawn.Id", (byte*)&value.Id - start, 0);
             Expect(errors, "ShipSpawn.Owner", (byte*)&value.Owner - start, 4);
             Expect(errors, "ShipSpawn.Flown", (byte*)&value.Flown - start, 8);
@@ -1499,6 +1635,10 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipSpawn.PilotModel", (byte*)&value.PilotModel - start, 196);
             Expect(errors, "ShipSpawn.Glows", (byte*)&value.Glows - start, 200);
             Expect(errors, "ShipSpawn.GlowCount", (byte*)&value.GlowCount - start, 208);
+            Expect(errors, "ShipSpawn.MoveCount", (byte*)&value.MoveCount - start, 212);
+            Expect(errors, "ShipSpawn.Moves", (byte*)&value.Moves - start, 216);
+            Expect(errors, "ShipSpawn.Plumes", (byte*)&value.Plumes - start, 224);
+            Expect(errors, "ShipSpawn.PlumeCount", (byte*)&value.PlumeCount - start, 232);
         }
         {
             GroundPose value = default;
@@ -1655,7 +1795,7 @@ internal static unsafe class WireLayout
         {
             ClientFrame value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ClientFrame)", Unsafe.SizeOf<ClientFrame>(), 56);
+            Expect(errors, "sizeof(ClientFrame)", Unsafe.SizeOf<ClientFrame>(), 80);
             Expect(errors, "ClientFrame.Live", (byte*)&value.Live - start, 0);
             Expect(errors, "ClientFrame.Held", (byte*)&value.Held - start, 8);
             Expect(errors, "ClientFrame.Displays", (byte*)&value.Displays - start, 16);
@@ -1664,6 +1804,10 @@ internal static unsafe class WireLayout
             Expect(errors, "ClientFrame.DomesLit", (byte*)&value.DomesLit - start, 32);
             Expect(errors, "ClientFrame.Glows", (byte*)&value.Glows - start, 40);
             Expect(errors, "ClientFrame.GlowCount", (byte*)&value.GlowCount - start, 48);
+            Expect(errors, "ClientFrame.MoveCount", (byte*)&value.MoveCount - start, 52);
+            Expect(errors, "ClientFrame.Moves", (byte*)&value.Moves - start, 56);
+            Expect(errors, "ClientFrame.Plumes", (byte*)&value.Plumes - start, 64);
+            Expect(errors, "ClientFrame.PlumeCount", (byte*)&value.PlumeCount - start, 72);
         }
         {
             EngineApi value = default;

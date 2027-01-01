@@ -1,4 +1,4 @@
-// A knob for the Vera Rubin, a place for it on the pilot's right armrest, after the
+// A knob for the Vera Rubin, a place for it on the pilot's left armrest, after the
 // switches there, a gauge for how bright the lamp is, and a tab for the mod's own page
 // on the pilot's left control panel.
 {
@@ -9,7 +9,7 @@
             "path": "/knobs/dimmer_speed_light",
             "value": { "label": "SPEED LIGHT", "positions": ["OFF", "LOW", "HIGH"], "start": "LOW" }
         },
-        { "op": "add", "path": "/displays/pilot_armrest_right/knobs/-", "value": "dimmer_speed_light" },
+        { "op": "add", "path": "/displays/pilot_armrest_left/knobs/-", "value": "dimmer_speed_light" },
         { "op": "add", "path": "/gauges/-", "value": "dimmer_glow" },
         { "op": "add", "path": "/displays/pilot_control_left/pages/-", "value": "dimmer:lamp" }
     ]

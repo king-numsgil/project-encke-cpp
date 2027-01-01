@@ -27,5 +27,14 @@
     // Besides those of its ports: how far its start is, 0 to 1.
     "gauges": ["reactor_started"],
 
+    // A wisp of hot gas from a vent at the tail, stronger as it starts. To look at only: it
+    // pushes nothing, and lights nothing.
+    "plumes": {
+        "vent": {
+            "at": [3.4, -0.2, 3.4], "along": [0, -1, 0], "radius": 0.1, "length": 3, "luminance": 2000, "light": 0,
+            "strength": "reactor_started"
+        }
+    },
+
     "pages": ["reactor:reactor"]
 }

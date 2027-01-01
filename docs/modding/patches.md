@@ -102,7 +102,7 @@ slot so far. What a slot takes is up to the hull: a mod can make one with a
 **mission deck**, a slot for modules that each bring the models of a whole deck.
 
 A module brings everything that comes and goes with it, in the same words as a ship's file:
-`knobs`, `gauges`, `glows` and `pages`. The slot's `panel` names the ship's panel that its
+`knobs`, `gauges`, `glows`, `moves` and `pages`, and `plumes` besides. The slot's `panel` names the ship's panel that its
 switches go on, and that gets a tab for each of its pages.
 [`modules/vera_rubin_candles.json`](../../mods/base/modules/vera_rubin_candles.json) has some
 of each. [Switches, gauges, and pages to touch](switches.md) is about what they are, and about

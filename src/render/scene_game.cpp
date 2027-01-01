@@ -64,6 +64,9 @@ namespace encke
         ship_id   = 0;
         domes     = 0;
         glows     = 0;
+        moves     = 0;
+        plumes    = 0;
+        eye_mount_ = entt::null;
         displays.clear();
         mistake.clear();
     }
@@ -85,6 +88,88 @@ namespace encke
         for (auto const [entity, glow] : registry.view<Glow>().each())
         {
             glow.kelvin = glow.index < kelvin.size() ? kelvin[glow.index] : f32vec4{0.0f};
+        }
+    }
+
+    Transform Scene::in_ship(entt::entity entity) const
+    {
+        Transform place;
+        for (entt::entity at = entity; at != ship && registry.valid(at);)
+        {
+            Transform const& step = registry.get<Transform>(at);
+            place.position        = step.position + step.rotation * place.position;
+            place.rotation        = step.rotation * place.rotation;
+            at                    = step.parent;
+        }
+        return place;
+    }
+
+    void Scene::set_moves(span<f32 const> values)
+    {
+        if (spawning())
+        {
+            return;
+        }
+        if (eye_mount_ != entt::null && mount_rest_.parent == entt::null)
+        {
+            // The first time, with every part as it was modelled.
+            mount_rest_        = in_ship(eye_mount_);
+            mount_rest_.parent = ship;
+            eye_rest_          = pilot_eye;
+        }
+
+        auto const value_of = [&](MovingPart const& part) {
+            return part.index < values.size() ? static_cast<f64>(values[part.index]) : 0.0;
+        };
+        // By the joint alone, from rest.
+        auto const pose_of = [&](MovingPart const& part) {
+            f64 const value = value_of(part);
+            return Transform{
+                .position = part.slides ? part.position + part.rotation * (part.axis * (value * part.scale)) : part.position,
+                .rotation = part.slides ? part.rotation
+                                        : part.rotation * glm::angleAxis(glm::radians(value), part.axis),
+            };
+        };
+        for (auto const [entity, part, transform] : registry.view<MovingPart const, Transform>().each())
+        {
+            Transform               pose = pose_of(part);
+            MovingPart const* const carrier =
+                part.carrier != entt::null ? registry.try_get<MovingPart>(part.carrier) : nullptr;
+            if (carrier != nullptr && value_of(*carrier) != 0.0)
+            {
+                Transform const now  = pose_of(*carrier);
+                f64quat const   turn = now.rotation * glm::conjugate(carrier->rotation);
+                pose.position        = now.position + turn * (pose.position - carrier->position);
+                pose.rotation        = turn * pose.rotation;
+            }
+            transform.position = pose.position;
+            transform.rotation = pose.rotation;
+        }
+
+        if (eye_mount_ == entt::null)
+        {
+            return;
+        }
+        Transform const mount = in_ship(eye_mount_);
+        pilot_eye             = eye_rest_;
+        if (mount.position != mount_rest_.position || mount.rotation != mount_rest_.rotation)
+        {
+            f64quat const turn = mount.rotation * glm::conjugate(mount_rest_.rotation);
+            pilot_eye.position = mount.position + turn * (eye_rest_.position - mount_rest_.position);
+            pilot_eye.rotation = glm::normalize(turn * eye_rest_.rotation);
+        }
+    }
+
+    void Scene::set_plumes(span<f32vec3 const> states)
+    {
+        for (auto const [entity, plume, light] : registry.view<Plume, Light>().each())
+        {
+            f32vec3 const state = plume.index < states.size() ? states[plume.index] : f32vec3{0.0f};
+            plume.strength      = state.x;
+            plume.neon          = state.y;
+            plume.pulses        = state.z;
+            light.intensity     = plume.light * plume.strength;
+            light.colour        = glm::mix(f32vec3{0.62f, 0.80f, 1.0f}, f32vec3{1.0f, 0.42f, 0.16f}, plume.neon);
         }
     }
 
@@ -202,7 +287,22 @@ namespace encke
             }
             domes = static_cast<u32>(plan.domes.size());
             glows = static_cast<u32>(plan.glows.size());
+            moves = static_cast<u32>(plan.moves.size());
+            plumes = static_cast<u32>(plan.plumes.size());
         }
+        auto const moves_of = [&](size_t model) {
+            vector<ModelSpawn::Move> moving;
+            for (size_t move = 0; aboard && move < plan.moves.size(); ++move)
+            {
+                if (plan.moves[move].model == model)
+                {
+                    moving.push_back({.part    = plan.moves[move].part,
+                                      .carrier = plan.moves[move].carrier,
+                                      .index   = static_cast<u32>(move)});
+                }
+            }
+            return moving;
+        };
         auto const dome_of = [&](size_t model) -> optional<u32> {
             auto const found = std::ranges::find(plan.domes, model);
             return aboard && found != plan.domes.end() ? optional{static_cast<u32>(found - plan.domes.begin())}
@@ -234,6 +334,8 @@ namespace encke
                 .displays         = screens[index],
                 .dome             = dome_of(index),
                 .glows            = {},
+                .moves            = moves_of(index),
+                .pilots           = aboard && plan.pilot_model == index,
                 .attachments      = {},
                 .inside           = {},
             };
@@ -256,7 +358,9 @@ namespace encke
                                                     .model     = handles[other],
                                                     .collision = plan.models[other].collision,
                                                     .displays  = screens[other],
-                                                    .dome      = dome_of(other)});
+                                                    .dome      = dome_of(other),
+                                                    .moves     = moves_of(other),
+                                                    .pilots    = aboard && plan.pilot_model == other});
                 }
             }
 
@@ -277,6 +381,29 @@ namespace encke
             light.intensity = lamp.intensity;
             light.radius    = lamp.radius;
             light.reach     = lamp.indoors ? Light::Reach::Indoors : Light::Reach::Outdoors;
+        }
+
+        // What another ship's engines do does not come here yet, no more than its heat.
+        for (size_t index = 0; aboard && index < plan.plumes.size(); ++index)
+        {
+            ShipPlan::Exhaust const& exhaust = plan.plumes[index];
+            f64vec3 const            along   = glm::normalize(exhaust.along);
+            f64vec3 const            side    = std::abs(along.y) < 0.9 ? f64vec3{0.0, 1.0, 0.0} : f64vec3{1.0, 0.0, 0.0};
+            entt::entity const       entity  = registry.create();
+            registry.emplace<Transform>(entity, Transform{.position = exhaust.position,
+                                                          .rotation = look_rotation(along, side),
+                                                          .parent   = root});
+            registry.emplace<Plume>(entity, Plume{.index     = static_cast<u32>(index),
+                                                  .radius    = exhaust.radius,
+                                                  .length    = exhaust.length,
+                                                  .luminance = exhaust.luminance,
+                                                  .light     = exhaust.light});
+            // It shines every way, and so on the tail around the nozzle. Nothing
+            // casts a shadow in it.
+            Light& light    = registry.emplace<Light>(entity);
+            light.intensity = 0.0f;
+            light.radius    = 12.0f * exhaust.radius;
+            light.reach     = Light::Reach::Outdoors;
         }
 
         if (!aboard)
@@ -356,6 +483,8 @@ namespace encke
                                   .displays         = {},
                                   .dome             = nullopt,
                                   .glows            = {},
+                                  .moves            = {},
+                                  .pilots           = false,
                                   .attachments      = {},
                                   .inside           = {},
                               }));

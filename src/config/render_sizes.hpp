@@ -13,6 +13,7 @@ namespace encke::config
     // dropped from the frame, not an error.
     inline constexpr u32 kMaxObjects = 4096;
     inline constexpr u32 kMaxLights  = 1024;
+    inline constexpr u32 kMaxPlumes  = 64;
 
     // Debug lines a frame draws, 32 bytes each in a host-mapped buffer per
     // frame in flight. A few dozen LOD 1 collision chunks, triangle by

@@ -131,6 +131,12 @@ namespace encke
                 continue;
             }
 
+            if (spawn.pilots && node.dome.has_value())
+            {
+                eye_mount_  = entity;
+                mount_rest_ = Transform{};
+            }
+
             auto const display = std::ranges::find(spawn.displays, node.screen, &ModelSpawn::Display::screen);
 
             // One entity per part, as an entity draws one mesh. Scale is not
@@ -214,6 +220,41 @@ namespace encke
             }
         }
 
+        // Once every node has its entity, for those that carry others.
+        auto const find_node = [&](string const& name) -> optional<size_t> {
+            auto const found = std::ranges::find(model.nodes, name, &ModelNode::name);
+            return found != model.nodes.end() ? optional{static_cast<size_t>(found - model.nodes.begin())} : nullopt;
+        };
+        for (ModelSpawn::Move const& move : spawn.moves)
+        {
+            optional<size_t> const part = find_node(move.part);
+            if (!part.has_value() || !model.nodes[*part].joint.has_value())
+            {
+                note_mistake("the ship is to move the part \"" + move.part + "\", " +
+                             (part.has_value() ? "which has no joint in its model" : "which its model does not have"));
+                continue;
+            }
+            ModelNode const&       node    = model.nodes[*part];
+            optional<size_t> const carrier = move.carrier.empty() ? nullopt : find_node(move.carrier);
+            if (!move.carrier.empty() &&
+                (!carrier.has_value() || carrier == part || model.nodes[*carrier].parent != node.parent ||
+                 !std::ranges::contains(spawn.moves, move.carrier, &ModelSpawn::Move::part)))
+            {
+                note_mistake("the ship's part \"" + move.part + "\" is to go along with \"" + move.carrier +
+                             "\", which is not a part that moves beside it");
+                continue;
+            }
+            Transform const& rest = registry.get<Transform>(nodes[*part]);
+            registry.emplace_or_replace<MovingPart>(
+                nodes[*part], MovingPart{.index    = move.index,
+                                         .slides   = node.joint->slides,
+                                         .axis     = node.joint->axis,
+                                         .scale    = scale,
+                                         .position = rest.position,
+                                         .rotation = rest.rotation,
+                                         .carrier  = carrier.has_value() ? nodes[*carrier] : entt::entity{entt::null}});
+        }
+
         for (ModelSpawn::Display const& display : spawn.displays)
         {
             if (!std::ranges::contains(model.nodes, display.screen, &ModelNode::screen))
@@ -252,6 +293,8 @@ namespace encke
                                                     .displays         = attachment.displays,
                                                     .dome             = attachment.dome,
                                                     .glows            = {},
+                                                    .moves            = attachment.moves,
+                                                    .pilots           = attachment.pilots,
                                                     .attachments      = {},
                                                     .inside           = {},
                                                 });
@@ -301,6 +344,8 @@ namespace encke
                                                     .displays         = {},
                                                     .dome             = nullopt,
                                                     .glows            = std::move(hot),
+                                                    .moves            = {},
+                                                    .pilots           = false,
                                                     .attachments      = {},
                                                     .inside           = inside,
                                                 });

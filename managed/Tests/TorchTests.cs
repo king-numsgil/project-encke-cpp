@@ -64,6 +64,39 @@ public class TorchTests : VeraRubinTests
     }
 
     [Fact]
+    public void WhatItBlowsOutIsAsItBurns()
+    {
+        Start();
+        Assert.Equal((0, 291), (Read("torch_plume"), Read("torch_bell_kelvin")));
+        Press("doping", "OFF");
+        Lever(0.5);
+        Run(30);
+        Assert.Equal((0.5, 0), (Read("torch_plume"), Read("torch_plume_neon")));
+        double half = Read("torch_bell_kelvin");
+
+        // More neon is more orange, up to the last position of its knob.
+        Press("doping", "AUTO");
+        double auto = Read("torch_plume_neon");
+        Assert.InRange(auto, 0.3, 0.6);
+        Press("doping", "MANUAL");
+        Press("doping_ratio", "800");
+        Assert.Equal(1, Read("torch_plume_neon"), 1e-12);
+
+        // Boosted it is stronger than full, and the bell hotter.
+        Press("doping", "AUTO");
+        Lever(1, boost: true);
+        Run(30);
+        Assert.Equal(1.5, Read("torch_plume"), 1e-12);
+        Assert.InRange(Read("torch_bell_kelvin"), half + 100, 2200);
+
+        // Out at once, and the bell cools for a while.
+        Lever(0);
+        Run(10);
+        Assert.Equal(0, Read("torch_plume"));
+        Assert.InRange(Read("torch_bell_kelvin"), 1400, 2000);
+    }
+
+    [Fact]
     public void TheLeverLightsItAndTheBanksPay()
     {
         Start();

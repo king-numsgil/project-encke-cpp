@@ -431,6 +431,8 @@ namespace encke
             .planet_radiance  = f32vec4{planet.radiance, planet_air ? 1.0f - render_list_.ambient_share : 0.0f},
             .planet_shadow    = f32vec4{static_cast<f32>(planet_blur), static_cast<f32>(planet_reach), 0.0f, 0.0f},
             .ship_shadows     = u32vec4{config::kFirstShipView, shadow_plan.ship_count, 0u, 0u},
+            .view_to_world    = f32mat4{f64mat4{glm::transpose(f64mat3{view})}},
+            .stars            = f32vec4{tuning.stars.brightness, tuning.stars.density, tuning.stars.radius, 0.0f},
         };
         std::memcpy(buffers.frame.mapped(), &frame, sizeof(frame));
 
@@ -693,6 +695,24 @@ namespace encke
                 .pad0                = 0,
             };
             std::memcpy(&lights[index], &gpu_light, sizeof(gpu_light));
+        }
+
+        auto* const plumes = static_cast<gpu::Plume*>(buffers.plumes.mapped());
+        for (size_t index = 0; index < render_list_.plumes.size(); ++index)
+        {
+            RenderPlume const& source = render_list_.plumes[index];
+            Plume const&       plume  = source.plume;
+
+            // Short rather than faint at little thrust.
+            f32 const        full = std::min(plume.strength, 2.0f);
+            gpu::Plume const gpu_plume{
+                .position_radius = f32vec4{f32vec3{f64vec3{view * f64vec4{source.position, 1.0}}}, plume.radius},
+                .along_length    = f32vec4{f32vec3{glm::normalize(f64vec3{view * f64vec4{source.direction, 0.0}})},
+                                           plume.length * (0.3f + 0.7f * full)},
+                .radiance        = f32vec4{source.colour * (plume.luminance * (0.4f + 0.6f * full)), plume.phase},
+                .puffs           = f32vec4{plume.pulses > 0.0f ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f},
+            };
+            std::memcpy(&plumes[index], &gpu_plume, sizeof(gpu_plume));
         }
     }
 }

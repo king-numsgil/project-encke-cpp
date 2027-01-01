@@ -1,6 +1,7 @@
 using Encke.Base.Cooling;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
+using Encke.Base.Hull;
 using Encke.Base.Power;
 using Encke.Base.Shipbuilding;
 
@@ -14,6 +15,7 @@ public sealed class FlyingShip
     private readonly CoolingSystem? _cooling;
     private readonly CandleSystem? _candles;
     private readonly TorchSystem? _torch;
+    private readonly Actuators _actuators;
     private bool _ticked;
 
     /// <summary>Her systems as the game begins, cold and dark.</summary>
@@ -26,6 +28,7 @@ public sealed class FlyingShip
         _cooling = built.Cooling is null ? null : new CoolingSystem(built.Cooling, built.Ports.Heat);
         _candles = built.Candles is null ? null : new CandleSystem(built.Candles, built.BankFloor);
         _torch = built.Torch is null ? null : new TorchSystem(built.Torch);
+        _actuators = new Actuators(built.Actuators ?? []);
     }
 
     /// <summary>What her thrusters can do, and a main drive that is not simulated.</summary>
@@ -62,6 +65,7 @@ public sealed class FlyingShip
         _cooling?.Restore(ship.Read("cooling", _cooling.Save()));
         _candles?.Restore(ship.Read("candles", _candles.Save()));
         _torch?.Restore(ship.Read("torch", _torch.Save()));
+        _actuators.Restore();
     }
 
     /// <summary>Goes on by a tick of the <see cref="SystemClock"/>: every system, in the order that they feed each other.</summary>
@@ -77,7 +81,7 @@ public sealed class FlyingShip
         _torch?.Tick(ship, seconds);
     }
 
-    /// <summary>Has her engines answer the lever, every step, and after <see cref="Tick"/> in one that has a tick.</summary>
+    /// <summary>Has her engines answer the lever, and her parts move, every step, and after <see cref="Tick"/> in one that has a tick.</summary>
     /// <param name="ship">The same ship every time.</param>
     /// <param name="controls">What the pilot asks: centred while nothing carries it to the engines.</param>
     /// <param name="seconds">How long the step is.</param>
@@ -89,6 +93,8 @@ public sealed class FlyingShip
             // She may appear between two ticks, and the engines go by what she weighs.
             _tanks?.Tell(ship);
         }
+        _actuators.Step(ship, seconds);
+        PilotControls.Step(ship, seconds);
         MainDrive? main = _torch?.Step(ship, in controls, seconds);
         if (_candles is null)
         {

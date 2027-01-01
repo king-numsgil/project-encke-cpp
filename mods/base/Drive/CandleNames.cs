@@ -113,6 +113,12 @@ public static class CandleNames
     /// <summary>How hot each candle's structure is, in kelvin.</summary>
     public static readonly string[] Kelvin = ["candle_a_kelvin", "candle_b_kelvin", "candle_c_kelvin", "candle_d_kelvin"];
 
+    /// <summary>How strong what each candle blows out is, 0 to 1: its density while it is lit, and else 0.</summary>
+    public static readonly string[] Plume = ["candle_a_plume", "candle_b_plume", "candle_c_plume", "candle_d_plume"];
+
+    /// <summary>How much of that one's colour is neon's: 1, and 0 without neon, when it is bare plasma.</summary>
+    public const string PlumeNeon = "candle_neon_colour";
+
     /// <summary>What <c>AUTO</c> keeps them under, in kelvin.</summary>
     public const string HoldKelvin = "candle_hold_kelvin";
 
@@ -137,8 +143,8 @@ public static class CandleNames
     /// <summary>Every gauge, for the ship's plan.</summary>
     public static IReadOnlyList<string> Gauges { get; } =
     [
-        DoorsOpen, FieldChecked, HoldKelvin, TripKelvin, FlowNow, ThrustG, FullG, TankLasts, ReserveLasts,
-        .. Stage, .. Hold, .. Paired, .. Density, .. Kelvin,
+        DoorsOpen, FieldChecked, PlumeNeon, HoldKelvin, TripKelvin, FlowNow, ThrustG, FullG, TankLasts, ReserveLasts,
+        .. Stage, .. Hold, .. Paired, .. Density, .. Kelvin, .. Plume,
     ];
 
     /// <summary>What each knob must be able to do, in order. <see cref="Flow"/> has numbers of the module's own.</summary>

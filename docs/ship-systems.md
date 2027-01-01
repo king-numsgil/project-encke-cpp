@@ -32,7 +32,7 @@ gauges alike; a gauge is on while it is over 0.
 
 A ship's file has what nobody swaps: power, cooling and tanks, and the knobs those need.
 The Vera Rubin has three slots, for the torch, the candles and the RCS, and each module
-brings all that goes with it: its figures, knobs, gauges, glows, and its page, which becomes
+brings all that goes with it: its figures, knobs, gauges, glows, moving parts, plumes, and its page, which becomes
 a tab of the panel that the slot names. `Shipyard` puts them together, and `FlyingShip`
 runs them.
 
@@ -300,6 +300,27 @@ Then:
 - **The D-He3 is not counted.** The whole tank of neon takes some 170 g of it.
 - Their nozzles glow, each by its own heat, through a glow at a marker (`docs/renderer.md`).
 
+- The tail doors move every step and not by the ticks, since they are seen to. They lift in the
+  first third of the way and turn in the rest.
+
+## What moves
+
+`mods/base/Hull`. An **actuator**, in the ship's file, is a switch, a gauge from 0 to 1 and the
+seconds between: the legs, the fins and the pilot's seat. `moves` in the same file says which
+parts of her models go by a gauge, an actuator's or any other, and how far
+(`docs/scene-and-assets.md` has the engine's half).
+
+- They go by the step, since ten times a second would be seen.
+- **A gauge is all the state there is**, and a save has every gauge, so an actuator writes down
+  nothing of its own.
+- The legs and the fins run off the avionics and stop where they are without. LEGS and FINS are
+  on the left control panel's third tab, HULL. In space she begins with both stowed.
+- **The seat leans back by a switch**, by decision, on the right armrest: SEAT, to -64°, without
+  power. The dome and the pilot's eyes go along, so every switch stays where it was to reach for.
+- The stick and the throttle stand as `SimShip.Controls` does, so an autopilot moves them too,
+  and with the avionics dark the hand still does. They are the gauges `stick_pitch`, `stick_roll`
+  and `throttle_lever` of every ship that flies.
+
 ## Known gaps
 
 - Uneven candles do not turn her: that needs a balance point and an inertia, and so does
@@ -307,7 +328,10 @@ Then:
   the 10° they are mounted outward taken off the thrust.
 - What the heaters leave in a candle's structure is not counted, so one kept at HEAT reads no
   warmer than the ship.
-- The tail doors are drawn open whatever DOORS says, since the engine moves no part of a model.
+- What moves on the hull collides as if it were out, and nothing stops a landing on stowed legs or
+  a burn past them. Nothing shakes, bends or breaks.
+- Of her joints only the legs, the fins, the tail doors and the pilot's couch, dome, stick and
+  throttle are driven. The copilot's seat stays upright.
 - She cannot climb or land on the candles yet: nothing pulls on a flown ship.
 - Ports do not see each other's load on a bus's limit: the candles' heaters and the torch's
   lasers can together ask for more than it gives.
@@ -318,7 +342,8 @@ Then:
   she is.
 - Stripping neon costs no thrust, which the notes put at 2% of the jet at 3 g and 9% at 6 g.
 - Nothing tells the pilot or the crew what the g they set does to them.
-- The bell does not glow, and there is no plume. The throat shutter is not simulated.
+- The throat shutter is not simulated. The bell's heat is for its glow alone, and a wrecked one
+  looks whole.
 - The tanks' neon and pellets keep cold by themselves, and the balance point does not move.
 - The coils' own temperature, quenches, dumping a ring and venting are not simulated. The
   panel shows only the leads'.

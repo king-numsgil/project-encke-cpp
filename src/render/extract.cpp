@@ -18,6 +18,7 @@ namespace encke
     {
         list.objects.clear();
         list.lights.clear();
+        list.plumes.clear();
         list.ships.clear();
         list.sensor.reset();
 
@@ -176,6 +177,10 @@ namespace encke
             {
                 break;
             }
+            if (light.intensity <= 0.0f)
+            {
+                continue;   // an engine that is out
+            }
             if (list.lights.size() == config::kMaxLights)
             {
                 if (!warned_lights)
@@ -192,6 +197,18 @@ namespace encke
                 .direction = forward(world.rotation),
                 .light     = light,
             });
+        }
+
+        for (auto const [entity, world, plume, light] :
+             registry.view<WorldTransform const, Plume const, Light const>().each())
+        {
+            if (plume.strength > 0.0f && list.plumes.size() < config::kMaxPlumes)
+            {
+                list.plumes.push_back(RenderPlume{.position  = world.position,
+                                                  .direction = forward(world.rotation),
+                                                  .colour    = light.colour,
+                                                  .plume     = plume});
+            }
         }
     }
 }

@@ -32,10 +32,11 @@ the scene, `renderer_record.cpp` records the scene passes and
 | clusters | compute | one thread per froxel, every light against its view-space AABB |
 | lighting | compute | view position from depth, shades against the froxel's lights, adds onto HDR |
 | atmosphere | compute | with air: sky where nothing was drawn, aerial perspective over what was |
+| plumes | raster | while an engine burns: what it blows out, added onto HDR |
 | TAA | compute | resolves HDR into the history, which exposure and tonemap read |
 | exposure | compute | luminance histogram, then one group meters and adapts EV100 |
 | debug views | compute | one image per open debug window; skipped when none is open |
-| tonemap | raster | full-screen triangle, exposure + curve, into the sRGB swapchain |
+| tonemap | raster | full-screen triangle, exposure + curve, and the stars, into the sRGB swapchain |
 | debug draw | raster | when on: wireframe and debug lines, depth-tested |
 | overlay | raster | the UI, its own rendering scope on the UI view, `LOAD` |
 
@@ -154,6 +155,48 @@ them into colour and strength in the G-buffer, through the material's emission m
   the four candles are one file and glow apart. Its quarters are then that model's own.
 - It lights nothing: the ground under a hot ship and her own legs do not see it.
 - Only the player's own ship glows. How hot another's is would come over the bus.
+
+## Plumes
+
+What an engine blows out is a `Plume`, from the modules' files by way of the ship's plan,
+with a `Light` beside it on the same entity. Each frame the mods say how strong it is, how
+orange and how many pulses a second it has (`Scene::set_plumes`). `shaders/plume.slang` makes the
+geometry from the vertex number, so there is no mesh: two cones and a glow at the nozzle.
+
+- **A surface seen edge-on fades**, since the gas is thinnest there, so a cone has no outline.
+  Seen from behind, every surface is edge-on, and the glow, which faces the camera, stands in
+  for the gas looked along.
+- It adds to HDR after the air and before TAA. HDR stays in `GENERAL` for it, as storage for the
+  passes on either side. It writes no depth and no motion, and reads depth instead of testing
+  against it, to fade out softly where it meets the hull.
+- HDR is half floats, so what one surface adds is capped well under 65504. Infinity would get
+  into TAA's history and stay there.
+- Styled, as the glow of hot parts is: the torch is blue-white on bare pellets and goes to
+  orange with the logarithm of its neon, since AUTO takes a small part of the most there is.
+- The pulses run down it by the scene's clock, which a scenario pins, so captures have them
+  standing still.
+- The light shines every way and casts no shadow, so it reaches the tail and the legs through
+  the bell. It lights nothing `Indoors`.
+- Not drawn in a debug view.
+
+`scenarios/exhaust.json` has the torch and the candles, and the bell glowing.
+
+## Stars
+
+Made up, by decision: a procedural sky and no catalogue. `lib/stars.slang` has a cube of cells
+around the camera, each with one star or none, hashed from the cell's number. They are fixed to
+the world's axes (`Frame::view_to_world`), so they are what a turn is seen against.
+
+- **They are drawn in the tonemap pass, after the display curve**, in display values, so they
+  are always there. Real ones would be far too faint beside a sunlit hull, and the exposure
+  would drive them in and out. Only where nothing was drawn (depth 0), and they go out as the sky
+  itself gets to a twentieth of white, by day or at the Earth's edge.
+- They come after TAA, which would smear points this small, and are round dots a fraction of a
+  pixel wide on the screen, whatever the field of view.
+- The domes have them through the sensor's own tonemap.
+- `stars` in `render.json` has how bright, how many and how large.
+
+`scenarios/stars.json`.
 
 ## Frames in flight and uploads
 
@@ -448,7 +491,7 @@ agree; only validation checks.
   lit past the cascades' reach. Planetlight is not stopped by another planet in
   the way: moonlight reaches a ship with the Earth between.
 - No aerial-perspective volume; the sun's disk has no limb darkening; no
-  clouds, stars or night light; one ambient environment a frame, at the
+  clouds or night light; one ambient environment a frame, at the
   camera, with no horizon occlusion, so grooves at grazing angles reflect
   ground they could not see.
 - That environment reaches through hulls: parked in the field, the Vera Rubin's
@@ -458,7 +501,10 @@ agree; only validation checks.
   loses light it would get from near the horizon.
 - Metering averages without weighting: a few lamp heads against empty sky
   set the exposure.
-- No specular antialiasing beyond TAA; no reactive mask for transparency.
+- No specular antialiasing beyond TAA; no reactive mask for transparency. So a plume's puffs,
+  which have no motion vectors, smear a little.
+- A plume does not fade into the air, which would squeeze it, or splash off the ground. Past
+  `kMaxPlumes` the rest are not drawn, and only the player's own ship has any.
 - Motion vectors ignore the terrain geomorph.
 - One sensor a scene. While it is drawn the GPU does about twice the work.
 - The sensor's flat projection spends far more pixels per degree at a

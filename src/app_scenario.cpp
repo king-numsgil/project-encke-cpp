@@ -100,6 +100,10 @@ namespace encke
         {
             run_orbits_ = *settings.orbits;
         }
+        if (settings.helm.has_value())
+        {
+            keep_helm_ = *settings.helm;
+        }
         if (settings.movement.has_value() && *settings.movement != movement_)
         {
             set_movement(*settings.movement);
@@ -125,6 +129,7 @@ namespace encke
             .octree        = false,
             .movement      = Movement::Jetpack,
             .orbits        = false,
+            .helm          = false,
             .scene         = nullopt,
             .game          = nullopt,
             .srgb_ui       = nullopt,

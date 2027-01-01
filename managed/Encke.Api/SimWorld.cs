@@ -290,6 +290,10 @@ public sealed unsafe class SimWorld
         }
         IReadOnlyList<ShipGlowPlan> glowPlans = ship.Glows ?? [];
         CheckGlows(glowPlans, ship.Models, gauges);
+        IReadOnlyList<ShipMovePlan> movePlans = ship.Moves ?? [];
+        CheckMoves(movePlans, ship.Models.Count, gauges);
+        IReadOnlyList<ShipPlumePlan> plumePlans = ship.Plumes ?? [];
+        CheckPlumes(plumePlans, gauges);
         if (ship.PilotModel is { } seat && (seat < 0 || seat >= ship.Models.Count))
         {
             throw new ArgumentException("the pilot's seat must be one of the ship's models");
@@ -325,6 +329,7 @@ public sealed unsafe class SimWorld
         var modelNames = ship.Models.Select(m => (File: Put(m.File), Node: Put(m.Node ?? ""))).ToArray();
         var displayNames = screens.Select(d => (Name: Put(d.Name), Screen: Put(d.Screen))).ToArray();
         var glowNames = glowPlans.Select(g => (Material: Put(g.Material), Marker: Put(g.Marker ?? ""))).ToArray();
+        var moveNames = movePlans.Select(m => (Part: Put(m.Part), Carrier: Put(m.Carrier ?? ""))).ToArray();
 
         Viewpoint eye = View(ship.PilotEye);
         Viewpoint sensor = View(ship.Sensor);
@@ -332,6 +337,25 @@ public sealed unsafe class SimWorld
         var displays = new Wire.ShipDisplay[displayNames.Length];
         ShipDome[] domes = [.. domePlans.Select(d => new ShipDome { Model = d.Model })];
         var glows = new ShipGlow[glowNames.Length];
+        var moves = new ShipMove[moveNames.Length];
+        ShipPlume[] plumes =
+        [
+            .. plumePlans.Select(p => new ShipPlume
+            {
+                X = p.At.X,
+                Y = p.At.Y,
+                Z = p.At.Z,
+                AlongX = p.Along.X,
+                AlongY = p.Along.Y,
+                AlongZ = p.Along.Z,
+                Radius = (float)p.Radius,
+                Length = (float)p.Length,
+                Luminance = (float)p.Luminance,
+                Light = (float)p.Light,
+            }),
+        ];
+        fixed (ShipMove* firstMove = moves)
+        fixed (ShipPlume* firstPlume = plumes)
         fixed (ShipDome* firstDome = domes)
         fixed (ShipGlow* firstGlow = glows)
         fixed (byte* names = text.ToArray())
@@ -381,6 +405,17 @@ public sealed unsafe class SimWorld
                     Luminance = (float)glowPlans[i].Luminance,
                 };
             }
+            for (int i = 0; i < moves.Length; ++i)
+            {
+                moves[i] = new ShipMove
+                {
+                    Part = names + moveNames[i].Part.At,
+                    PartLength = moveNames[i].Part.Length,
+                    Model = movePlans[i].Model,
+                    Carrier = names + moveNames[i].Carrier.At,
+                    CarrierLength = moveNames[i].Carrier.Length,
+                };
+            }
 
             var spawn = new ShipSpawn
             {
@@ -415,10 +450,14 @@ public sealed unsafe class SimWorld
                 PilotModel = ship.PilotModel ?? -1,
                 Glows = firstGlow,
                 GlowCount = glows.Length,
+                MoveCount = moves.Length,
+                Moves = firstMove,
+                Plumes = firstPlume,
+                PlumeCount = plumes.Length,
             };
             Engine.AddShip(&spawn);
         }
-        Bus.Add(id, knobs, gauges, screens, domePlans, glowPlans);
+        Bus.Add(id, knobs, gauges, screens, domePlans, glowPlans, movePlans, plumePlans);
         _placed.Add(new PlacedShip(id, Adding, flown, state));
     }
 
@@ -564,6 +603,55 @@ public sealed unsafe class SimWorld
                 {
                     throw new ArgumentException($"the glow of \"{glow.Material}\" asks for the gauge \"{gauge}\", which the ship does not have; it has {string.Join(", ", gauges)}");
                 }
+            }
+        }
+    }
+
+    private static void CheckGauge(string what, string gauge, IReadOnlyList<string> gauges)
+    {
+        if (!gauges.Contains(gauge))
+        {
+            throw new ArgumentException($"{what} asks for the gauge \"{gauge}\", which the ship does not have; it has {string.Join(", ", gauges)}");
+        }
+    }
+
+    private static void CheckMoves(IReadOnlyList<ShipMovePlan> moves, int models, IReadOnlyList<string> gauges)
+    {
+        var parts = new HashSet<(int, string)>();
+        foreach (ShipMovePlan move in moves)
+        {
+            if (move.Model < 0 || move.Model >= models || string.IsNullOrEmpty(move.Part))
+            {
+                throw new ArgumentException($"the part \"{move.Part}\" that moves must be one of one of the ship's models");
+            }
+            if (!parts.Add((move.Model, move.Part)))
+            {
+                throw new ArgumentException($"the part \"{move.Part}\" is to move by two gauges; one can move it");
+            }
+            if (!double.IsFinite(move.From) || !double.IsFinite(move.To) || !(move.To > move.From) || !double.IsFinite(move.Start) || !double.IsFinite(move.End))
+            {
+                throw new ArgumentException($"the part \"{move.Part}\" cannot go from {move.Start} to {move.End} while its gauge goes from {move.From} to {move.To}, which must go up");
+            }
+            CheckGauge($"the part \"{move.Part}\"", move.Gauge, gauges);
+        }
+        foreach (ShipMovePlan move in moves)
+        {
+            if (move.Carrier is { } carrier && (carrier == move.Part || !parts.Contains((move.Model, carrier))))
+            {
+                throw new ArgumentException($"the part \"{move.Part}\" is to go along with \"{carrier}\", which is no other part of its model that moves");
+            }
+        }
+    }
+
+    private static void CheckPlumes(IReadOnlyList<ShipPlumePlan> plumes, IReadOnlyList<string> gauges)
+    {
+        foreach (ShipPlumePlan plume in plumes)
+        {
+            Check(plume.At.IsFinite && plume.Along.IsFinite && plume.Along.Length > 0 && Positive(plume.Radius) && Positive(plume.Length)
+                && Positive(plume.Luminance) && plume.Light >= 0 && double.IsFinite(plume.Light), "a ship's plume", plume);
+            foreach (string gauge in new[] { plume.Strength, plume.Neon, plume.Pulses }.OfType<string>())
+            {
+                CheckGauge("a plume", gauge, gauges);
             }
         }
     }

@@ -1,0 +1,65 @@
+// What moves on the Vera Rubin: her legs and fins from stowed to out, the candles' tail
+// doors, and in the cockpit the pilot's seat leaning back, with the eyes, and the stick
+// and the throttle. Positions are in the ship's frame, +Y the bow.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // Avionics, which her actuators run off, and the candles' power for their doors.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "candle_power", "to": "A" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [-14, -12, -20], "target": [0, 3, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "stowed.png" },
+        { "op": "knob", "knob": "legs", "to": "OUT" },
+        { "op": "knob", "knob": "fins", "to": "OUT" },
+        { "op": "knob", "knob": "candle_doors", "to": "OPEN" },
+
+        // Two seconds on, and all the way.
+        { "op": "wait", "frames": 120 },
+        { "op": "knob", "knob": "avionics_1", "to": "OFF" },
+        { "op": "knob", "knob": "candle_power", "to": "OFF" },
+        { "op": "wait", "frames": 12 },
+        { "op": "capture", "file": "on_the_way.png" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "candle_power", "to": "A" },
+        { "op": "wait", "frames": 480 },
+        { "op": "capture", "file": "out.png" },
+
+        // The panel they are worked from, its third tab.
+        { "op": "set", "movement": "seat" },
+        { "op": "page", "display": "pilot_control_left", "page": "base:hull_panel" },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "look", "left": 44, "up": -27 },
+        { "op": "capture", "file": "panel.png" },
+        { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
+
+        // The seat, up and back. From beside it, with the stick over to the right and
+        // pulled, and the throttle forward, which lights nothing.
+        { "op": "look", "left": 0, "up": -12 },
+        { "op": "capture", "file": "seat_up.png" },
+        { "op": "set", "movement": "jetpack" },
+        { "op": "camera", "position": [-2.3, 28.7, 2.5], "target": [-1.3, 27.9, 1.5], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "beside_up.png" },
+        { "op": "knob", "knob": "pilot_recline", "to": "BACK" },
+        { "op": "set", "helm": true },
+        { "op": "action", "action": "thrust", "value": [1], "hold": true },
+        { "op": "action", "action": "attitude", "value": [1, 1, 0], "frames": 300, "hold": true },
+        { "op": "capture", "file": "beside_back.png" },
+        { "op": "action", "action": "thrust", "value": [0] },
+        { "op": "action", "action": "attitude", "value": [0, 0, 0], "frames": 60 },
+        { "op": "set", "movement": "seat" },
+        { "op": "look", "left": 0, "up": -12 },
+        { "op": "wait", "frames": 300 },
+        { "op": "capture", "file": "seat_back.png" }
+    ]
+}

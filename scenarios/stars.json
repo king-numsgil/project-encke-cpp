@@ -1,0 +1,17 @@
+// The stars (shaders/lib/stars.slang), from beside the Vera Rubin in orbit. Positions are
+// in her frame, +Y the bow, the tail at 0.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false },
+    "steps": [
+        // Up, with nothing else in view; along the band; and past her to the Earth's
+        // edge, where they go out.
+        { "op": "camera", "position": [0, 20, -40], "target": [0, 60, -400], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "sky.png" },
+        { "op": "camera", "position": [0, 20, -40], "target": [400, 60, -40], "up": [0, 1, 0] },
+        { "op": "capture", "file": "side.png" },
+        { "op": "camera", "position": [10, 0, 45], "target": [0, 30, 0], "up": [0, 0, -1] },
+        { "op": "settle" },
+        { "op": "capture", "file": "ship.png" }
+    ]
+}

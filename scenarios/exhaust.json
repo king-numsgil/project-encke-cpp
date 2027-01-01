@@ -1,0 +1,86 @@
+// What the Vera Rubin's engines blow out (shaders/plume.slang), from outside while the
+// pilot holds the lever: the torch on bare pellets, with the neon of AUTO and with the most
+// there is, from the side, from behind and up the exhaust, then the bell glowing with the torch out, and the four candles. Positions are in the
+// ship's frame, +Y the bow. Time is pinned, so the pulses stand still.
+{
+    "settings": { "scene": "space", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // As in flight.json, with all four pumps.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "bank_2", "to": "COOL" },
+        { "op": "knob", "knob": "bank_3", "to": "COOL" },
+        { "op": "knob", "knob": "bank_4", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_2", "to": "A" },
+        { "op": "knob", "knob": "bank_3", "to": "A" },
+        { "op": "knob", "knob": "bank_4", "to": "B" },
+        { "op": "knob", "knob": "loop_1", "to": "HEAT" },
+        { "op": "knob", "knob": "loop_2", "to": "HEAT" },
+        { "op": "wait", "frames": 1920 },
+        { "op": "knob", "knob": "pump_1", "to": "ON" },
+        { "op": "knob", "knob": "pump_2", "to": "ON" },
+        { "op": "knob", "knob": "pump_3", "to": "ON" },
+        { "op": "knob", "knob": "pump_4", "to": "ON" },
+        { "op": "knob", "knob": "torch_power", "to": "A" },
+        { "op": "knob", "knob": "nozzle_field", "to": "ON" },
+        { "op": "knob", "knob": "pellet_feed", "to": "ON" },
+        { "op": "knob", "knob": "drivers", "to": "WARM" },
+        { "op": "knob", "knob": "ignite", "to": "ON" },
+        { "op": "knob", "knob": "tap", "to": "ON" },
+        { "op": "knob", "knob": "doping", "to": "OFF" },
+        { "op": "wait", "frames": 660 },
+
+        { "op": "set", "movement": "jetpack", "helm": true },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 600, "hold": true },
+        { "op": "camera", "position": [-70, -25, -40], "target": [0, -12, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "pellets.png" },
+
+        { "op": "knob", "knob": "doping", "to": "AUTO" },
+        { "op": "wait", "frames": 30 },
+        { "op": "capture", "file": "auto.png" },
+        { "op": "camera", "position": [-9, -6, -13], "target": [0, 1, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "tail.png" },
+        { "op": "camera", "position": [3, -60, -8], "target": [0, 0, 0], "up": [0, 0, -1] },
+        { "op": "capture", "file": "behind.png" },
+
+        { "op": "camera", "position": [-70, -25, -40], "target": [0, -12, 0], "up": [0, 1, 0] },
+        { "op": "knob", "knob": "doping", "to": "MANUAL" },
+        { "op": "knob", "knob": "doping_ratio", "to": "800" },
+        { "op": "action", "action": "boost", "hold": true },
+        { "op": "wait", "frames": 30 },
+        { "op": "capture", "file": "neon_boosted.png" },
+
+        // Out, with the bell still hot.
+        { "op": "action", "action": "boost", "value": [0] },
+        { "op": "action", "action": "thrust", "value": [0], "frames": 60 },
+        { "op": "camera", "position": [-5, -7, -7], "target": [0, 1, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "bell.png" },
+
+        // The candles, idle and then full, on the other engine's lever.
+        { "op": "knob", "knob": "candle_power", "to": "B" },
+        { "op": "knob", "knob": "candle_field", "to": "ON" },
+        { "op": "knob", "knob": "candle_doors", "to": "OPEN" },
+        { "op": "knob", "knob": "candle_neon", "to": "AUTO" },
+        { "op": "wait", "frames": 420 },
+        { "op": "knob", "knob": "candle_a", "to": "HEAT" },
+        { "op": "knob", "knob": "candle_b", "to": "HEAT" },
+        { "op": "knob", "knob": "candle_c", "to": "HEAT" },
+        { "op": "knob", "knob": "candle_d", "to": "HEAT" },
+        { "op": "wait", "frames": 660 },
+        { "op": "knob", "knob": "candle_a", "to": "LIGHT" },
+        { "op": "knob", "knob": "candle_b", "to": "LIGHT" },
+        { "op": "knob", "knob": "candle_c", "to": "LIGHT" },
+        { "op": "knob", "knob": "candle_d", "to": "LIGHT" },
+        { "op": "knob", "knob": "engine_lever", "to": "CANDLES" },
+        { "op": "wait", "frames": 30 },
+        { "op": "camera", "position": [-38, -16, -24], "target": [0, -4, 0], "up": [0, 1, 0] },
+        { "op": "capture", "file": "candles_idle.png" },
+        { "op": "action", "action": "thrust", "value": [1], "frames": 300, "hold": true },
+        { "op": "capture", "file": "candles.png" }
+    ]
+}

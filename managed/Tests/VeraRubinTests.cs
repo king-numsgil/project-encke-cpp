@@ -25,7 +25,7 @@ public abstract class VeraRubinTests
         Built = Build();
         Built = Built with { Tanks = tanks?.Invoke(Built.Tanks!) ?? Built.Tanks };
         var signals = new ShipSignals();
-        signals.Add(s_ship, Built.Plan.Knobs!, Built.Plan.Gauges!, [], [], Built.Plan.Glows);
+        signals.Add(s_ship, Built.Plan.Knobs!, Built.Plan.Gauges!, [], [], Built.Plan.Glows, Built.Plan.Moves, Built.Plan.Plumes);
         _ship = new SimShip { Knobs = signals.Knobs, Gauges = signals.Gauges };
         _ship.Begin(new ShipStep { Ship = s_ship.Value });
         _systems = new FlyingShip(Built);

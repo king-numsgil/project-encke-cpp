@@ -22,7 +22,7 @@
         { "op": "capture", "file": "armrest_on.png" },
 
         // The right armrest: the displays' own switch, which waits for the avionics.
-        { "op": "look", "left": -46.7, "up": -52.3 },
+        { "op": "look", "left": -45.0, "up": -51.5 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "action", "action": "zoom", "value": [0], "frames": 20 },
@@ -35,7 +35,7 @@
 
         // And the dome's over it.
         { "op": "action", "action": "zoom", "frames": 20, "hold": true },
-        { "op": "look", "left": -44.3, "up": -51.1 },
+        { "op": "look", "left": -43.9, "up": -50.9 },
         { "op": "wait" },
         { "op": "action", "action": "press" },
         { "op": "capture", "file": "armrest_right.png" },

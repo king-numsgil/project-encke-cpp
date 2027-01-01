@@ -1,6 +1,7 @@
 using Encke.Base.Cooling;
 using Encke.Base.Drive;
 using Encke.Base.Flight;
+using Encke.Base.Hull;
 using Encke.Base.Ports;
 using Encke.Base.Power;
 
@@ -16,9 +17,10 @@ namespace Encke.Base.Shipbuilding;
 /// <param name="Tanks">What that and the candles burn, or null for a ship without either.</param>
 /// <param name="Candles">Its landing engines, or null for one without.</param>
 /// <param name="Modules">What is in its slots, by their names.</param>
+/// <param name="Actuators">What moves its parts by a switch, by their gauges, or null for none.</param>
 public sealed record BuiltShip(
     ShipPlan Plan, ShipPorts Ports, FlightLimits? Limits, PowerFile? Power, CoolingFile? Cooling = null, TorchFile? Torch = null, TanksFile? Tanks = null,
-    CandlesFile? Candles = null, OrderedDictionary<string, string>? Modules = null)
+    CandlesFile? Candles = null, OrderedDictionary<string, string>? Modules = null, OrderedDictionary<string, ActuatorFile>? Actuators = null)
 {
     /// <summary>What the banks must keep between them to light the torch that is fitted, in joules, or 0 without one.</summary>
     public double RelightReserve => Torch?.LightEnergy ?? 0;
@@ -96,6 +98,9 @@ public sealed class Shipyard(ModContext mod)
         List<KnobPlan> knobs = [.. (ship.Knobs ?? []).Select(k => PlanOf(k.Key, k.Value))];
         List<ShipGlowPlan> glows = [.. (ship.Glows ?? []).Select(g => PlanOf(g.Value, Model($"the glow \"{g.Key}\"", g.Value.Model)))];
 
+        List<ShipMovePlan> moves = [.. (ship.Moves ?? []).SelectMany(m => PlansOf(shipName, m.Key, m.Value, Model($"the move \"{m.Key}\"", m.Value.Model)))];
+        var plumes = new List<ShipPlumePlan>();
+
         // Each module, in the order of the ship's slots.
         var fitted = new Fitted { Mass = ship.Mass };
         if (ship.Cooling is not null)
@@ -131,11 +136,11 @@ public sealed class Shipyard(ModContext mod)
             AddPorts(fitted.Ports, moduleName, module.Ports, ship, knobs);
             fitted.Gauges.AddRange(module.Gauges ?? []);
 
-            // A module's glow is in a model of its own, or else in one of the ship's.
-            foreach ((string name, GlowFile glow) in module.Glows ?? [])
-            {
-                glows.Add(PlanOf(glow, own.TryGetValue(glow.Model, out int place) ? place : PlaceOf(moduleName, $"the glow \"{name}\"", glow.Model, places)));
-            }
+            // What glows or moves is in a model of the module's own, or else in one of the ship's.
+            int Either(string what, string model) => own.TryGetValue(model, out int place) ? place : PlaceOf(moduleName, what, model, places);
+            glows.AddRange((module.Glows ?? []).Select(g => PlanOf(g.Value, Either($"the glow \"{g.Key}\"", g.Value.Model))));
+            moves.AddRange((module.Moves ?? []).SelectMany(m => PlansOf(moduleName, m.Key, m.Value, Either($"the move \"{m.Key}\"", m.Value.Model))));
+            plumes.AddRange((module.Plumes ?? []).Values.Select(p => PlanOf(p, slot.At)));
         }
 
         CheckSystems(shipName, ship, fitted, knobs);
@@ -149,11 +154,29 @@ public sealed class Shipyard(ModContext mod)
         [
             .. ship.Power is null ? [] : PowerNames.Gauges, .. ship.Cooling is null ? [] : CoolingNames.Gauges, .. ship.Tanks is null ? [] : TankNames.Gauges,
             .. fitted.Torch is null ? [] : TorchNames.Gauges, .. fitted.Candles is null ? [] : CandleNames.Gauges, .. fitted.Ports.Gauges,
-            .. ship.Gauges ?? [], .. fitted.Gauges,
+            .. fitted.Engines is null ? [] : PilotControls.Gauges, .. (ship.Actuators ?? []).Keys, .. ship.Gauges ?? [], .. fitted.Gauges,
         ];
+        if (ship.Actuators is { } actuators)
+        {
+            In(shipName, () => Actuators.Check(actuators, knobs, gauges));
+        }
         return new BuiltShip(
-            new ShipPlan(fitted.Mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows),
-            fitted.Ports, fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File, fit.Modules);
+            new ShipPlan(fitted.Mass, ship.Luminance, models, ship.PilotEye, ship.Sensor, lights, displays, domes, knobs, pilot, gauges, glows, moves, plumes),
+            fitted.Ports, fitted.Engines?.File.For(fitted.Mass), ship.Power, ship.Cooling, fitted.Torch?.File, ship.Tanks, fitted.Candles?.File, fit.Modules,
+            ship.Actuators);
+    }
+
+    // Has a check name the file that what it finds is in.
+    private static void In(string file, Action check)
+    {
+        try
+        {
+            check();
+        }
+        catch (InvalidDataException e)
+        {
+            throw new InvalidDataException($"{file}: {e.Message}", e);
+        }
     }
 
     private bool StillFits(ShipFile ship, string slot, string module)
@@ -195,6 +218,23 @@ public sealed class Shipyard(ModContext mod)
     private static KnobPlan PlanOf(string name, KnobFile knob) => new(name, knob.Label, knob.Positions, knob.Start);
 
     private static ShipGlowPlan PlanOf(GlowFile glow, int model) => new(model, glow.Material, glow.Gauges, glow.Luminance, glow.Marker);
+
+    private static ShipPlumePlan PlanOf(PlumeFile plume, Vec3 at) =>
+        new(at + plume.At, plume.Along, plume.Radius, plume.Length, plume.Luminance, plume.Light, plume.Strength, plume.Neon, plume.Pulses);
+
+    // One for each of its parts.
+    private static IEnumerable<ShipMovePlan> PlansOf(string file, string name, MoveFile move, int model)
+    {
+        if (move.When.Length != 2 || move.To.Length != 2)
+        {
+            throw new InvalidDataException($"{file}: the move \"{name}\" needs two numbers in \"when\", and two in \"to\"");
+        }
+        if (move.With is { } with && with.Length != move.Parts.Length)
+        {
+            throw new InvalidDataException($"{file}: the move \"{name}\" has {move.Parts.Length} parts, and {with.Length} for them to go along with");
+        }
+        return move.Parts.Select((part, i) => new ShipMovePlan(model, part, move.Gauge, move.When[0], move.When[1], move.To[0], move.To[1], move.With?[i]));
+    }
 
     // A display, with what the modules bring to it: their tabs first, in the order of the
     // slots, so that one another mod patches in does not become the first.
@@ -288,17 +328,6 @@ public sealed class Shipyard(ModContext mod)
     // the ship's, and an engine's its module's.
     private static void CheckSystems(string shipName, ShipFile ship, Fitted fitted, List<KnobPlan> knobs)
     {
-        void In(string file, Action check)
-        {
-            try
-            {
-                check();
-            }
-            catch (InvalidDataException e)
-            {
-                throw new InvalidDataException($"{file}: {e.Message}", e);
-            }
-        }
         if (ship.Power is { } power)
         {
             In(shipName, () => PowerSystem.Check(power, knobs));

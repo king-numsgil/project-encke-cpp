@@ -39,6 +39,7 @@ namespace encke
         struct NodeExtras
         {
             bool      moving = false;   // a `joint`: a part that turns or slides
+            optional<NodeJoint> joint;  // that, with its `axis`
             NodeShape shape;            // a `physics` shape, never drawn
             optional<DomeScreen> dome;  // a `"screen": "seat_dome"`
             string screen;              // what `screen` names
@@ -90,6 +91,23 @@ namespace encke
             };
         }
 
+        // A `joint` of a kind that is known, about or along an `axis` such as "-Y".
+        // One without is a moving part all the same, that nothing can move.
+        optional<NodeJoint> read_joint(simdjson::dom::object const& extras)
+        {
+            std::string_view kind;
+            std::string_view axis;
+            if (extras["joint"].get(kind) != simdjson::SUCCESS || extras["axis"].get(axis) != simdjson::SUCCESS ||
+                (kind != "hinge" && kind != "slide") || axis.size() != 2 || (axis[0] != '+' && axis[0] != '-') ||
+                axis[1] < 'X' || axis[1] > 'Z')
+            {
+                return nullopt;
+            }
+            f64vec3 along{0.0};
+            along[static_cast<glm::length_t>(axis[1] - 'X')] = axis[0] == '+' ? 1.0 : -1.0;
+            return NodeJoint{.slides = kind == "slide", .axis = along};
+        }
+
         // Reads the extras of every node that has them, by node index.
         // `user` is a vector<NodeExtras>, grown to the nodes as they are met.
         void read_node_extras(simdjson::dom::object* extras, std::size_t index, fastgltf::Category category,
@@ -108,6 +126,7 @@ namespace encke
 
             simdjson::dom::element joint;
             out.moving = (*extras)["joint"].get(joint) == simdjson::SUCCESS;
+            out.joint  = read_joint(*extras);
             read_dome(*extras, index, out);
 
             std::string_view screen;
@@ -858,6 +877,7 @@ namespace encke
             if (source_index < extras.size())
             {
                 node.moving = extras[source_index].moving;
+                node.joint  = extras[source_index].joint;
                 node.shape  = extras[source_index].shape;
                 node.dome   = extras[source_index].dome;
                 node.screen = extras[source_index].screen;

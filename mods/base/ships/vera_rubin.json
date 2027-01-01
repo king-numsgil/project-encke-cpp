@@ -121,6 +121,11 @@
         // Which engine the lever works, on a ship with a torch and candles both.
         "engine_lever":       { "label": "LEVER",      "positions": ["TORCH", "CANDLES"], "start": "TORCH" },
 
+        // What moves by "actuators", below.
+        "legs":               { "label": "LEGS",       "positions": ["STOWED", "OUT"], "start": "STOWED" },
+        "fins":               { "label": "FINS",       "positions": ["STOWED", "OUT"], "start": "STOWED" },
+        "pilot_recline":      { "label": "SEAT",       "positions": ["UP", "BACK"], "start": "UP" },
+
         "pilot_mfd_power":    { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
         "pilot_dome_power":   { "label": "DOME POWER", "positions": ["OFF", "ON"], "start": "OFF" },
         "copilot_mfd_power":  { "label": "MFD POWER",  "positions": ["OFF", "ON"], "start": "OFF" },
@@ -189,6 +194,48 @@
         "skin": { "model": "hull", "material": "VR_Skin_Hot", "gauges": ["hull_1", "hull_2", "hull_1", "hull_2"], "luminance": 10000 }
     },
 
+    // What moves her parts by a switch. Each has a gauge of its own name, which goes to 0
+    // with the knob in its first position and to 1 in the other, in "seconds", while all
+    // that is in "power" is on. The seat has a cell of its own, like the armrests.
+    "actuators": {
+        "legs_out":  { "knob": "legs", "seconds": 8, "power": ["avionics_live"] },
+        "fins_out":  { "knob": "fins", "seconds": 6, "power": ["avionics_live"] },
+        "seat_back": { "knob": "pilot_recline", "seconds": 4 }
+    },
+
+    // Parts of her models that move by a gauge, from her file's joints
+    // (models/vera-rubin/VERA_RUBIN.md, sections 9 and 10): "when" the gauge goes from one
+    // number to the other, each part goes from one place to the other, "to", in metres along
+    // its joint's axis or degrees about it, from how the model has it. She is modelled on her
+    // legs, so there 0 is out.
+    //
+    // A foot has its ankle alone, so it goes along "with" the strut that it is on, and turns
+    // once it is clear of the tail. A fin waits for its door.
+    //
+    // Nothing aboard or outside collides with a part where it has gone: to the ground, her
+    // legs are always out.
+    "moves": {
+        "legs_outer": { "model": "hull", "parts": ["Leg_1_Outer", "Leg_2_Outer", "Leg_3_Outer", "Leg_4_Outer"], "gauge": "legs_out", "when": [0, 1], "to": [-2.1, 0] },
+        "legs_inner": { "model": "hull", "parts": ["Leg_1_Inner", "Leg_2_Inner", "Leg_3_Inner", "Leg_4_Inner"], "gauge": "legs_out", "when": [0, 1], "to": [-4.07, 0] },
+        "legs_feet": {
+            "model": "hull",
+            "parts": ["Leg_1_Foot", "Leg_2_Foot", "Leg_3_Foot", "Leg_4_Foot"],
+            "with": ["Leg_1_Inner", "Leg_2_Inner", "Leg_3_Inner", "Leg_4_Inner"],
+            "gauge": "legs_out", "when": [0.3, 1], "to": [-10.69, 0]
+        },
+        "fin_doors": { "model": "hull", "parts": ["Fin_1_Door", "Fin_2_Door", "Fin_3_Door", "Fin_4_Door"], "gauge": "fins_out", "when": [0, 0.25], "to": [-0.5, 0] },
+        "fins":      { "model": "hull", "parts": ["Fin_1", "Fin_2", "Fin_3", "Fin_4"], "gauge": "fins_out", "when": [0.25, 1], "to": [-3, 0] },
+
+        // Back for a burn, the push comes from behind. The dome goes along, and the
+        // pilot's eyes go with that.
+        "pilot_couch": { "model": "pilot_seat", "parts": ["Seat_Couch", "Seat_Dome"], "gauge": "seat_back", "when": [0, 1], "to": [0, -64] },
+
+        // The game has these for every ship that flies: how her controls stand.
+        "pilot_stick":       { "model": "pilot_seat", "parts": ["Seat_Stick"], "gauge": "stick_pitch", "when": [-1, 1], "to": [-14, 14] },
+        "pilot_stick_sides": { "model": "pilot_seat", "parts": ["Seat_Stick_Gimbal"], "gauge": "stick_roll", "when": [-1, 1], "to": [-14, 14] },
+        "pilot_throttle":    { "model": "pilot_seat", "parts": ["Seat_Throttle"], "gauge": "throttle_lever", "when": [0, 1], "to": [0, 0.1] }
+    },
+
     // Gauges besides those of her power and cooling, by name: numbers that a mod's system
     // sets and pages read. For mods to add to.
     "gauges": [],
@@ -224,11 +271,12 @@
             "width": 0.28,
             "height": 0.2,
             "page": "base:power_panel",
-            "pages": ["base:power_panel", "base:cooling_panel"],
+            "pages": ["base:power_panel", "base:cooling_panel", "base:hull_panel"],
             "power": ["battery"],
             "knobs": [
                 "bank_1", "bank_2", "bank_3", "bank_4", "avionics_1", "avionics_2", "power_reset",
-                "loop_1", "loop_2", "pump_1", "pump_2", "pump_3", "pump_4", "cooling_reset"
+                "loop_1", "loop_2", "pump_1", "pump_2", "pump_3", "pump_4", "cooling_reset",
+                "legs", "fins"
             ]
         },
         "pilot_control_right": {
@@ -244,7 +292,7 @@
 
         // The throttle is on the left one, and so is which engine it works.
         "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "engine_lever"] },
-        "pilot_armrest_right":   { "model": "pilot_seat",   "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["pilot_dome_power", "pilot_mfd_power"] },
+        "pilot_armrest_right":   { "model": "pilot_seat",   "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["pilot_dome_power", "pilot_mfd_power", "pilot_recline"] },
         "copilot_armrest_left":  { "model": "copilot_seat", "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "engine_lever"] },
         "copilot_armrest_right": { "model": "copilot_seat", "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["copilot_dome_power", "copilot_mfd_power"] }
     },

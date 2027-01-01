@@ -62,7 +62,7 @@ public sealed class ShipbuildingTests : IDisposable
 
         // And 9.27 MN from the candles, whose nozzles each glow at a marker of the hot bay.
         Assert.Equal(9.27e6, ship.Candles!.Thrust(1, ship.Candles.AutoFlow(1)), 5000.0);
-        Assert.Equal([null, "Candle_A", "Candle_B", "Candle_C", "Candle_D"], ship.Plan.Glows!.Select(g => g.Marker));
+        Assert.Equal([null, "Torch", "Candle_A", "Candle_B", "Candle_C", "Candle_D"], ship.Plan.Glows!.Select(g => g.Marker));
         Assert.All(ship.Plan.Models, m => Assert.True(File.Exists(m.File)));
 
         // Her lamps are in the hot bay, under Engineering's floor.
@@ -118,6 +118,76 @@ public sealed class ShipbuildingTests : IDisposable
         if (complaint is null)
         {
             Assert.Equal(1, world.Bus.Client.GlowsOf(Add()).Length);
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.ThrowsAny<Exception>(() => { Add(); }).Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "model": "m", "parts": ["A", "B"], "gauge": "g", "when": [0, 2], "to": [1, 3] }""", null)]
+    [InlineData("""{ "model": "seat", "parts": ["A"], "gauge": "g", "when": [0, 1], "to": [0, 1] }""", null)]
+    [InlineData("""{ "model": "gone", "parts": ["A"], "gauge": "g", "when": [0, 1], "to": [0, 1] }""", "the move \"x\" is in \"gone\"")]
+    [InlineData("""{ "model": "m", "parts": ["A"], "gauge": "h", "when": [0, 1], "to": [0, 1] }""", "asks for the gauge \"h\"")]
+    [InlineData("""{ "model": "m", "parts": ["A"], "gauge": "g", "when": [1, 1], "to": [0, 1] }""", "which must go up")]
+    [InlineData("""{ "model": "m", "parts": ["A"], "gauge": "g", "when": [0], "to": [0, 1] }""", "needs two numbers in \"when\"")]
+    [InlineData("""{ "model": "m", "parts": ["A", "A"], "gauge": "g", "when": [0, 1], "to": [0, 1] }""", "is to move by two gauges")]
+    [InlineData("""{ "model": "m", "parts": ["A", "B"], "with": ["B"], "gauge": "g", "when": [0, 1], "to": [0, 1] }""", "has 2 parts, and 1")]
+    [InlineData("""{ "model": "m", "parts": ["A"], "with": ["B"], "gauge": "g", "when": [0, 1], "to": [0, 1] }""", "is to go along with \"B\"")]
+    public void APartMovesByAGauge(string move, string? complaint)
+    {
+        Put("m.gltf", "");
+        Put("ships/tug.json", $$"""
+            { "name": "Tug", "mass": 100, "luminance": 1, "slots": {}, "gauges": ["g"],
+              "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" },
+                          "seat": { "file": "m.gltf", "indoors": true, "collider": "none", "on": "m", "node": "Seat" } },
+              "moves": { "x": {{move}} } }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": {} }""");
+        var world = new SimWorld("space");
+        ShipId Add() => world.AddShip(
+            new Shipyard(Game(BaseFolder())).Build("tug:tug").Plan, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))));
+
+        if (complaint is null)
+        {
+            (ShipMovePlan plan, Gauge gauge) = world.Bus.Client.MovesOf(Add())[0];
+            Assert.Equal(("A", "g"), (plan.Part, gauge.Name));
+            double[] to = [plan.Start, plan.End];
+            Assert.Equal([to[0], (to[0] + to[1]) / 2, to[1]], new[] { -5, (plan.From + plan.To) / 2, 9 }.Select(plan.At));
+        }
+        else
+        {
+            Assert.Contains(complaint, Assert.ThrowsAny<Exception>(() => { Add(); }).Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("[0, -1, 0]", 1, "burn", null)]
+    [InlineData("[0, 0, 0]", 1, "burn", "a ship's plume")]
+    [InlineData("[0, -1, 0]", 0, "burn", "a ship's plume")]
+    [InlineData("[0, -1, 0]", 1, "brun", "asks for the gauge \"brun\"")]
+    public void APlumeGoesByGauges(string along, double radius, string strength, string? complaint)
+    {
+        Put("m.gltf", "");
+        Put("ships/tug.json", """
+            { "name": "Tug", "mass": 100, "luminance": 1, "slots": { "engine": { "fits": "engine", "at": [0, 2, 0] } },
+              "models": { "m": { "file": "m.gltf", "indoors": false, "collider": "none" } } }
+            """);
+        Put("modules/engine.json", $$"""
+            { "name": "Engine", "fits": "engine", "mass": 0, "gauges": ["burn"],
+              "plumes": { "p": { "at": [1, 0, 0], "along": {{along}}, "radius": {{radius}}, "length": 9, "luminance": 1, "light": 0, "strength": "{{strength}}" } } }
+            """);
+        Put("loadouts/tug.json", """{ "ship": "tug:tug", "modules": { "engine": "tug:engine" } }""");
+        ShipPlan plan = new Shipyard(Game(BaseFolder())).Build("tug:tug").Plan;
+        Assert.Equal(new Vec3(1, 2, 0), plan.Plumes![0].At);
+        var world = new SimWorld("space");
+        ShipId Add() => world.AddShip(plan, new ShipState(PlayerId.None, new Pose(default, new Quat(1, 0, 0, 0))));
+
+        if (complaint is null)
+        {
+            ShipSignals.PlumeGauges gauges = world.Bus.Client.PlumesOf(Add())[0];
+            Assert.Equal(("burn", null, null), (gauges.Strength.Name, gauges.Neon, gauges.Pulses));
         }
         else
         {

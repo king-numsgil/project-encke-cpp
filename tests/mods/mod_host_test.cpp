@@ -137,6 +137,7 @@ namespace encke::mods
             array<wire::DisplayFrame, kDisplays.size()> displays{};
             array<u8, 2>                                domes{};   // the pilot's and the copilot's
             array<f32, 4>                              skin{};    // the hull's quarters, kelvin
+            array<f32vec3, 6>                          plumes{};  // the torch's, the candles' and a mod's
             bool                                       drawn = false;
 
             Frame(ModHost const& host, f64 speed)
@@ -151,6 +152,10 @@ namespace encke::mods
                                         .domes_lit     = domes.data(),
                                         .glows         = skin.data(),
                                         .glow_count    = 1,
+                                        .move_count    = 0,
+                                        .moves         = nullptr,
+                                        .plumes        = &plumes[0].x,
+                                        .plume_count   = static_cast<i32>(plumes.size()),
                 });
             }
 
@@ -409,16 +414,16 @@ namespace encke::mods
         CHECK(cold.domes == array<u8, 2>{{0, 0}});
         CHECK_FALSE(cold.displays[4].lit);
 
-        // The displays' own switch, on the right of the right armrest's lower
+        // The displays' own switch, on the right of the right armrest's middle
         // row, then the battery's in the left one's upper, which lights the
         // power panel. Pointing alone changes nothing.
         Flown flown;
         flown.pointed = 6;
-        flown.at      = f32vec2{490.0f, 160.0f};
+        flown.at      = f32vec2{490.0f, 116.0f};
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
         flown.presses = 1;
-        flown.at.y    = 415.0f;
+        flown.at.y    = 287.0f;
         REQUIRE(flown.input(host));
         REQUIRE(flown.step(host));
         CHECK_FALSE(Frame{host, 0.0}.displays[1].lit);
@@ -528,8 +533,8 @@ namespace encke::mods
         REQUIRE(half_second());
         CHECK(alpha() == 255);
 
-        // And by one on its panel page, which has the third tab of the ship's
-        // control panel, after the power's and the cooling's.
+        // And by one on its panel page, which has the fourth tab of the ship's
+        // control panel, after the power's, the cooling's and the hull's.
         CHECK(Frame{host, 5.0}.text(4).contains("AVIONICS"));
         flown.pointed = 4;
         flown.at      = f32vec2{600.0f, 490.0f};
@@ -749,6 +754,7 @@ namespace encke::mods
         CHECK_FALSE(Frame{host, 0.0}.text(4).contains("DRAW-"));
         REQUIRE(flown.run(host, 2 * 60));
         CHECK(page().contains("RUNNING"));
+        CHECK(Frame{host, 0.0}.plumes[5] == f32vec3{1.0f, 0.0f, 0.0f});
         CHECK(page().contains("2.0 MW"));
         CHECK(Frame{host, 0.0}.text(4).contains("NO LIMIT"));
         // It gives more than she takes.

@@ -17,9 +17,10 @@ namespace Encke.Base.Drive;
 /// <param name="Field">The nozzle's magnetic field.</param>
 /// <param name="Drivers">The lasers that burst the pellets.</param>
 /// <param name="Heat">What it leaves in the ship while it burns.</param>
+/// <param name="Bell">How hot its bell gets, or none for one that stays cold to look at.</param>
 public sealed record TorchFile(
     double Pellet, double Exhaust, double Rate, double BoostRate, double PulseEnergy, int LightPulses, double TapSpare,
-    double AutoG, WarmUpFile Field, WarmUpFile Drivers, TorchHeatFile Heat)
+    double AutoG, WarmUpFile Field, WarmUpFile Drivers, TorchHeatFile Heat, BellFile? Bell = null)
 {
     /// <summary>What lighting it takes from the banks, in joules.</summary>
     public double LightEnergy => LightPulses * PulseEnergy;
@@ -57,6 +58,12 @@ public sealed record WarmUpFile(double Seconds, double CoolSeconds, double Power
 /// <param name="PulseHeat">What each pulse leaves behind.</param>
 /// <param name="SteadyHeat">What comes on top while it burns at all, in watts.</param>
 public sealed record TorchHeatFile(double PulseHeat, double SteadyHeat);
+
+/// <summary>How a torch's bell heats up, which is for its glow alone: what it radiates away never comes into the ship.</summary>
+/// <param name="Hot">What it settles at with the lever full, in kelvin. It goes with the fourth root of the rate.</param>
+/// <param name="HeatSeconds">How long all but 1/e of the way to that takes.</param>
+/// <param name="CoolSeconds">The same back down, once the torch is out.</param>
+public sealed record BellFile(double Hot, double HeatSeconds, double CoolSeconds);
 
 /// <summary>What a torch burns.</summary>
 /// <param name="Neon">What thickens the exhaust. The candles burn it too.</param>

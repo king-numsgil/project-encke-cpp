@@ -153,7 +153,7 @@ and order still holds.
 - No part blocks another. The cargo door's upper leaf has to open first and close
   last because of a sealing lip, which is a rule someone has to code.
 - An airlock's two doors never need to be open together to pass through.
-- **Engine:** moving parts are drawn, but do not move and do not collide aboard.
+- **Engine:** moving parts move to look at, and do not collide aboard.
 
 ## Colliders and volumes
 

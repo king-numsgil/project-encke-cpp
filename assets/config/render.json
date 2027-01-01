@@ -95,6 +95,19 @@
         "shadow_reach": 0.6
     },
 
+    // Made-up stars (shaders/lib/stars.slang), in display values, whatever the
+    // exposure: a real one is far too faint to see beside a sunlit ship. They go out
+    // where the sky itself is bright.
+    "stars": {
+        // The faintest star's middle, linear, 1 being white; the brightest are up to
+        // 40 times that. 0 for none.
+        "brightness": 0.05,
+        // How much of the sky has stars, 0 to about 1: at 0.5 there are some 8000.
+        "density": 0.5,
+        // Pixels, from the middle to where one is at 0.6 of its brightness.
+        "radius": 0.65
+    },
+
     "taa": {
         // The jitter cycles through this many Halton (2, 3) points, and a
         // capture waits this many frames after discarding the history, one

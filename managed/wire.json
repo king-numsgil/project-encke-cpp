@@ -192,6 +192,33 @@
             ]
         },
         {
+            "name": "ShipMove",
+            "doc": "A part of one of a ship's models that moves, along or about the joint its file gives it.",
+            "fields": [
+                { "name": "part", "type": "utf8 const*", "doc": "The node's name in that model's file. Not terminated; read during the call." },
+                { "name": "part_length", "type": "i32", "doc": "In bytes." },
+                { "name": "model", "type": "i32", "doc": "Which of the ship's models it is in, by its place in the list." },
+                { "name": "carrier", "type": "utf8 const*", "doc": "Another part that moves, beside it in the file, that it goes along with. As part." },
+                { "name": "carrier_length", "type": "i32", "doc": "In bytes. 0 for none." }
+            ]
+        },
+        {
+            "name": "ShipPlume",
+            "doc": "Where an engine of a ship blows out gas that glows, and the light of that.",
+            "fields": [
+                { "name": "x", "type": "f64", "doc": "The middle of the nozzle's end, in the ship's frame, metres." },
+                { "name": "y", "type": "f64", "doc": "See x." },
+                { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "along_x", "type": "f64", "doc": "The direction it blows in. Any length but 0." },
+                { "name": "along_y", "type": "f64", "doc": "See along_x." },
+                { "name": "along_z", "type": "f64", "doc": "See along_x." },
+                { "name": "radius", "type": "f32", "doc": "The nozzle's, metres." },
+                { "name": "length", "type": "f32", "doc": "The plume's at a strength of 1, metres." },
+                { "name": "luminance", "type": "f32", "doc": "cd/m^2 at a strength of 1." },
+                { "name": "light", "type": "f32", "doc": "Candela at a strength of 1, on what is not indoors." }
+            ]
+        },
+        {
             "name": "Viewpoint",
             "doc": "Where something looks from, in the ship's frame.",
             "fields": [
@@ -240,7 +267,11 @@
                 { "name": "dome_count", "type": "i32", "doc": "How many." },
                 { "name": "pilot_model", "type": "i32", "doc": "The model that is the pilot's seat, whose displays they can touch, or -1." },
                 { "name": "glows", "type": "ShipGlow const*", "doc": "Its materials that glow, or null for none." },
-                { "name": "glow_count", "type": "i32", "doc": "How many." }
+                { "name": "glow_count", "type": "i32", "doc": "How many." },
+                { "name": "move_count", "type": "i32", "doc": "How many parts that move." },
+                { "name": "moves", "type": "ShipMove const*", "doc": "Its parts that move, or null for none." },
+                { "name": "plumes", "type": "ShipPlume const*", "doc": "Its engines' plumes, or null for none." },
+                { "name": "plume_count", "type": "i32", "doc": "How many." }
             ]
         },
         {
@@ -417,7 +448,11 @@
                 { "name": "dome_count", "type": "i32", "doc": "How many domes." },
                 { "name": "domes_lit", "type": "u8*", "doc": "One for each ShipDome of the ship, in their order: 1 if it has power and 0 if not, filled in by .NET." },
                 { "name": "glows", "type": "f32*", "doc": "Four for each ShipGlow of the ship, in their order: kelvin, of the quarters about its +Y at +X -Z, -X -Z, -X +Z and +X +Z, filled in by .NET." },
-                { "name": "glow_count", "type": "i32", "doc": "How many ShipGlows." }
+                { "name": "glow_count", "type": "i32", "doc": "How many ShipGlows." },
+                { "name": "move_count", "type": "i32", "doc": "How many ShipMoves." },
+                { "name": "moves", "type": "f32*", "doc": "One for each ShipMove of the ship, in their order: metres or degrees from how it was modelled, filled in by .NET." },
+                { "name": "plumes", "type": "f32*", "doc": "Three for each ShipPlume of the ship, in their order: its strength, 0 for none; how much of its colour is neon's, 0 to 1; and its pulses a second, 0 for a steady one. Filled in by .NET." },
+                { "name": "plume_count", "type": "i32", "doc": "How many ShipPlumes." }
             ]
         }
     ],

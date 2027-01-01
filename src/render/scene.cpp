@@ -10,6 +10,7 @@
 #include "terrain/ground_probe.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 // What every scene is made with: placing things, and the update. The builders
@@ -202,6 +203,15 @@ namespace encke
         registry.view<Transform, Spin const>().each([seconds](Transform& transform, Spin const& spin) {
             transform.rotation = spin.base * glm::angleAxis(seconds * spin.rate, glm::normalize(spin.axis));
         });
+
+        // Pinned, the clock stands still, and so do the puffs in a plume.
+        f64 const passed = seconds - last_seconds_.value_or(seconds);
+        last_seconds_    = seconds;
+        for (auto const [entity, plume] : registry.view<Plume>().each())
+        {
+            f64 const phase = static_cast<f64>(plume.phase) + passed * static_cast<f64>(plume.pulses);
+            plume.phase     = static_cast<f32>(phase - std::floor(phase));
+        }
 
         // Last frame's transforms, for motion vectors, are the renderer's to
         // keep, the camera's included.

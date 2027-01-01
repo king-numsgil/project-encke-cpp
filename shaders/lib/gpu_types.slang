@@ -51,6 +51,8 @@ public struct GpuFrame
                                      // planet: the share of its light to use, from ambient_main instead
     public float4   planet_shadow;   // x blur to each side, y how far off a caster gives that much (m)
     public uint4    ship_shadows;    // x shadow view of the sun's first map of a single ship, y how many
+    public float4x4 view_to_world;   // directions alone: rotation
+    public float4   stars;           // x a faint star's display value, y share of cells with one, z radius (px)
 };
 
 // One end of a debug line: view-space position, colour as sRGB bytes, red
@@ -105,6 +107,14 @@ public struct GpuLight
 };
 
 public static const uint kNoShadow = 0xFFFFFFFFu;
+
+public struct GpuPlume
+{
+    public float4 position_radius;     // view-space xyz of the nozzle's end, w its radius (m)
+    public float4 along_length;        // view-space unit direction it blows in, w how far (m)
+    public float4 radiance;            // linear rgb at the nozzle, w where its puffs are, 0 to 1
+    public float4 puffs;               // x how deep they are, 0 for a steady plume
+};
 
 public struct GpuShadowView
 {
@@ -170,7 +180,7 @@ public struct Push
     public uint gbuffer_depth;
     public uint hdr_storage;
     public uint hdr_sampled;
-    public uint pad0;              // keeps ui_transform 16-byte aligned
+    public uint plumes;            // GpuPlume per plume that burns
 
     public float exposure;
     public uint  debug_view;
@@ -200,8 +210,9 @@ public struct Push
 };
 
 // Byte strides must match sizeof() on the C++ side.
-public static const uint kFrameStride      = 640;
+public static const uint kFrameStride      = 720;
 public static const uint kLightStride      = 64;
+public static const uint kPlumeStride      = 64;
 public static const uint kShadowViewStride = 96;
 public static const uint kObjectStride     = 400;
 public static const uint kTerrainVertexStride = 20;

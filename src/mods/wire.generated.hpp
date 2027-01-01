@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x00e0d22452a34e61;
+    inline constexpr u64 kVersion = 0x856124b510b5ede6;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -19,6 +19,8 @@ namespace encke::mods::wire
     struct ShipDisplay;
     struct ShipDome;
     struct ShipGlow;
+    struct ShipMove;
+    struct ShipPlume;
     struct Viewpoint;
     struct ShipSpawn;
     struct GroundPose;
@@ -376,6 +378,63 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipGlow, marker_length) == 24);
     static_assert(offsetof(ShipGlow, luminance) == 28);
 
+    // A part of one of a ship's models that moves, along or about the joint its file gives it.
+    struct ShipMove
+    {
+        // The node's name in that model's file. Not terminated; read during the call.
+        char const* part;
+        // In bytes.
+        i32 part_length;
+        // Which of the ship's models it is in, by its place in the list.
+        i32 model;
+        // Another part that moves, beside it in the file, that it goes along with. As part.
+        char const* carrier;
+        // In bytes. 0 for none.
+        i32 carrier_length;
+    };
+    static_assert(sizeof(ShipMove) == 32);
+    static_assert(offsetof(ShipMove, part) == 0);
+    static_assert(offsetof(ShipMove, part_length) == 8);
+    static_assert(offsetof(ShipMove, model) == 12);
+    static_assert(offsetof(ShipMove, carrier) == 16);
+    static_assert(offsetof(ShipMove, carrier_length) == 24);
+
+    // Where an engine of a ship blows out gas that glows, and the light of that.
+    struct ShipPlume
+    {
+        // The middle of the nozzle's end, in the ship's frame, metres.
+        f64 x;
+        // See x.
+        f64 y;
+        // See x.
+        f64 z;
+        // The direction it blows in. Any length but 0.
+        f64 along_x;
+        // See along_x.
+        f64 along_y;
+        // See along_x.
+        f64 along_z;
+        // The nozzle's, metres.
+        f32 radius;
+        // The plume's at a strength of 1, metres.
+        f32 length;
+        // cd/m^2 at a strength of 1.
+        f32 luminance;
+        // Candela at a strength of 1, on what is not indoors.
+        f32 light;
+    };
+    static_assert(sizeof(ShipPlume) == 64);
+    static_assert(offsetof(ShipPlume, x) == 0);
+    static_assert(offsetof(ShipPlume, y) == 8);
+    static_assert(offsetof(ShipPlume, z) == 16);
+    static_assert(offsetof(ShipPlume, along_x) == 24);
+    static_assert(offsetof(ShipPlume, along_y) == 32);
+    static_assert(offsetof(ShipPlume, along_z) == 40);
+    static_assert(offsetof(ShipPlume, radius) == 48);
+    static_assert(offsetof(ShipPlume, length) == 52);
+    static_assert(offsetof(ShipPlume, luminance) == 56);
+    static_assert(offsetof(ShipPlume, light) == 60);
+
     // Where something looks from, in the ship's frame.
     struct Viewpoint
     {
@@ -476,8 +535,16 @@ namespace encke::mods::wire
         ShipGlow const* glows;
         // How many.
         i32 glow_count;
+        // How many parts that move.
+        i32 move_count;
+        // Its parts that move, or null for none.
+        ShipMove const* moves;
+        // Its engines' plumes, or null for none.
+        ShipPlume const* plumes;
+        // How many.
+        i32 plume_count;
     };
-    static_assert(sizeof(ShipSpawn) == 216);
+    static_assert(sizeof(ShipSpawn) == 240);
     static_assert(offsetof(ShipSpawn, id) == 0);
     static_assert(offsetof(ShipSpawn, owner) == 4);
     static_assert(offsetof(ShipSpawn, flown) == 8);
@@ -509,6 +576,10 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipSpawn, pilot_model) == 196);
     static_assert(offsetof(ShipSpawn, glows) == 200);
     static_assert(offsetof(ShipSpawn, glow_count) == 208);
+    static_assert(offsetof(ShipSpawn, move_count) == 212);
+    static_assert(offsetof(ShipSpawn, moves) == 216);
+    static_assert(offsetof(ShipSpawn, plumes) == 224);
+    static_assert(offsetof(ShipSpawn, plume_count) == 232);
 
     // A place on the ground of a scene that has one.
     struct GroundPose
@@ -895,8 +966,19 @@ namespace encke::mods::wire
         f32* glows;
         // How many ShipGlows.
         i32 glow_count;
+        // How many ShipMoves.
+        i32 move_count;
+        // One for each ShipMove of the ship, in their order: metres or degrees from how it was
+        // modelled, filled in by .NET.
+        f32* moves;
+        // Three for each ShipPlume of the ship, in their order: its strength, 0 for none; how much
+        // of its colour is neon's, 0 to 1; and its pulses a second, 0 for a steady one. Filled in
+        // by .NET.
+        f32* plumes;
+        // How many ShipPlumes.
+        i32 plume_count;
     };
-    static_assert(sizeof(ClientFrame) == 56);
+    static_assert(sizeof(ClientFrame) == 80);
     static_assert(offsetof(ClientFrame, live) == 0);
     static_assert(offsetof(ClientFrame, held) == 8);
     static_assert(offsetof(ClientFrame, displays) == 16);
@@ -905,6 +987,10 @@ namespace encke::mods::wire
     static_assert(offsetof(ClientFrame, domes_lit) == 32);
     static_assert(offsetof(ClientFrame, glows) == 40);
     static_assert(offsetof(ClientFrame, glow_count) == 48);
+    static_assert(offsetof(ClientFrame, move_count) == 52);
+    static_assert(offsetof(ClientFrame, moves) == 56);
+    static_assert(offsetof(ClientFrame, plumes) == 64);
+    static_assert(offsetof(ClientFrame, plume_count) == 72);
 
     // What .NET may call in the engine. Main thread only unless a function says otherwise.
     struct EngineApi

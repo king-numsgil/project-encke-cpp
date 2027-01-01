@@ -8,6 +8,8 @@
 import lib.bindless;
 import lib.cas;
 import lib.gpu_types;
+import lib.screen;
+import lib.stars;
 
 struct VertexOut
 {
@@ -108,6 +110,22 @@ float3 display_at(int2 texel, float exposure, int2 size)
     }
 }
 
+// The stars over what the display shows where nothing was drawn: gone by a sky a
+// twentieth as bright as white, a day's or a planet's edge.
+float3 with_stars(float3 shown, float2 fragment, GpuFrame frame)
+{
+    float depth = g_textures[NonUniformResourceIndex(push.gbuffer_depth)].Load(int3(int2(fragment), 0)).r;
+    float dark  = saturate(1.0f - max(shown.r, max(shown.g, shown.b)) * 20.0f);
+    if (depth > 0.0f || dark <= 0.0f || frame.stars.x <= 0.0f)
+    {
+        return shown;
+    }
+    // Not by view_at, which allows for TAA's jitter: the resolved image has none.
+    float2 ndc  = fragment_to_ndc(fragment, frame.screen.xy);
+    float3 view = float3(ndc.x / frame.projection[0][0], ndc.y / frame.projection[1][1], -1.0f);
+    return saturate(shown + dark * dark * stars_at(fragment, view, frame));
+}
+
 [shader("fragment")]
 float4 fragment_main(VertexOut input) : SV_Target
 {
@@ -129,7 +147,7 @@ float4 fragment_main(VertexOut input) : SV_Target
     float3 centre = display_at(texel, exposure, size);
     if (frame.post.x <= 0.0f)
     {
-        return float4(centre, 1.0f);
+        return float4(with_stars(centre, input.position.xy, frame), 1.0f);
     }
 
     // CAS on display values, which it needs in [0, 1]: each neighbour runs
@@ -142,5 +160,5 @@ float4 fragment_main(VertexOut input) : SV_Target
     float3 g = display_at(texel + int2(-1, 1), exposure, size);
     float3 h = display_at(texel + int2(0, 1), exposure, size);
     float3 i = display_at(texel + int2(1, 1), exposure, size);
-    return float4(cas(a, b, c, d, centre, f, g, h, i, frame.post.x), 1.0f);
+    return float4(with_stars(cas(a, b, c, d, centre, f, g, h, i, frame.post.x), input.position.xy, frame), 1.0f);
 }

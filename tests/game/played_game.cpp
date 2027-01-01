@@ -90,6 +90,7 @@ namespace encke
         {
             input_.inject(input::ActionId{action}, value);
         }
+        seat_.move(game_.scene.pilot_eye);
         seat_.place(registry.get<Transform>(game_.scene.camera), registry.get<Camera>(game_.scene.camera));
 
         // As the last frame left the view, which is what the pilot saw.

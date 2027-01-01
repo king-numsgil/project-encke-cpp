@@ -52,6 +52,14 @@ namespace encke
         f64 elevation_high = 0.0;
     };
 
+    // How a part moves, from its node's glTF extras: a `joint` that is a
+    // "hinge" or a "slide", and an `axis` such as "-Y", in the node's own space.
+    struct NodeJoint
+    {
+        bool    slides = false;       // along the axis, metres; else about it, by the right hand
+        f64vec3 axis{0.0, 1.0, 0.0};
+    };
+
     // A loaded model: its node tree, and each node's mesh as parts that are
     // one mesh asset and one material asset each. The AssetManager makes it
     // from a glTF; Scene::spawn instances it.
@@ -97,6 +105,9 @@ namespace encke
         // `joint` in its glTF extras. It is modelled in one pose, so a static
         // collider would hold it there.
         bool moving = false;
+
+        // Its joint, if its extras say enough of it to move it by.
+        optional<NodeJoint> joint;
 
         NodeShape shape;
 
