@@ -1,0 +1,16 @@
+// The wall of the commons, lit by the battery alone: across the room, and from as near as
+// people stand. Its galaxy goes by the planets' clock, which a scenario holds at 0.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false },
+    "steps": [
+        { "op": "camera", "position": [-1.2, 22.7, -1.2], "target": [3.77, 22.4, 0.1], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "dark.png" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "settle" },
+        { "op": "capture", "file": "room.png" },
+        { "op": "camera", "position": [2.1, 22.5, 0], "target": [3.77, 22.447, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "near.png" }
+    ]
+}

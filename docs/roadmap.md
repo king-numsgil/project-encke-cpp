@@ -372,7 +372,10 @@ somewhere to go, is now 8 and 9.
     - the commons wall as the first of the screens, in the ship's own brand, with room in the
       image for those in view. The brand is **Dark Halo**, by decision: near-black with violet
       and coral, and a bright disc in a halo that can barely be seen, for the dark matter that
-      Vera Rubin found the signs of. The guide's lounge page tries it, in Sora.
+      Vera Rubin found the signs of. The guide's lounge page tries it, in Sora. *The wall is lit,
+      with a screensaver, a turning galaxy; see `docs/instruments.md`. What it is for, and
+      touching it, are to come;*
+    - the other decks' screens, which want room in the image by what the player is near.
 11. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.
 12. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
 13. **Multiplayer.** Hosting and joining, crews, leaving and returning.

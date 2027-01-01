@@ -36,6 +36,10 @@ public sealed class BaseClientMod : IClientMod
         displays.RegisterPanel("hull_panel", new HullPanelPage(), label: "HULL");
         displays.RegisterPanel("torch_panel", new TorchPanelPage(), label: "TORCH");
         displays.RegisterPanel("candle_panel", new CandlePanelPage(), label: "CANDLES");
+
+        // The wall of the commons counts as a panel, one without knobs, so that it has
+        // no tabs and its page is not among the cockpit's.
+        displays.RegisterPanel("commons", new CommonsPage(displays.LoadFont("fonts/Sora-SemiBold.ttf"), displays.LoadImage("images/glow.png")));
     }
 
     /// <inheritdoc/>

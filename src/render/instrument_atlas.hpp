@@ -22,9 +22,10 @@ namespace encke::instruments
     };
 
     // Room for the dome, four rows of displays, three of which the Vera Rubin's
-    // eight fill and one of which is her control panels', and one of small panels.
+    // eight fill and one of which is her control panels', one of small panels, and
+    // one for a large screen, her commons' wall.
     inline constexpr u32 kAtlasWidth  = 2048;
-    inline constexpr u32 kAtlasHeight = 3328;
+    inline constexpr u32 kAtlasHeight = 4352;
 
     inline constexpr VkFormat kAtlasFormat = VK_FORMAT_R8G8B8A8_SRGB;
 
@@ -32,10 +33,18 @@ namespace encke::instruments
     inline constexpr Region kDome{0, 0, 2048, 1024};
 
     // Every display is this high, whatever it measures, but one lower than
-    // kSmallPanel metres, such as an armrest's switches, which has half.
+    // kSmallPanel metres, such as an armrest's switches, which has half, and one
+    // higher than kLargeScreen, which people stand in front of, and has twice that.
     inline constexpr u32 kDisplayTexels = 512;
     inline constexpr u32 kPanelTexels   = 256;
+    inline constexpr u32 kScreenTexels  = 1024;
     inline constexpr f32 kSmallPanel    = 0.1f;
+    inline constexpr f32 kLargeScreen   = 0.75f;
+
+    inline constexpr u32 texels_of(f32 height)
+    {
+        return height < kSmallPanel ? kPanelTexels : height > kLargeScreen ? kScreenTexels : kDisplayTexels;
+    }
 
     // Regions for displays of `sizes`, metres across and up: in rows under the
     // dome, in order, each row of one height. Nullopt for each there is no room
@@ -48,7 +57,7 @@ namespace encke::instruments
         u32                      row = 0;   // its height, once something is in it
         for (f32vec2 const& size : sizes)
         {
-            u32 const texels = size.y < kSmallPanel ? kPanelTexels : kDisplayTexels;
+            u32 const texels = texels_of(size.y);
 
             // In f32 until it is known to fit: a sliver of a display could be
             // wider than any u32.

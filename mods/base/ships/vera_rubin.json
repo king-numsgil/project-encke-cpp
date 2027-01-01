@@ -294,7 +294,10 @@
         "pilot_armrest_left":    { "model": "pilot_seat",   "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "engine_lever"] },
         "pilot_armrest_right":   { "model": "pilot_seat",   "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["pilot_dome_power", "pilot_mfd_power", "pilot_recline"] },
         "copilot_armrest_left":  { "model": "copilot_seat", "screen": "seat_l_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["battery", "engine_lever"] },
-        "copilot_armrest_right": { "model": "copilot_seat", "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["copilot_dome_power", "copilot_mfd_power"] }
+        "copilot_armrest_right": { "model": "copilot_seat", "screen": "seat_r_controls", "width": 0.074, "height": 0.058, "page": "base:switches", "knobs": ["copilot_dome_power", "copilot_mfd_power"] },
+
+        // The large screen in the commons. A panel without knobs, so that it has no tabs.
+        "commons_wall": { "model": "commons", "screen": "commons_wall", "width": 2.0, "height": 1.125, "page": "base:commons", "power": ["battery"], "knobs": [] }
     },
 
     "domes": {

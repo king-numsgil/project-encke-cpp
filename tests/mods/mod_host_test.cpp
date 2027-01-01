@@ -440,9 +440,10 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "game"));
         REQUIRE(Flown::begin(host));
-        REQUIRE(g_images.size() == 1);
-        CHECK(std::filesystem::path{g_images[0]}.filename() == "patch.png");
-        CHECK(std::filesystem::exists(g_images[0]));
+        // After the game's own.
+        REQUIRE(g_images.size() == 2);
+        CHECK(std::filesystem::path{g_images[1]}.filename() == "patch.png");
+        CHECK(std::filesystem::exists(g_images[1]));
 
         Flown flown;
         REQUIRE(flown.power(host));
@@ -456,7 +457,7 @@ namespace encke::mods
         CHECK(commands[0].kind == wire::DrawKind::Rectangle);
         CHECK(commands[0].colour != commands[0].colour_to);
         CHECK(commands[1].kind == wire::DrawKind::Image);
-        CHECK(commands[1].image == 0);
+        CHECK(commands[1].image == 1);
         // As wide as it is high, as the file is.
         CHECK(commands[1].x1 - commands[1].x0 == commands[1].y1 - commands[1].y0);
 
@@ -482,9 +483,10 @@ namespace encke::mods
         ModHost host;
         REQUIRE(start(host, "game"));
         REQUIRE(Flown::begin(host));
-        REQUIRE(g_fonts.size() == 2);
-        CHECK(std::filesystem::path{g_fonts[0]}.filename() == "Sora-Regular.ttf");
-        CHECK(std::filesystem::exists(g_fonts[1]));
+        // After the one that the game's own page for the commons opens.
+        REQUIRE(g_fonts.size() == 3);
+        CHECK(std::filesystem::path{g_fonts[1]}.filename() == "Sora-Regular.ttf");
+        CHECK(std::filesystem::exists(g_fonts[2]));
 
         Flown flown;
         REQUIRE(flown.power(host));
@@ -497,7 +499,7 @@ namespace encke::mods
             wire::DisplayFrame const drawn = frame.displays[1];
             for (wire::DrawCommand const& command : span{drawn.commands, static_cast<size_t>(drawn.command_count)})
             {
-                if (command.kind == wire::DrawKind::Text && command.font == 2 && command.size == 22.0f)
+                if (command.kind == wire::DrawKind::Text && command.font == 3 && command.size == 22.0f)
                 {
                     return command.y0;
                 }

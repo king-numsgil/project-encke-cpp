@@ -75,13 +75,14 @@ public sealed class ShipbuildingTests : IDisposable
         Assert.All(seats, m => Assert.Equal("vera_rubin_cockpit.gltf", Path.GetFileName(ship.Plan.Models[m.On!.Value].File)));
 
         // Three displays to a front seat and one to a rear one, a panel on each
-        // of the front seats' armrests, and the pilot's two for the ship and her torch.
+        // of the front seats' armrests, the pilot's two for the ship and her torch, and
+        // the commons' wall, which counts as one.
         Assert.Equal(["Seat_Pilot", "Seat_Pilot", "Seat_Pilot", "Seat_Copilot", "Seat_Copilot", "Seat_Copilot", "Seat_Rear_L", "Seat_Rear_R"],
             ship.Plan.Displays!.Where(d => d.Knobs is null).Select(d => ship.Plan.Models[d.Model].Node));
         ShipDisplayPlan centre = ship.Plan.Displays![1];
         Assert.Equal(new ShipDisplayPlan("pilot_mfd_centre", centre.Model, "seat_centre", 0.3, 0.2, "base:flight"), centre with { Power = null });
         Assert.Equal(["avionics_live", "pilot_mfd_power"], centre.Power!);
-        Assert.Equal(["pilot_control_left", "pilot_control_right", "pilot_armrest_left", "pilot_armrest_right", "copilot_armrest_left", "copilot_armrest_right"],
+        Assert.Equal(["pilot_control_left", "pilot_control_right", "pilot_armrest_left", "pilot_armrest_right", "copilot_armrest_left", "copilot_armrest_right", "commons_wall"],
             ship.Plan.Displays!.Where(d => d.Knobs is not null).Select(d => d.Name));
 
         // She starts cold and dark, but for the armrests, and a selector that asks for

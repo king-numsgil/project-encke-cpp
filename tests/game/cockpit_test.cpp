@@ -71,6 +71,39 @@ namespace encke
         CHECK_FALSE(play.says(kDisplay, "Galley"));
     }
 
+    TEST_CASE("the commons' wall wakes with the battery, and its stars move", "[game][commons]")
+    {
+        PlayedGame            play;
+        constexpr string_view kWall = "commons_wall";
+        play.frames(6);
+        CHECK(play.text(kWall).empty());
+        play.turn("battery", "ON");
+        CHECK(play.text(kWall) == "Vera Rubin");
+
+        // No tabs, so nothing else is written on it, and no display in the cockpit
+        // has a tab for it.
+        CHECK_FALSE(play.says("pilot_control_left", "COMMONS"));
+
+        auto const stars = [&] {
+            auto const& displays = play.game().scene.displays;
+            auto const  found    = std::ranges::find(displays, kWall, &Scene::Display::name);
+            REQUIRE(found != displays.end());
+            mods::wire::DisplayFrame const& frame =
+                play.game().pages.frames()[static_cast<size_t>(found - displays.begin())];
+            vector<f32> places;
+            for (mods::wire::DrawCommand const& command :
+                 span{frame.commands, static_cast<size_t>(frame.command_count)})
+            {
+                places.push_back(command.x0);
+            }
+            return places;
+        };
+        vector<f32> const before = stars();
+        play.seconds(1.0);
+        CHECK(stars().size() == before.size());
+        CHECK(stars() != before);
+    }
+
     TEST_CASE("the power is started from its panel", "[game][cockpit]")
     {
         PlayedGame            play;

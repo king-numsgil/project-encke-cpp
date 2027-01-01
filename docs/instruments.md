@@ -134,9 +134,12 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
   overlay, and under it a region for each display of the ship the player is aboard,
   in rows, in the order of the ship's file. The Vera Rubin's eight displays, a pair of
-  control panels and four armrest panels fill it. A panel under `kSmallPanel` high gets
-  half a display's texels. Changing the image's height moves a few pixels of every capture with the
-  dome in it, by a level or two.
+  control panels, four armrest panels and the commons' wall fill it. A panel under `kSmallPanel`
+  high gets half a display's texels, and a screen over `kLargeScreen` twice as many, as people
+  stand in front of it. Changing the image's height moves a few percent of the pixels of every
+  capture with the dome or a display in it, nearly all by one level and some on sharp edges by
+  more. To tell that from a real change, take the new display out again and put the old height
+  back: every capture must then match.
   The renderer knows it only as an `Overlay` (`set_instruments`), recorded before
   everything else, since it binds its own buffers. It is cleared to nothing,
   so colour comes out multiplied by coverage.
@@ -175,6 +178,13 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   ship's file gives it `pages`, as it does the control panels, POWER, COOLING and HULL on the
   left and TORCH and CANDLES on the right, and for those alone. It shows only pages registered for
   panels.
+- **The commons' wall**, `commons_wall`, is a panel in the ship's file, one without knobs: so it
+  has no tabs, and its page is not among the cockpit's. It is lit by the battery alone. What it
+  shows is a screensaver so far, by decision, in the ship's brand, Dark Halo
+  (`docs/roadmap.md`). `Galaxy` has the stars: the outer ones go as fast as the inner, the flat
+  rotation curve that Vera Rubin measured, while the arms turn as one and stars light up as they
+  pass through, or they would wind up within minutes. It goes by the planets' clock, so it
+  carries on through a save and stands still in a scenario.
 - `KnobButton` has the buttons that panels share: one for a position, one that toggles,
   one that steps a knob on or back, and one under a guard, which the first press only
   opens.
@@ -221,6 +231,10 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   be sat in; a scenario's `page` and `knob` steps reach them all.
 - Any player may change any display or knob: the simulation does not ask which seat
   they are in, or whether they are aboard.
+- Every lit display of the ship is drawn every frame, seen or not, and each has its room in the
+  image for good. That does for one wall. Once more decks have screens, room is to go to
+  those the player is near.
+- The commons' wall cannot be touched, since only the pilot's seat has hands.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
 - The copilot's control panels, and those at the rear seats, are blank.
 - The flight page's dial ends at 6 g. Boosted at the most neon, she gives more, which
