@@ -23,6 +23,9 @@ internal sealed unsafe class SimSession
         Bus = world.Bus;
     }
 
+    /// <summary>The game's planets and ships.</summary>
+    public SimWorld World => _world;
+
     /// <summary>What the client halves send.</summary>
     public CommandQueue Commands { get; } = new();
 
@@ -83,7 +86,7 @@ internal sealed unsafe class SimSession
             {
                 if (now->Ships[i].Ship == placed.Id.Value)
                 {
-                    state = StateOf(in now->Ships[i], placed.State.Owner);
+                    state = StateOf(in now->Ships[i], placed.State.Owner, _world.BodyAt(now->Ships[i].Around));
                 }
             }
             var knobs = new Dictionary<string, string>();
@@ -101,10 +104,10 @@ internal sealed unsafe class SimSession
             {
                 pages.Add(display.Name, display.Page);
             }
-            ships.Add(new ShipDocument(placed.Id.Value, placed.Mod, state.Owner.Value, placed.Flown, state.Pose.Position,
-                _world.Near(state.Pose.Position), state.Pose.Rotation, state.Velocity, state.Spin, knobs, gauges, pages, []));
+            ships.Add(new ShipDocument(placed.Id.Value, placed.Mod, state.Owner.Value, placed.Flown, state.Around?.FullName,
+                state.Pose.Position, state.Pose.Rotation, state.Velocity, state.Spin, knobs, gauges, pages, []));
         }
-        var document = new SaveDocument(SaveJson.Format, name, DateTime.UtcNow, _world.Scene, _before + now->Number,
+        var document = new SaveDocument(SaveJson.Format, name, DateTime.UtcNow, _world.Scene, _before + now->Number, _world.ClockBefore + now->Clock,
             _mods.Found.ToDictionary(m => m.Id, m => m.Manifest.Version.ToString()), _world.LastShip, ships, []);
         foreach ((ModContext mod, ISimMod instance) in _halves)
         {
@@ -122,14 +125,14 @@ internal sealed unsafe class SimSession
     }
 
     // The physics' rotations are of length 1 to seven digits or so, and are made so to all.
-    private static ShipState StateOf(in Wire.ShipStep ship, PlayerId owner)
+    private static ShipState StateOf(in Wire.ShipStep ship, PlayerId owner, CelestialBody? around)
     {
         double length = Math.Sqrt(ship.RotationW * ship.RotationW + ship.RotationX * ship.RotationX + ship.RotationY * ship.RotationY + ship.RotationZ * ship.RotationZ);
         var rotation = length > 0
             ? new Quat(ship.RotationW / length, ship.RotationX / length, ship.RotationY / length, ship.RotationZ / length)
             : Quat.Identity;
         return new ShipState(owner, new Pose(new Vec3(ship.PositionX, ship.PositionY, ship.PositionZ), rotation),
-            new Vec3(ship.VelocityX, ship.VelocityY, ship.VelocityZ), new Vec3(ship.SpinX, ship.SpinY, ship.SpinZ));
+            new Vec3(ship.VelocityX, ship.VelocityY, ship.VelocityZ), new Vec3(ship.SpinX, ship.SpinY, ship.SpinZ), around);
     }
 
     /// <summary>Delivers the commands that wait and steps every mod.</summary>
@@ -148,7 +151,7 @@ internal sealed unsafe class SimSession
         }
         for (int i = 0; i < count; ++i)
         {
-            _ships[i].Begin(in step->Ships[i]);
+            _ships[i].Begin(in step->Ships[i], _world.BodyAt(step->Ships[i].Around));
         }
 
         try
@@ -162,7 +165,7 @@ internal sealed unsafe class SimSession
             return false;
         }
 
-        var view = new SimStep(_before + step->Number,step->Seconds, _ships.AsSpan(0, count));
+        var view = new SimStep(_before + step->Number, step->Seconds, _ships.AsSpan(0, count));
 
         // All of them, before any steps: the first flies ships by what the last says.
         OpenControls(count, true);

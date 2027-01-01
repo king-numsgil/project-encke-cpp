@@ -83,7 +83,7 @@ namespace encke
         // Standing where the camera is, eyes at its height: the character's
         // up, gravity's, needs the bodies' world transforms, which the first
         // frame has not composed yet.
-        propagate_transforms(scene_.registry);
+        scene_.compose();
         Transform const& camera = scene_.registry.get<Transform>(scene_.camera);
         f64vec3 const    up     = physics_.up_at(scene_.registry, camera.position);
         physics_.add_character(scene_.registry, camera.position - up * config::physics().character.eye_height);

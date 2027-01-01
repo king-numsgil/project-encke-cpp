@@ -30,6 +30,8 @@ namespace encke::instruments
                 .body_radius    = data.body_radius,
                 .body_air       = data.body_air,
                 .body_pull      = data.body_pull,
+                .clock          = data.clock,
+                .body           = data.body,
                 .boost          = data.boost,
                 .assist         = data.assist,
             };

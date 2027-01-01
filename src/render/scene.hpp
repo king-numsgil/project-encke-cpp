@@ -5,6 +5,7 @@
 #include "render/components.hpp"
 #include "render/instrument_atlas.hpp"
 #include "world/bodies.hpp"
+#include "world/orbits.hpp"
 #include "world/transform.hpp"
 
 #include <memory>
@@ -170,7 +171,16 @@ namespace encke
     // with no terrain, so nothing is meshed, baked or waited for.
     struct BodyPlan
     {
-        f64vec3              position{0.0};
+        // What it goes round, by how many stars and bodies were added before that.
+        struct Path
+        {
+            i32         around = 0;
+            KeplerOrbit orbit;
+            f64         reach = 0.0;   // Primary's
+        };
+
+        f64vec3              position{0.0};   // of one that stands still
+        optional<Path>       path;
         f64                  radius          = 0.0;
         f64                  surface_gravity = 0.0;
         f32vec3              colour{0.0f};   // sRGB
@@ -218,9 +228,10 @@ namespace encke
         u32     id      = 0;       // from 1
         bool    players = false;   // it belongs to the player at this computer
         bool    flown   = false;   // by physics::ShipFlight
+        i32     around = -1;       // the star or body it is placed from, as BodyPlan::Path's; -1 for the world
         f64vec3 position{0.0};
         f64quat rotation{1.0, 0.0, 0.0, 0.0};
-        f64vec3 velocity{0.0};   // world, m/s
+        f64vec3 velocity{0.0};   // about the same, m/s
         f64vec3 spin{0.0};       // its own frame, rad/s
         f64     mass      = 0.0;
         f32     luminance = 1.0f;   // cd/m^2 of an emissive factor of 1
@@ -300,7 +311,10 @@ namespace encke
         // stay loaded. Then whatever there is to add, and finish_game(), which
         // places the camera in space. Before the physics takes the scene in.
         void begin_game();
-        void add_star(f64vec3 const& position, Star const& star);
+        // A star pulls by `surface_gravity` at `radius`, and has neither
+        // otherwise. What is added may go round, or be placed from, any star or
+        // body before it.
+        void add_star(f64vec3 const& position, Star const& star, f64 radius, f64 surface_gravity);
         void add_body(AssetManager& assets, BodyPlan const& plan);
         void add_ship(AssetManager& assets, ShipPlan const& plan);
         void finish_game();
@@ -345,6 +359,15 @@ namespace encke
         f64vec3 origin() const { return origin_; }
         f64quat rotation() const { return rotation_; }
         f64vec3 to_world(f64vec3 const& local) const { return origin_ + rotation_ * local; }
+
+        // What that frame hangs from, for the Transform of what is placed by it:
+        // in space the body her start is over, and null for the world.
+        entt::entity frame() const { return frame_; }
+
+        // Every WorldTransform from the Transforms as they are. In space the
+        // player's ship is where the world's zero is, so that she is drawn in
+        // small numbers wherever she flies.
+        void compose();
 
         // Every object, light, camera, star and body is an entity: a
         // Transform, plus a Renderable or a Light (render/components.hpp), a
@@ -475,8 +498,15 @@ namespace encke
         entt::entity add_light(entt::entity parent, f64vec3 position, f64vec3 direction,
                                Light const& light);
 
-        f64vec3 origin_{0.0};
-        f64quat rotation_{1.0, 0.0, 0.0, 0.0};
+        // The entity of a star or body by its place among them, null for -1.
+        entt::entity primary_at(i32 index) const;
+
+        f64vec3      origin_{0.0};
+        f64quat      rotation_{1.0, 0.0, 0.0, 0.0};
+        entt::entity frame_ = entt::null;
+
+        // The game's stars and bodies, as they were added.
+        vector<entt::entity> primaries_;
 
         // The Earth's ground at the finest LOD, and the middle of the floor,
         // in the Earth's frame: what grounded() stands things on.

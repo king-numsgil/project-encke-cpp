@@ -1,0 +1,85 @@
+// The Vera Rubin 400 km over the Earth, just off on her way to the Moon: she comes into its
+// sphere of influence after three and a half days, and passes some 1000 km over it. For
+// scenarios and tests, whose settings ask for it by name. What each key is for is in
+// space.json.
+{
+    "stars": {
+        "sun": {
+            "at": [0, 0, 0],
+            "radius": 695700000,
+            "surface_gravity": 274.2,
+            "luminous_intensity": 2.98e27,
+            "colour": [1.0, 0.97, 0.93]
+        }
+    },
+
+    "bodies": {
+        "earth": {
+            "orbit": {
+                "body": "sun",
+                "half_axis": 149598023000,
+                "eccentricity": 0.0167,
+                "inclination": 23.440937,
+                "node": -63.827174,
+                "periapsis": 120.555118,
+                "start": 211.608313
+            },
+            "radius": 6371000,
+            "surface_gravity": 9.82,
+            "colour": [0.22, 0.33, 0.42],
+            "roughness": 0.9,
+            "sky_fill": 0.1,
+            "segments": 512,
+            "atmosphere": {
+                "height": 100000,
+                "rayleigh_scattering": [5.802e-6, 13.558e-6, 33.1e-6],
+                "rayleigh_scale_height": 8000,
+                "mie_scattering": 3.996e-6,
+                "mie_absorption": 4.40e-7,
+                "mie_scale_height": 1200,
+                "mie_g": 0.8,
+                "ozone_absorption": [0.650e-6, 1.881e-6, 0.085e-6],
+                "ozone_peak": 25000,
+                "ozone_width": 30000
+            }
+        },
+
+        "moon": {
+            "orbit": {
+                "body": "earth",
+                "half_axis": 384400000,
+                "eccentricity": 0.0549,
+                "inclination": 27.945675,
+                "node": -58.071319,
+                "periapsis": 23.268757,
+                "start": 116.415878
+            },
+            "radius": 1737400,
+            "surface_gravity": 1.625,
+            "colour": [0.36, 0.35, 0.33],
+            "roughness": 0.95,
+            "sky_fill": 0.1,
+            "segments": 48
+        }
+    },
+
+    "ships": {
+        "player": {
+            "loadout": "base:vera_rubin",
+            "player": 1,
+            "flown": true,
+
+            // Without a "course" she would be at rest, but for this: 10.76 km/s in the
+            // Moon's plane, along the ground.
+            "over": {
+                "body": "earth",
+                "latitude": -2.9044530490143603,
+                "longitude": -63.55940033769131,
+                "altitude": 400000,
+                "heading": 90,
+                "pitch": -20
+            },
+            "velocity": [8635.102, 5012.880, -4010.087]
+        }
+    }
+}

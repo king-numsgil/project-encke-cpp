@@ -64,7 +64,7 @@ public static class SceneBuilder
         string file = $"scenes/{world.Scene}.json";
         SceneFile scene = mod.ReadJson<SceneFile>(file);
         var shipyard = new Shipyard(mod);
-        var bodies = new Dictionary<string, BodyPlan>();
+        var bodies = new Dictionary<string, CelestialBody>();
         var placed = new List<PlacedShip>();
 
         // Says which entry of the file was at fault.
@@ -83,25 +83,25 @@ public static class SceneBuilder
             }
         }
 
-        BodyPlan Body(string name) => bodies.TryGetValue(name, out BodyPlan? body)
+        CelestialBody Body(string name) => bodies.TryGetValue(name, out CelestialBody? body)
             ? body
-            : throw new InvalidDataException($"there is no body \"{name}\" before it");
+            : throw new InvalidDataException($"there is no star or body \"{name}\" before it");
 
-        Vec3 Place(Vec3? at, AroundBody? around) => (at, around) switch
-        {
-            ({ } position, null) => position,
-            (null, { } far) => Body(far.Body).Position + new Compass(far.Latitude, far.Longitude).Up * far.Distance,
-            _ => throw new InvalidDataException("it needs one of \"at\" and \"around\""),
-        };
-
+        // The stars first, since planets go round them.
+        Each("stars", scene.Stars, (name, star) =>
+            bodies.Add(name, world.AddStar(name, new StarPlan(star.At, star.LuminousIntensity, star.Colour, star.Radius, star.SurfaceGravity))));
         Each("bodies", scene.Bodies, (name, body) =>
         {
-            var plan = new BodyPlan(Place(body.At, body.Around), body.Radius, body.SurfaceGravity, body.Colour,
-                body.Roughness, body.SkyFill, body.Segments, body.Atmosphere);
-            world.AddBody(name, plan);
-            bodies.Add(name, plan);
+            if ((body.At is null) == (body.Orbit is null))
+            {
+                throw new InvalidDataException("it needs one of \"at\" and \"orbit\"");
+            }
+            OrbitPlan? orbit = body.Orbit is { } path
+                ? new OrbitPlan(Body(path.Body), path.HalfAxis, path.Eccentricity, path.Inclination, path.Node, path.Periapsis, path.Start)
+                : null;
+            bodies.Add(name, world.AddBody(name, new BodyPlan(body.At ?? default, body.Radius, body.SurfaceGravity, body.Colour,
+                body.Roughness, body.SkyFill, body.Segments, body.Atmosphere, orbit)));
         });
-        Each("stars", scene.Stars, (_, star) => world.AddStar(new StarPlan(Place(star.At, star.Around), star.LuminousIntensity, star.Colour)));
         List<string> entries = [];
         if (saved is not null)
         {
@@ -127,17 +127,19 @@ public static class SceneBuilder
                 throw new InvalidDataException($"{ship.Loadout} has no engines to fly on");
             }
 
+            // A ship over a body is placed from its centre, and moves about it.
             Pose pose;
             Vec3 velocity = ship.Velocity;
+            CelestialBody? around = null;
             if (ship is { Over: { } over, OnGround: null })
             {
-                BodyPlan body = Body(over.Body);
+                around = Body(over.Body);
                 var compass = new Compass(over.Latitude, over.Longitude);
-                double distance = body.Radius + over.Altitude;
-                pose = new Pose(body.Position + compass.Up * distance, compass.Facing(over.Heading, over.Pitch));
+                double distance = around.Radius + over.Altitude;
+                pose = new Pose(compass.Up * distance, compass.Facing(over.Heading, over.Pitch));
                 if (over.Course is { } course)
                 {
-                    velocity += compass.Level(course) * body.CircularSpeed(distance);
+                    velocity += compass.Level(course) * around.CircularSpeed(distance);
                 }
             }
             else if (ship is { Over: null, OnGround: { } place })
@@ -149,7 +151,7 @@ public static class SceneBuilder
                 throw new InvalidDataException("it needs one of \"over\" and \"on_ground\"");
             }
 
-            ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, velocity), ship.Flown);
+            ShipId id = world.AddShip(built.Plan, new ShipState(new PlayerId(ship.Player), pose, velocity, Around: around), ship.Flown);
             placed.Add(new PlacedShip(id, new ShipFit(ship.Loadout, built.Modules!), ship.Flown ? new FlyingShip(built) : null));
         });
         return new BuiltScene(placed, entries);

@@ -8,9 +8,11 @@ namespace encke::physics
     // writes after every step. The body is Jolt's, named by its index and
     // sequence number so this header stays free of Jolt.
     //
-    // A body is in the world's space, a root with its pose in the world, or
-    // in a ship's (ShipSpace), a child of the ship's entity with its pose in
-    // the ship's frame. It moves between them as it crosses a ship's volume.
+    // A body is in the world's space, a root with its pose in the world, or, in
+    // space, a child of the Primary that pulls on it with its pose from that
+    // one's centre; or it is in a ship's (ShipSpace), a child of the ship's
+    // entity with its pose in the ship's frame. It moves between them as it
+    // crosses a ship's volume, or the edge of a sphere of influence.
     //
     // The world steps at a fixed rate, which is not the frame rate, so a
     // frame falls between two steps: the Transform is the pose `alpha` of the
@@ -19,7 +21,7 @@ namespace encke::physics
     {
         u32 body = 0;
 
-        // In the ship's frame aboard one, else in the world, which in space is
+        // In the ship's frame aboard one, else from `around`, which in space is
         // not where Jolt has it: Jolt's positions are relative to the cube.
         f64vec3 previous_position{0.0};
         f64vec3 position{0.0};
@@ -37,8 +39,12 @@ namespace encke::physics
         // The ship whose space it is in; null for the world's.
         entt::entity space = entt::null;
 
+        // The Primary whose sphere of influence it is in, and from whose centre
+        // it is placed while in no ship; null for the world's own frame.
+        entt::entity around = entt::null;
+
         // In space, outside the player's cube: not in Jolt, but on a rail of
-        // its own, at this velocity, m/s, and spin, rad/s, both in the world.
+        // its own, at this velocity about `around`, m/s, and spin, rad/s.
         bool    outside = false;
         f64vec3 velocity{0.0};
         f64vec3 spin{0.0};
@@ -67,8 +73,8 @@ namespace encke::physics
     {
         f64 mass = 0.0;
 
-        // What its body sets off with, once made: in the world, m/s, and in
-        // the ship's frame, rad/s.
+        // What its body sets off with, once made: m/s about the Primary the root
+        // hangs from, or in the world, and rad/s in the ship's frame.
         f64vec3 velocity{0.0};
         f64vec3 spin{0.0};
 

@@ -62,6 +62,10 @@ next `sim_start`, so a file that cannot be loaded leaves the game that runs alon
 - **Format 2** came with gravity. The step to it (`SaveUpgrades.IntoOrbit`) gives every ship near
   the Earth or the Moon the velocity of a circular orbit, going east, besides what she had. A step has
   the figures of its time written in, and does not ask the game of today for them.
+- **Format 3** came with the Moon's pull. A ship's place is from the body she is about, whose name
+  is beside it, and the save has the clock that the bodies' orbits go by. The step to it
+  (`SaveUpgrades.AboutABody`) goes by where the Earth and the Moon stood still, and starts the clock
+  at 0, which has them in those same places.
 - **`SaveDocument` and what is in it** are the API's, and `SaveJson.Format` is their number. Raise
   it with any change there, a new section included, and add a step to `SaveJson.Upgrades` that
   makes the last format into the new one. A file goes through every step since its own. An older
@@ -91,8 +95,6 @@ the older ones move along: saves that fail over and over would otherwise push th
 - The interval between saves is a constant, `App::kAutosaveSeconds`.
 - A save whose ship can no longer be built, because her loadout's file is gone or broken, stops
   the game with a crash report. The menu checks mods, not their files. The save is left as it was.
-- Bodies stand still. Once they move, a game that is loaded has to put them where they were at the
-  step it was saved, and `SavedGame` does not tell mods that step yet. That comes with orbits.
 - Where the player is, other than in the seat, is not saved.
 - A save is written on the main thread, which will show once there are hundreds of ships.
 - Bodies that a scenario or a debug key spawned are not saved.

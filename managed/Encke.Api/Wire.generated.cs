@@ -164,6 +164,14 @@ internal unsafe struct StarSpawn
     /// </summary>
     public double Z;
     /// <summary>
+    /// Metres; for its pull only.
+    /// </summary>
+    public double Radius;
+    /// <summary>
+    /// m/s^2 at the radius; 0 pulls on nothing.
+    /// </summary>
+    public double SurfaceGravity;
+    /// <summary>
     /// Candela.
     /// </summary>
     public double LuminousIntensity;
@@ -246,13 +254,69 @@ internal unsafe struct AtmosphereSpawn
 }
 
 /// <summary>
+/// The ellipse a body goes round, as KeplerOrbit in src/world/orbits.hpp.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct OrbitSpawn
+{
+    /// <summary>
+    /// Metres.
+    /// </summary>
+    public double HalfAxis;
+    /// <summary>
+    /// 0 to under 1.
+    /// </summary>
+    public double Eccentricity;
+    /// <summary>
+    /// Toward its lowest point, unit, in the world's axes, as are the two after.
+    /// </summary>
+    public double LowestX;
+    /// <summary>
+    /// See lowest_x.
+    /// </summary>
+    public double LowestY;
+    /// <summary>
+    /// See lowest_x.
+    /// </summary>
+    public double LowestZ;
+    /// <summary>
+    /// A quarter further round, unit, likewise.
+    /// </summary>
+    public double OnwardX;
+    /// <summary>
+    /// See onward_x.
+    /// </summary>
+    public double OnwardY;
+    /// <summary>
+    /// See onward_x.
+    /// </summary>
+    public double OnwardZ;
+    /// <summary>
+    /// Its mean anomaly as this game begins, radians.
+    /// </summary>
+    public double Mean;
+    /// <summary>
+    /// What that grows by, radians a second.
+    /// </summary>
+    public double Rate;
+    /// <summary>
+    /// Of the body's sphere of influence, metres from its centre.
+    /// </summary>
+    public double Reach;
+    /// <summary>
+    /// What it goes round: the place of a star or a body among all that were added, from 0.
+    /// </summary>
+    public int Around;
+}
+
+/// <summary>
 /// A planet or moon to put in the world: a sphere of one colour.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct BodySpawn
 {
     /// <summary>
-    /// Its centre: metres, in the world's frame, as are the two after.
+    /// Its centre, if it has no orbit: metres, in the world's frame, as are the two after.
     /// </summary>
     public double X;
     /// <summary>
@@ -299,6 +363,10 @@ internal unsafe struct BodySpawn
     /// Its air, or null.
     /// </summary>
     public AtmosphereSpawn* Atmosphere;
+    /// <summary>
+    /// What it goes round, or null for one that stands still.
+    /// </summary>
+    public OrbitSpawn* Orbit;
 }
 
 /// <summary>
@@ -622,7 +690,11 @@ internal unsafe struct ShipSpawn
     /// </summary>
     public float Luminance;
     /// <summary>
-    /// Its origin: metres, in the world's frame, as are the two after.
+    /// The star or body it is placed from, as OrbitSpawn's, or -1 for the world's frame.
+    /// </summary>
+    public int Around;
+    /// <summary>
+    /// Its origin: metres from the centre of that, in the world's axes, as are the two after.
     /// </summary>
     public double X;
     /// <summary>
@@ -650,7 +722,7 @@ internal unsafe struct ShipSpawn
     /// </summary>
     public double RotationZ;
     /// <summary>
-    /// Of its centre of mass, m/s in the world's frame, once its hull has loaded.
+    /// Of its centre of mass, m/s about the same, once its hull has loaded.
     /// </summary>
     public double VelocityX;
     /// <summary>
@@ -791,7 +863,7 @@ internal unsafe struct GroundPose
 internal unsafe struct ShipData
 {
     /// <summary>
-    /// Metres above the nearest body's radius.
+    /// Metres above the radius of the body that pulls on the ship, or of the nearest if none does.
     /// </summary>
     public double Altitude;
     /// <summary>
@@ -861,6 +933,14 @@ internal unsafe struct ShipData
     /// </summary>
     public double BodyPull;
     /// <summary>
+    /// How long the bodies have gone round since this game began, seconds.
+    /// </summary>
+    public double Clock;
+    /// <summary>
+    /// Which that body is, as OrbitSpawn's around, or -1.
+    /// </summary>
+    public int Body;
+    /// <summary>
     /// The main drive may go to its boosted thrust.
     /// </summary>
     public bool Boost;
@@ -890,7 +970,11 @@ internal unsafe struct ShipStep
     /// </summary>
     public bool Assist;
     /// <summary>
-    /// Its origin: metres, in the world's frame, as are the two after.
+    /// The star or body it is placed from, as ShipSpawn's: the one that pulls on it.
+    /// </summary>
+    public int Around;
+    /// <summary>
+    /// Its origin: metres from the centre of that, in the world's axes, as are the two after.
     /// </summary>
     public double PositionX;
     /// <summary>
@@ -902,7 +986,7 @@ internal unsafe struct ShipStep
     /// </summary>
     public double PositionZ;
     /// <summary>
-    /// Of its centre of mass, m/s in the world's frame.
+    /// Of its centre of mass, m/s about the same.
     /// </summary>
     public double VelocityX;
     /// <summary>
@@ -973,6 +1057,10 @@ internal unsafe struct SimStep
     /// How long it is.
     /// </summary>
     public double Seconds;
+    /// <summary>
+    /// How long the bodies have gone round before it, since this game began, seconds.
+    /// </summary>
+    public double Clock;
     /// <summary>
     /// Every flown ship with a body, in the order they step in.
     /// </summary>
@@ -1427,7 +1515,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x856124b510b5ede6;
+    public const ulong Version = 0xe17a2f16a00a6537;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1458,14 +1546,16 @@ internal static unsafe class WireLayout
         {
             StarSpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(StarSpawn)", Unsafe.SizeOf<StarSpawn>(), 48);
+            Expect(errors, "sizeof(StarSpawn)", Unsafe.SizeOf<StarSpawn>(), 64);
             Expect(errors, "StarSpawn.X", (byte*)&value.X - start, 0);
             Expect(errors, "StarSpawn.Y", (byte*)&value.Y - start, 8);
             Expect(errors, "StarSpawn.Z", (byte*)&value.Z - start, 16);
-            Expect(errors, "StarSpawn.LuminousIntensity", (byte*)&value.LuminousIntensity - start, 24);
-            Expect(errors, "StarSpawn.Red", (byte*)&value.Red - start, 32);
-            Expect(errors, "StarSpawn.Green", (byte*)&value.Green - start, 36);
-            Expect(errors, "StarSpawn.Blue", (byte*)&value.Blue - start, 40);
+            Expect(errors, "StarSpawn.Radius", (byte*)&value.Radius - start, 24);
+            Expect(errors, "StarSpawn.SurfaceGravity", (byte*)&value.SurfaceGravity - start, 32);
+            Expect(errors, "StarSpawn.LuminousIntensity", (byte*)&value.LuminousIntensity - start, 40);
+            Expect(errors, "StarSpawn.Red", (byte*)&value.Red - start, 48);
+            Expect(errors, "StarSpawn.Green", (byte*)&value.Green - start, 52);
+            Expect(errors, "StarSpawn.Blue", (byte*)&value.Blue - start, 56);
         }
         {
             AtmosphereSpawn value = default;
@@ -1487,9 +1577,26 @@ internal static unsafe class WireLayout
             Expect(errors, "AtmosphereSpawn.OzoneWidth", (byte*)&value.OzoneWidth - start, 56);
         }
         {
+            OrbitSpawn value = default;
+            byte* start = (byte*)&value;
+            Expect(errors, "sizeof(OrbitSpawn)", Unsafe.SizeOf<OrbitSpawn>(), 96);
+            Expect(errors, "OrbitSpawn.HalfAxis", (byte*)&value.HalfAxis - start, 0);
+            Expect(errors, "OrbitSpawn.Eccentricity", (byte*)&value.Eccentricity - start, 8);
+            Expect(errors, "OrbitSpawn.LowestX", (byte*)&value.LowestX - start, 16);
+            Expect(errors, "OrbitSpawn.LowestY", (byte*)&value.LowestY - start, 24);
+            Expect(errors, "OrbitSpawn.LowestZ", (byte*)&value.LowestZ - start, 32);
+            Expect(errors, "OrbitSpawn.OnwardX", (byte*)&value.OnwardX - start, 40);
+            Expect(errors, "OrbitSpawn.OnwardY", (byte*)&value.OnwardY - start, 48);
+            Expect(errors, "OrbitSpawn.OnwardZ", (byte*)&value.OnwardZ - start, 56);
+            Expect(errors, "OrbitSpawn.Mean", (byte*)&value.Mean - start, 64);
+            Expect(errors, "OrbitSpawn.Rate", (byte*)&value.Rate - start, 72);
+            Expect(errors, "OrbitSpawn.Reach", (byte*)&value.Reach - start, 80);
+            Expect(errors, "OrbitSpawn.Around", (byte*)&value.Around - start, 88);
+        }
+        {
             BodySpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(BodySpawn)", Unsafe.SizeOf<BodySpawn>(), 72);
+            Expect(errors, "sizeof(BodySpawn)", Unsafe.SizeOf<BodySpawn>(), 80);
             Expect(errors, "BodySpawn.X", (byte*)&value.X - start, 0);
             Expect(errors, "BodySpawn.Y", (byte*)&value.Y - start, 8);
             Expect(errors, "BodySpawn.Z", (byte*)&value.Z - start, 16);
@@ -1502,6 +1609,7 @@ internal static unsafe class WireLayout
             Expect(errors, "BodySpawn.SkyFill", (byte*)&value.SkyFill - start, 56);
             Expect(errors, "BodySpawn.Segments", (byte*)&value.Segments - start, 60);
             Expect(errors, "BodySpawn.Atmosphere", (byte*)&value.Atmosphere - start, 64);
+            Expect(errors, "BodySpawn.Orbit", (byte*)&value.Orbit - start, 72);
         }
         {
             ShipModel value = default;
@@ -1603,42 +1711,43 @@ internal static unsafe class WireLayout
         {
             ShipSpawn value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 240);
+            Expect(errors, "sizeof(ShipSpawn)", Unsafe.SizeOf<ShipSpawn>(), 248);
             Expect(errors, "ShipSpawn.Id", (byte*)&value.Id - start, 0);
             Expect(errors, "ShipSpawn.Owner", (byte*)&value.Owner - start, 4);
             Expect(errors, "ShipSpawn.Flown", (byte*)&value.Flown - start, 8);
             Expect(errors, "ShipSpawn.Luminance", (byte*)&value.Luminance - start, 12);
-            Expect(errors, "ShipSpawn.X", (byte*)&value.X - start, 16);
-            Expect(errors, "ShipSpawn.Y", (byte*)&value.Y - start, 24);
-            Expect(errors, "ShipSpawn.Z", (byte*)&value.Z - start, 32);
-            Expect(errors, "ShipSpawn.RotationW", (byte*)&value.RotationW - start, 40);
-            Expect(errors, "ShipSpawn.RotationX", (byte*)&value.RotationX - start, 48);
-            Expect(errors, "ShipSpawn.RotationY", (byte*)&value.RotationY - start, 56);
-            Expect(errors, "ShipSpawn.RotationZ", (byte*)&value.RotationZ - start, 64);
-            Expect(errors, "ShipSpawn.VelocityX", (byte*)&value.VelocityX - start, 72);
-            Expect(errors, "ShipSpawn.VelocityY", (byte*)&value.VelocityY - start, 80);
-            Expect(errors, "ShipSpawn.VelocityZ", (byte*)&value.VelocityZ - start, 88);
-            Expect(errors, "ShipSpawn.SpinX", (byte*)&value.SpinX - start, 96);
-            Expect(errors, "ShipSpawn.SpinY", (byte*)&value.SpinY - start, 104);
-            Expect(errors, "ShipSpawn.SpinZ", (byte*)&value.SpinZ - start, 112);
-            Expect(errors, "ShipSpawn.Mass", (byte*)&value.Mass - start, 120);
-            Expect(errors, "ShipSpawn.Models", (byte*)&value.Models - start, 128);
-            Expect(errors, "ShipSpawn.ModelCount", (byte*)&value.ModelCount - start, 136);
-            Expect(errors, "ShipSpawn.PilotEye", (byte*)&value.PilotEye - start, 144);
-            Expect(errors, "ShipSpawn.Sensor", (byte*)&value.Sensor - start, 152);
-            Expect(errors, "ShipSpawn.Lights", (byte*)&value.Lights - start, 160);
-            Expect(errors, "ShipSpawn.LightCount", (byte*)&value.LightCount - start, 168);
-            Expect(errors, "ShipSpawn.DisplayCount", (byte*)&value.DisplayCount - start, 172);
-            Expect(errors, "ShipSpawn.Displays", (byte*)&value.Displays - start, 176);
-            Expect(errors, "ShipSpawn.Domes", (byte*)&value.Domes - start, 184);
-            Expect(errors, "ShipSpawn.DomeCount", (byte*)&value.DomeCount - start, 192);
-            Expect(errors, "ShipSpawn.PilotModel", (byte*)&value.PilotModel - start, 196);
-            Expect(errors, "ShipSpawn.Glows", (byte*)&value.Glows - start, 200);
-            Expect(errors, "ShipSpawn.GlowCount", (byte*)&value.GlowCount - start, 208);
-            Expect(errors, "ShipSpawn.MoveCount", (byte*)&value.MoveCount - start, 212);
-            Expect(errors, "ShipSpawn.Moves", (byte*)&value.Moves - start, 216);
-            Expect(errors, "ShipSpawn.Plumes", (byte*)&value.Plumes - start, 224);
-            Expect(errors, "ShipSpawn.PlumeCount", (byte*)&value.PlumeCount - start, 232);
+            Expect(errors, "ShipSpawn.Around", (byte*)&value.Around - start, 16);
+            Expect(errors, "ShipSpawn.X", (byte*)&value.X - start, 24);
+            Expect(errors, "ShipSpawn.Y", (byte*)&value.Y - start, 32);
+            Expect(errors, "ShipSpawn.Z", (byte*)&value.Z - start, 40);
+            Expect(errors, "ShipSpawn.RotationW", (byte*)&value.RotationW - start, 48);
+            Expect(errors, "ShipSpawn.RotationX", (byte*)&value.RotationX - start, 56);
+            Expect(errors, "ShipSpawn.RotationY", (byte*)&value.RotationY - start, 64);
+            Expect(errors, "ShipSpawn.RotationZ", (byte*)&value.RotationZ - start, 72);
+            Expect(errors, "ShipSpawn.VelocityX", (byte*)&value.VelocityX - start, 80);
+            Expect(errors, "ShipSpawn.VelocityY", (byte*)&value.VelocityY - start, 88);
+            Expect(errors, "ShipSpawn.VelocityZ", (byte*)&value.VelocityZ - start, 96);
+            Expect(errors, "ShipSpawn.SpinX", (byte*)&value.SpinX - start, 104);
+            Expect(errors, "ShipSpawn.SpinY", (byte*)&value.SpinY - start, 112);
+            Expect(errors, "ShipSpawn.SpinZ", (byte*)&value.SpinZ - start, 120);
+            Expect(errors, "ShipSpawn.Mass", (byte*)&value.Mass - start, 128);
+            Expect(errors, "ShipSpawn.Models", (byte*)&value.Models - start, 136);
+            Expect(errors, "ShipSpawn.ModelCount", (byte*)&value.ModelCount - start, 144);
+            Expect(errors, "ShipSpawn.PilotEye", (byte*)&value.PilotEye - start, 152);
+            Expect(errors, "ShipSpawn.Sensor", (byte*)&value.Sensor - start, 160);
+            Expect(errors, "ShipSpawn.Lights", (byte*)&value.Lights - start, 168);
+            Expect(errors, "ShipSpawn.LightCount", (byte*)&value.LightCount - start, 176);
+            Expect(errors, "ShipSpawn.DisplayCount", (byte*)&value.DisplayCount - start, 180);
+            Expect(errors, "ShipSpawn.Displays", (byte*)&value.Displays - start, 184);
+            Expect(errors, "ShipSpawn.Domes", (byte*)&value.Domes - start, 192);
+            Expect(errors, "ShipSpawn.DomeCount", (byte*)&value.DomeCount - start, 200);
+            Expect(errors, "ShipSpawn.PilotModel", (byte*)&value.PilotModel - start, 204);
+            Expect(errors, "ShipSpawn.Glows", (byte*)&value.Glows - start, 208);
+            Expect(errors, "ShipSpawn.GlowCount", (byte*)&value.GlowCount - start, 216);
+            Expect(errors, "ShipSpawn.MoveCount", (byte*)&value.MoveCount - start, 220);
+            Expect(errors, "ShipSpawn.Moves", (byte*)&value.Moves - start, 224);
+            Expect(errors, "ShipSpawn.Plumes", (byte*)&value.Plumes - start, 232);
+            Expect(errors, "ShipSpawn.PlumeCount", (byte*)&value.PlumeCount - start, 240);
         }
         {
             GroundPose value = default;
@@ -1655,7 +1764,7 @@ internal static unsafe class WireLayout
         {
             ShipData value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipData)", Unsafe.SizeOf<ShipData>(), 144);
+            Expect(errors, "sizeof(ShipData)", Unsafe.SizeOf<ShipData>(), 152);
             Expect(errors, "ShipData.Altitude", (byte*)&value.Altitude - start, 0);
             Expect(errors, "ShipData.Speed", (byte*)&value.Speed - start, 8);
             Expect(errors, "ShipData.VerticalSpeed", (byte*)&value.VerticalSpeed - start, 16);
@@ -1673,42 +1782,46 @@ internal static unsafe class WireLayout
             Expect(errors, "ShipData.BodyRadius", (byte*)&value.BodyRadius - start, 112);
             Expect(errors, "ShipData.BodyAir", (byte*)&value.BodyAir - start, 120);
             Expect(errors, "ShipData.BodyPull", (byte*)&value.BodyPull - start, 128);
-            Expect(errors, "ShipData.Boost", (byte*)&value.Boost - start, 136);
-            Expect(errors, "ShipData.Assist", (byte*)&value.Assist - start, 137);
+            Expect(errors, "ShipData.Clock", (byte*)&value.Clock - start, 136);
+            Expect(errors, "ShipData.Body", (byte*)&value.Body - start, 144);
+            Expect(errors, "ShipData.Boost", (byte*)&value.Boost - start, 148);
+            Expect(errors, "ShipData.Assist", (byte*)&value.Assist - start, 149);
         }
         {
             ShipStep value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 144);
+            Expect(errors, "sizeof(ShipStep)", Unsafe.SizeOf<ShipStep>(), 152);
             Expect(errors, "ShipStep.Ship", (byte*)&value.Ship - start, 0);
             Expect(errors, "ShipStep.Boost", (byte*)&value.Boost - start, 4);
             Expect(errors, "ShipStep.Assist", (byte*)&value.Assist - start, 5);
-            Expect(errors, "ShipStep.PositionX", (byte*)&value.PositionX - start, 8);
-            Expect(errors, "ShipStep.PositionY", (byte*)&value.PositionY - start, 16);
-            Expect(errors, "ShipStep.PositionZ", (byte*)&value.PositionZ - start, 24);
-            Expect(errors, "ShipStep.VelocityX", (byte*)&value.VelocityX - start, 32);
-            Expect(errors, "ShipStep.VelocityY", (byte*)&value.VelocityY - start, 40);
-            Expect(errors, "ShipStep.VelocityZ", (byte*)&value.VelocityZ - start, 48);
-            Expect(errors, "ShipStep.RotationW", (byte*)&value.RotationW - start, 56);
-            Expect(errors, "ShipStep.RotationX", (byte*)&value.RotationX - start, 64);
-            Expect(errors, "ShipStep.RotationY", (byte*)&value.RotationY - start, 72);
-            Expect(errors, "ShipStep.RotationZ", (byte*)&value.RotationZ - start, 80);
-            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 88);
-            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 96);
-            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 104);
-            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 112);
-            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 120);
-            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 128);
-            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 136);
+            Expect(errors, "ShipStep.Around", (byte*)&value.Around - start, 8);
+            Expect(errors, "ShipStep.PositionX", (byte*)&value.PositionX - start, 16);
+            Expect(errors, "ShipStep.PositionY", (byte*)&value.PositionY - start, 24);
+            Expect(errors, "ShipStep.PositionZ", (byte*)&value.PositionZ - start, 32);
+            Expect(errors, "ShipStep.VelocityX", (byte*)&value.VelocityX - start, 40);
+            Expect(errors, "ShipStep.VelocityY", (byte*)&value.VelocityY - start, 48);
+            Expect(errors, "ShipStep.VelocityZ", (byte*)&value.VelocityZ - start, 56);
+            Expect(errors, "ShipStep.RotationW", (byte*)&value.RotationW - start, 64);
+            Expect(errors, "ShipStep.RotationX", (byte*)&value.RotationX - start, 72);
+            Expect(errors, "ShipStep.RotationY", (byte*)&value.RotationY - start, 80);
+            Expect(errors, "ShipStep.RotationZ", (byte*)&value.RotationZ - start, 88);
+            Expect(errors, "ShipStep.SpinX", (byte*)&value.SpinX - start, 96);
+            Expect(errors, "ShipStep.SpinY", (byte*)&value.SpinY - start, 104);
+            Expect(errors, "ShipStep.SpinZ", (byte*)&value.SpinZ - start, 112);
+            Expect(errors, "ShipStep.AccelerationX", (byte*)&value.AccelerationX - start, 120);
+            Expect(errors, "ShipStep.AccelerationY", (byte*)&value.AccelerationY - start, 128);
+            Expect(errors, "ShipStep.AccelerationZ", (byte*)&value.AccelerationZ - start, 136);
+            Expect(errors, "ShipStep.Throttle", (byte*)&value.Throttle - start, 144);
         }
         {
             SimStep value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(SimStep)", Unsafe.SizeOf<SimStep>(), 32);
+            Expect(errors, "sizeof(SimStep)", Unsafe.SizeOf<SimStep>(), 40);
             Expect(errors, "SimStep.Number", (byte*)&value.Number - start, 0);
             Expect(errors, "SimStep.Seconds", (byte*)&value.Seconds - start, 8);
-            Expect(errors, "SimStep.Ships", (byte*)&value.Ships - start, 16);
-            Expect(errors, "SimStep.ShipCount", (byte*)&value.ShipCount - start, 24);
+            Expect(errors, "SimStep.Clock", (byte*)&value.Clock - start, 16);
+            Expect(errors, "SimStep.Ships", (byte*)&value.Ships - start, 24);
+            Expect(errors, "SimStep.ShipCount", (byte*)&value.ShipCount - start, 32);
         }
         {
             SaveInfo value = default;

@@ -5,8 +5,10 @@ namespace Encke;
 /// <summary>What a ship's instruments read at one moment.</summary>
 public readonly record struct ShipReadings
 {
-    internal ShipReadings(in ShipData data)
+    internal ShipReadings(in ShipData data, SimWorld world)
     {
+        Body = world.BodyAt(data.Body);
+        Clock = world.ClockBefore + data.Clock;
         Altitude = data.Altitude;
         Speed = data.Speed;
         VerticalSpeed = data.VerticalSpeed;
@@ -24,13 +26,25 @@ public readonly record struct ShipReadings
         Assist = data.Assist;
     }
 
-    /// <summary>Metres above the radius of the nearest planet or moon. Terrain is not counted.</summary>
+    /// <summary>
+    /// The star, planet or moon that pulls on her, whose sphere of influence she is in, or
+    /// null in the field. What is about a body here is about this one.
+    /// </summary>
+    public CelestialBody? Body { get; init; }
+
+    /// <summary>
+    /// How long the planets have gone round in this universe, in seconds: the time to ask
+    /// <see cref="CelestialBody.At"/> for.
+    /// </summary>
+    public double Clock { get; init; }
+
+    /// <summary>Metres above the radius of the body that pulls on her. Terrain is not counted.</summary>
     public double Altitude { get; init; }
 
     /// <summary>Metres a second about the planet or moon that pulls on her, which does not count its own turning.</summary>
     public double Speed { get; init; }
 
-    /// <summary>Metres a second away from the nearest planet or moon; negative when falling toward it.</summary>
+    /// <summary>Metres a second away from that body; negative when falling toward it.</summary>
     public double VerticalSpeed { get; init; }
 
     /// <summary>The throttle lever, -1 (full astern, on the thrusters) to 1 (the main drive's full thrust).</summary>
@@ -65,6 +79,13 @@ public readonly record struct ShipReadings
 
     /// <summary>The path she takes from here with her engines off, or null where nothing pulls. Worked out each time it is asked for.</summary>
     public Orbit? Orbit => Encke.Orbit.From(Place, Velocity, BodyPull);
+
+    /// <summary>
+    /// Where that path next goes into another body's sphere of influence, or null if it does
+    /// not within one round. Worked out each time it is called, which takes a while: keep it
+    /// for as long as the readings stay the same, and use <see cref="ShipInstruments.Held"/>.
+    /// </summary>
+    public Encounter? FindEncounter() => Body is null ? null : Encounter.Next(Body, Place, Velocity, Clock);
 
     /// <summary>Whether the main drive's full thrust is the boosted one.</summary>
     public bool Boost { get; init; }

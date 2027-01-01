@@ -1,0 +1,28 @@
+// A small moon between the Earth and the real one, where a game begins. The keys are
+// explained in the game's scenes/space.json.
+{
+    "target": "base:scenes/space.json",
+    "changes": [
+        {
+            "op": "add",
+            "path": "/bodies/moonlet",
+            "value": {
+                "orbit": {
+                    "body": "earth",
+                    "half_axis": 100000000,
+                    "eccentricity": 0.01,
+                    "inclination": 62,
+                    "node": 0,
+                    "periapsis": 0,
+                    "start": 90
+                },
+                "radius": 200000,
+                "surface_gravity": 0.2,
+                "colour": [0.5, 0.42, 0.34],
+                "roughness": 0.95,
+                "sky_fill": 0.1,
+                "segments": 48
+            }
+        }
+    ]
+}

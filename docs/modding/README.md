@@ -18,6 +18,8 @@ Start here:
    behaviour of its own.
 9. [An autopilot](autopilot.md): working the controls of the game's ships.
 10. [Keeping state in a save](saves.md): what is saved without you, and saving the rest.
+11. [Planets, moons and the way between them](bodies.md): adding a moon, where it is, and
+    when a ship gets there.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.

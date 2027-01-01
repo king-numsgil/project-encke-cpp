@@ -132,10 +132,14 @@ public sealed class SavedShip
     public bool Flown => Document.Flown;
 
     /// <summary>
-    /// Whose she is, where she was, and how she moved. If the planet she was near is elsewhere
-    /// in this game, <see cref="SimWorld.RestoreShip"/> moves her along with it; this does not.
+    /// Whose she is, where she was, and how she moved, about the body named <see cref="Around"/>.
+    /// Its own <see cref="ShipState.Around"/> is null: which body of this game that is,
+    /// <see cref="SimWorld.RestoreShip"/> finds out.
     /// </summary>
     public ShipState State => new(new PlayerId(Document.Owner), new Pose(Document.Position, Document.Rotation), Document.Velocity, Document.Spin);
+
+    /// <summary>The <see cref="CelestialBody.FullName"/> of the body that pulled on her, or null for none.</summary>
+    public string? Around => Document.Around;
 
     /// <summary>What <see cref="SaveWriter.Write{T}(ShipId, string, T)"/> wrote of her, for this mod.</summary>
     /// <remarks>As for <see cref="SavedGame.Read"/>.</remarks>

@@ -7,12 +7,13 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x856124b510b5ede6;
+    inline constexpr u64 kVersion = 0xe17a2f16a00a6537;
 
     struct BootstrapArguments;
     struct DisplayInfo;
     struct StarSpawn;
     struct AtmosphereSpawn;
+    struct OrbitSpawn;
     struct BodySpawn;
     struct ShipModel;
     struct ShipLight;
@@ -135,6 +136,10 @@ namespace encke::mods::wire
         f64 y;
         // See x.
         f64 z;
+        // Metres; for its pull only.
+        f64 radius;
+        // m/s^2 at the radius; 0 pulls on nothing.
+        f64 surface_gravity;
         // Candela.
         f64 luminous_intensity;
         // Of its light, linear.
@@ -144,14 +149,16 @@ namespace encke::mods::wire
         // See red.
         f32 blue;
     };
-    static_assert(sizeof(StarSpawn) == 48);
+    static_assert(sizeof(StarSpawn) == 64);
     static_assert(offsetof(StarSpawn, x) == 0);
     static_assert(offsetof(StarSpawn, y) == 8);
     static_assert(offsetof(StarSpawn, z) == 16);
-    static_assert(offsetof(StarSpawn, luminous_intensity) == 24);
-    static_assert(offsetof(StarSpawn, red) == 32);
-    static_assert(offsetof(StarSpawn, green) == 36);
-    static_assert(offsetof(StarSpawn, blue) == 40);
+    static_assert(offsetof(StarSpawn, radius) == 24);
+    static_assert(offsetof(StarSpawn, surface_gravity) == 32);
+    static_assert(offsetof(StarSpawn, luminous_intensity) == 40);
+    static_assert(offsetof(StarSpawn, red) == 48);
+    static_assert(offsetof(StarSpawn, green) == 52);
+    static_assert(offsetof(StarSpawn, blue) == 56);
 
     // The air over a body, as Atmosphere in src/world/bodies.hpp. Metres, and coefficients per
     // metre.
@@ -202,10 +209,52 @@ namespace encke::mods::wire
     static_assert(offsetof(AtmosphereSpawn, ozone_peak) == 52);
     static_assert(offsetof(AtmosphereSpawn, ozone_width) == 56);
 
+    // The ellipse a body goes round, as KeplerOrbit in src/world/orbits.hpp.
+    struct OrbitSpawn
+    {
+        // Metres.
+        f64 half_axis;
+        // 0 to under 1.
+        f64 eccentricity;
+        // Toward its lowest point, unit, in the world's axes, as are the two after.
+        f64 lowest_x;
+        // See lowest_x.
+        f64 lowest_y;
+        // See lowest_x.
+        f64 lowest_z;
+        // A quarter further round, unit, likewise.
+        f64 onward_x;
+        // See onward_x.
+        f64 onward_y;
+        // See onward_x.
+        f64 onward_z;
+        // Its mean anomaly as this game begins, radians.
+        f64 mean;
+        // What that grows by, radians a second.
+        f64 rate;
+        // Of the body's sphere of influence, metres from its centre.
+        f64 reach;
+        // What it goes round: the place of a star or a body among all that were added, from 0.
+        i32 around;
+    };
+    static_assert(sizeof(OrbitSpawn) == 96);
+    static_assert(offsetof(OrbitSpawn, half_axis) == 0);
+    static_assert(offsetof(OrbitSpawn, eccentricity) == 8);
+    static_assert(offsetof(OrbitSpawn, lowest_x) == 16);
+    static_assert(offsetof(OrbitSpawn, lowest_y) == 24);
+    static_assert(offsetof(OrbitSpawn, lowest_z) == 32);
+    static_assert(offsetof(OrbitSpawn, onward_x) == 40);
+    static_assert(offsetof(OrbitSpawn, onward_y) == 48);
+    static_assert(offsetof(OrbitSpawn, onward_z) == 56);
+    static_assert(offsetof(OrbitSpawn, mean) == 64);
+    static_assert(offsetof(OrbitSpawn, rate) == 72);
+    static_assert(offsetof(OrbitSpawn, reach) == 80);
+    static_assert(offsetof(OrbitSpawn, around) == 88);
+
     // A planet or moon to put in the world: a sphere of one colour.
     struct BodySpawn
     {
-        // Its centre: metres, in the world's frame, as are the two after.
+        // Its centre, if it has no orbit: metres, in the world's frame, as are the two after.
         f64 x;
         // See x.
         f64 y;
@@ -229,8 +278,10 @@ namespace encke::mods::wire
         i32 segments;
         // Its air, or null.
         AtmosphereSpawn const* atmosphere;
+        // What it goes round, or null for one that stands still.
+        OrbitSpawn const* orbit;
     };
-    static_assert(sizeof(BodySpawn) == 72);
+    static_assert(sizeof(BodySpawn) == 80);
     static_assert(offsetof(BodySpawn, x) == 0);
     static_assert(offsetof(BodySpawn, y) == 8);
     static_assert(offsetof(BodySpawn, z) == 16);
@@ -243,6 +294,7 @@ namespace encke::mods::wire
     static_assert(offsetof(BodySpawn, sky_fill) == 56);
     static_assert(offsetof(BodySpawn, segments) == 60);
     static_assert(offsetof(BodySpawn, atmosphere) == 64);
+    static_assert(offsetof(BodySpawn, orbit) == 72);
 
     // One glTF file a ship is made from.
     struct ShipModel
@@ -481,7 +533,9 @@ namespace encke::mods::wire
         bool flown;
         // cd/m^2 of its models' emission at a strength of 1.
         f32 luminance;
-        // Its origin: metres, in the world's frame, as are the two after.
+        // The star or body it is placed from, as OrbitSpawn's, or -1 for the world's frame.
+        i32 around;
+        // Its origin: metres from the centre of that, in the world's axes, as are the two after.
         f64 x;
         // See x.
         f64 y;
@@ -495,7 +549,7 @@ namespace encke::mods::wire
         f64 rotation_y;
         // See rotation_w.
         f64 rotation_z;
-        // Of its centre of mass, m/s in the world's frame, once its hull has loaded.
+        // Of its centre of mass, m/s about the same, once its hull has loaded.
         f64 velocity_x;
         // See velocity_x.
         f64 velocity_y;
@@ -544,42 +598,43 @@ namespace encke::mods::wire
         // How many.
         i32 plume_count;
     };
-    static_assert(sizeof(ShipSpawn) == 240);
+    static_assert(sizeof(ShipSpawn) == 248);
     static_assert(offsetof(ShipSpawn, id) == 0);
     static_assert(offsetof(ShipSpawn, owner) == 4);
     static_assert(offsetof(ShipSpawn, flown) == 8);
     static_assert(offsetof(ShipSpawn, luminance) == 12);
-    static_assert(offsetof(ShipSpawn, x) == 16);
-    static_assert(offsetof(ShipSpawn, y) == 24);
-    static_assert(offsetof(ShipSpawn, z) == 32);
-    static_assert(offsetof(ShipSpawn, rotation_w) == 40);
-    static_assert(offsetof(ShipSpawn, rotation_x) == 48);
-    static_assert(offsetof(ShipSpawn, rotation_y) == 56);
-    static_assert(offsetof(ShipSpawn, rotation_z) == 64);
-    static_assert(offsetof(ShipSpawn, velocity_x) == 72);
-    static_assert(offsetof(ShipSpawn, velocity_y) == 80);
-    static_assert(offsetof(ShipSpawn, velocity_z) == 88);
-    static_assert(offsetof(ShipSpawn, spin_x) == 96);
-    static_assert(offsetof(ShipSpawn, spin_y) == 104);
-    static_assert(offsetof(ShipSpawn, spin_z) == 112);
-    static_assert(offsetof(ShipSpawn, mass) == 120);
-    static_assert(offsetof(ShipSpawn, models) == 128);
-    static_assert(offsetof(ShipSpawn, model_count) == 136);
-    static_assert(offsetof(ShipSpawn, pilot_eye) == 144);
-    static_assert(offsetof(ShipSpawn, sensor) == 152);
-    static_assert(offsetof(ShipSpawn, lights) == 160);
-    static_assert(offsetof(ShipSpawn, light_count) == 168);
-    static_assert(offsetof(ShipSpawn, display_count) == 172);
-    static_assert(offsetof(ShipSpawn, displays) == 176);
-    static_assert(offsetof(ShipSpawn, domes) == 184);
-    static_assert(offsetof(ShipSpawn, dome_count) == 192);
-    static_assert(offsetof(ShipSpawn, pilot_model) == 196);
-    static_assert(offsetof(ShipSpawn, glows) == 200);
-    static_assert(offsetof(ShipSpawn, glow_count) == 208);
-    static_assert(offsetof(ShipSpawn, move_count) == 212);
-    static_assert(offsetof(ShipSpawn, moves) == 216);
-    static_assert(offsetof(ShipSpawn, plumes) == 224);
-    static_assert(offsetof(ShipSpawn, plume_count) == 232);
+    static_assert(offsetof(ShipSpawn, around) == 16);
+    static_assert(offsetof(ShipSpawn, x) == 24);
+    static_assert(offsetof(ShipSpawn, y) == 32);
+    static_assert(offsetof(ShipSpawn, z) == 40);
+    static_assert(offsetof(ShipSpawn, rotation_w) == 48);
+    static_assert(offsetof(ShipSpawn, rotation_x) == 56);
+    static_assert(offsetof(ShipSpawn, rotation_y) == 64);
+    static_assert(offsetof(ShipSpawn, rotation_z) == 72);
+    static_assert(offsetof(ShipSpawn, velocity_x) == 80);
+    static_assert(offsetof(ShipSpawn, velocity_y) == 88);
+    static_assert(offsetof(ShipSpawn, velocity_z) == 96);
+    static_assert(offsetof(ShipSpawn, spin_x) == 104);
+    static_assert(offsetof(ShipSpawn, spin_y) == 112);
+    static_assert(offsetof(ShipSpawn, spin_z) == 120);
+    static_assert(offsetof(ShipSpawn, mass) == 128);
+    static_assert(offsetof(ShipSpawn, models) == 136);
+    static_assert(offsetof(ShipSpawn, model_count) == 144);
+    static_assert(offsetof(ShipSpawn, pilot_eye) == 152);
+    static_assert(offsetof(ShipSpawn, sensor) == 160);
+    static_assert(offsetof(ShipSpawn, lights) == 168);
+    static_assert(offsetof(ShipSpawn, light_count) == 176);
+    static_assert(offsetof(ShipSpawn, display_count) == 180);
+    static_assert(offsetof(ShipSpawn, displays) == 184);
+    static_assert(offsetof(ShipSpawn, domes) == 192);
+    static_assert(offsetof(ShipSpawn, dome_count) == 200);
+    static_assert(offsetof(ShipSpawn, pilot_model) == 204);
+    static_assert(offsetof(ShipSpawn, glows) == 208);
+    static_assert(offsetof(ShipSpawn, glow_count) == 216);
+    static_assert(offsetof(ShipSpawn, move_count) == 220);
+    static_assert(offsetof(ShipSpawn, moves) == 224);
+    static_assert(offsetof(ShipSpawn, plumes) == 232);
+    static_assert(offsetof(ShipSpawn, plume_count) == 240);
 
     // A place on the ground of a scene that has one.
     struct GroundPose
@@ -612,7 +667,8 @@ namespace encke::mods::wire
     // What a ship's instruments read.
     struct ShipData
     {
-        // Metres above the nearest body's radius.
+        // Metres above the radius of the body that pulls on the ship, or of the nearest if none
+        // does.
         f64 altitude;
         // Metres a second.
         f64 speed;
@@ -648,12 +704,16 @@ namespace encke::mods::wire
         // Its gravitational parameter, m^3/s^2; 0 where nothing pulls, and then the eight before
         // mean nothing.
         f64 body_pull;
+        // How long the bodies have gone round since this game began, seconds.
+        f64 clock;
+        // Which that body is, as OrbitSpawn's around, or -1.
+        i32 body;
         // The main drive may go to its boosted thrust.
         bool boost;
         // Flight assist is on.
         bool assist;
     };
-    static_assert(sizeof(ShipData) == 144);
+    static_assert(sizeof(ShipData) == 152);
     static_assert(offsetof(ShipData, altitude) == 0);
     static_assert(offsetof(ShipData, speed) == 8);
     static_assert(offsetof(ShipData, vertical_speed) == 16);
@@ -671,8 +731,10 @@ namespace encke::mods::wire
     static_assert(offsetof(ShipData, body_radius) == 112);
     static_assert(offsetof(ShipData, body_air) == 120);
     static_assert(offsetof(ShipData, body_pull) == 128);
-    static_assert(offsetof(ShipData, boost) == 136);
-    static_assert(offsetof(ShipData, assist) == 137);
+    static_assert(offsetof(ShipData, clock) == 136);
+    static_assert(offsetof(ShipData, body) == 144);
+    static_assert(offsetof(ShipData, boost) == 148);
+    static_assert(offsetof(ShipData, assist) == 149);
 
     // A flown ship for one step of the simulation: how it is, and, filled in by .NET, what its
     // engines do.
@@ -684,13 +746,15 @@ namespace encke::mods::wire
         bool boost;
         // As throttle.
         bool assist;
-        // Its origin: metres, in the world's frame, as are the two after.
+        // The star or body it is placed from, as ShipSpawn's: the one that pulls on it.
+        i32 around;
+        // Its origin: metres from the centre of that, in the world's axes, as are the two after.
         f64 position_x;
         // See position_x.
         f64 position_y;
         // See position_x.
         f64 position_z;
-        // Of its centre of mass, m/s in the world's frame.
+        // Of its centre of mass, m/s about the same.
         f64 velocity_x;
         // See velocity_x.
         f64 velocity_y;
@@ -719,27 +783,28 @@ namespace encke::mods::wire
         // In and out: how its lever stands, for its instruments, as in ShipData.
         f64 throttle;
     };
-    static_assert(sizeof(ShipStep) == 144);
+    static_assert(sizeof(ShipStep) == 152);
     static_assert(offsetof(ShipStep, ship) == 0);
     static_assert(offsetof(ShipStep, boost) == 4);
     static_assert(offsetof(ShipStep, assist) == 5);
-    static_assert(offsetof(ShipStep, position_x) == 8);
-    static_assert(offsetof(ShipStep, position_y) == 16);
-    static_assert(offsetof(ShipStep, position_z) == 24);
-    static_assert(offsetof(ShipStep, velocity_x) == 32);
-    static_assert(offsetof(ShipStep, velocity_y) == 40);
-    static_assert(offsetof(ShipStep, velocity_z) == 48);
-    static_assert(offsetof(ShipStep, rotation_w) == 56);
-    static_assert(offsetof(ShipStep, rotation_x) == 64);
-    static_assert(offsetof(ShipStep, rotation_y) == 72);
-    static_assert(offsetof(ShipStep, rotation_z) == 80);
-    static_assert(offsetof(ShipStep, spin_x) == 88);
-    static_assert(offsetof(ShipStep, spin_y) == 96);
-    static_assert(offsetof(ShipStep, spin_z) == 104);
-    static_assert(offsetof(ShipStep, acceleration_x) == 112);
-    static_assert(offsetof(ShipStep, acceleration_y) == 120);
-    static_assert(offsetof(ShipStep, acceleration_z) == 128);
-    static_assert(offsetof(ShipStep, throttle) == 136);
+    static_assert(offsetof(ShipStep, around) == 8);
+    static_assert(offsetof(ShipStep, position_x) == 16);
+    static_assert(offsetof(ShipStep, position_y) == 24);
+    static_assert(offsetof(ShipStep, position_z) == 32);
+    static_assert(offsetof(ShipStep, velocity_x) == 40);
+    static_assert(offsetof(ShipStep, velocity_y) == 48);
+    static_assert(offsetof(ShipStep, velocity_z) == 56);
+    static_assert(offsetof(ShipStep, rotation_w) == 64);
+    static_assert(offsetof(ShipStep, rotation_x) == 72);
+    static_assert(offsetof(ShipStep, rotation_y) == 80);
+    static_assert(offsetof(ShipStep, rotation_z) == 88);
+    static_assert(offsetof(ShipStep, spin_x) == 96);
+    static_assert(offsetof(ShipStep, spin_y) == 104);
+    static_assert(offsetof(ShipStep, spin_z) == 112);
+    static_assert(offsetof(ShipStep, acceleration_x) == 120);
+    static_assert(offsetof(ShipStep, acceleration_y) == 128);
+    static_assert(offsetof(ShipStep, acceleration_z) == 136);
+    static_assert(offsetof(ShipStep, throttle) == 144);
 
     // One step of the simulation.
     struct SimStep
@@ -748,16 +813,19 @@ namespace encke::mods::wire
         u64 number;
         // How long it is.
         f64 seconds;
+        // How long the bodies have gone round before it, since this game began, seconds.
+        f64 clock;
         // Every flown ship with a body, in the order they step in.
         ShipStep* ships;
         // How many.
         i32 ship_count;
     };
-    static_assert(sizeof(SimStep) == 32);
+    static_assert(sizeof(SimStep) == 40);
     static_assert(offsetof(SimStep, number) == 0);
     static_assert(offsetof(SimStep, seconds) == 8);
-    static_assert(offsetof(SimStep, ships) == 16);
-    static_assert(offsetof(SimStep, ship_count) == 24);
+    static_assert(offsetof(SimStep, clock) == 16);
+    static_assert(offsetof(SimStep, ships) == 24);
+    static_assert(offsetof(SimStep, ship_count) == 32);
 
     // One file of a universe that was saved. Its texts are UTF-8, not terminated, and .NET's until
     // the next save_list.

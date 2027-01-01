@@ -118,8 +118,8 @@ public class SaveJsonTests
     private static readonly Everything s_start = new(1, Mood.Calm, "", [new Part(1, true), new Part(2, true)], [], default, Quat.Identity, null);
 
     private static SaveDocument Empty() => new(
-        SaveJson.Format, "test", DateTime.UtcNow, "space", 0, [], 3,
-        [new ShipDocument(3, "base", 0, true, default, null, Quat.Identity, default, default, [], [], [], [])], []);
+        SaveJson.Format, "test", DateTime.UtcNow, "space", 0, 0, [], 3,
+        [new ShipDocument(3, "base", 0, true, null, default, Quat.Identity, default, default, [], [], [], [])], []);
 
     private static SavedGame For(string mod, SaveDocument document) => new(mod, new ModLog(mod), document);
 
@@ -245,6 +245,33 @@ public class SaveJsonTests
         Assert.Equal(default, Velocity(2));
         Assert.Equal(default, Velocity(3));
         Assert.Equal(2, (int)save["format"]!);
+    }
+
+    [Fact]
+    public void AShipOfAStillWorldIsPutAboutTheBodyThatPullsOnHer()
+    {
+        var save = (JsonObject)JsonNode.Parse("""
+            {
+                "format": 2,
+                "ships": [
+                    { "position": [7771000, -6121000, -700000], "velocity": [1, 2, 3], "near": { "body": "base:earth", "at": [1000000, -6121000, -700000] } },
+                    { "position": [300000000, 2000000, 0], "velocity": [1, 2, 3], "near": { "body": "base:moon", "at": [300000000, 0, 0] } },
+                    { "position": [200000000, -6121000, -700000], "velocity": [1, 2, 3], "near": { "body": "base:moon", "at": [300000000, 0, 0] } },
+                    { "position": [7, 8, 9], "velocity": [0, 0, 0], "near": null }
+                ]
+            }
+            """)!;
+        SaveJson.Upgrade(save, 2, [_ => throw new InvalidOperationException(), SaveUpgrades.AboutABody]);
+        (string? Around, Vec3 Place) Ship(int ship) =>
+            ((string?)save["ships"]![ship]!["around"], save["ships"]![ship]!["position"].Deserialize<Vec3>(SaveJson.Options));
+        Assert.Equal(("base:earth", new Vec3(6771000, 0, 0)), Ship(0));
+        Assert.Equal(("base:moon", new Vec3(0, 2000000, 0)), Ship(1));
+
+        // Nearer to the Moon than to the Earth, and the Earth's all the same.
+        Assert.Equal(("base:earth", new Vec3(199000000, 0, 0)), Ship(2));
+        Assert.Equal((null, new Vec3(7, 8, 9)), Ship(3));
+        Assert.All(save["ships"]!.AsArray(), ship => Assert.False(ship!.AsObject().ContainsKey("near")));
+        Assert.Equal((0.0, 3), ((double)save["clock"]!, (int)save["format"]!));
     }
 
     [Fact]

@@ -73,7 +73,7 @@ namespace encke::physics
     {
         Space& space = *character_space;
 
-        f64vec3 const on_owner = cube() ? gravity_at(registry, world().position) : f64vec3{0.0};
+        f64vec3 const on_owner = cube() ? gravity_at(registry, world().position, world().around) : f64vec3{0.0};
         f64vec3 const g        = space.world() ? pull(registry, feet(), on_owner) : space.gravity;
         f64vec3 const up = glm::length(g) > 0.0 ? -glm::normalize(g) : character_up;
         character_up     = up;
@@ -162,7 +162,8 @@ namespace encke::physics
 
         // By its feet, which may stand on a volume's bottom face.
         Space&        space = impl_->containing(feet, tuning().radius);
-        f64vec3 const g     = space.world() ? gravity_at(registry, feet) : space.vector_to_world(space.gravity);
+        f64vec3 const g =
+            space.world() ? gravity_at(registry, feet, space.around) : space.vector_to_world(space.gravity);
         impl_->make_character(space, space.to_local(feet), space.vector_to_local(up_from(g)));
 
         impl_->character_held     = true;
@@ -231,7 +232,8 @@ namespace encke::physics
     f64vec3 PhysicsWorld::up_at(entt::registry const& registry, f64vec3 const& point) const
     {
         Space const& space = impl_->containing(point, tuning().radius);
-        return up_from(space.world() ? gravity_at(registry, point) : space.vector_to_world(space.gravity));
+        return up_from(space.world() ? gravity_at(registry, point, space.around)
+                                     : space.vector_to_world(space.gravity));
     }
 
     bool PhysicsWorld::character_aboard() const

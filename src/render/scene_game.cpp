@@ -58,6 +58,8 @@ namespace encke
             registry.destroy(entity);
         }
         made_.clear();
+        primaries_.clear();
+        frame_    = entt::null;
         ship      = entt::null;
         sensor    = entt::null;
         pilot_eye = {};
@@ -182,12 +184,21 @@ namespace encke
         }
     }
 
-    void Scene::add_star(f64vec3 const& position, Star const& star)
+    entt::entity Scene::primary_at(i32 index) const
+    {
+        return index >= 0 ? primaries_.at(static_cast<size_t>(index)) : entt::entity{entt::null};
+    }
+
+    void Scene::add_star(f64vec3 const& position, Star const& star, f64 radius, f64 surface_gravity)
     {
         // Not drawn: only its light is.
         entt::entity const entity = registry.create();
         registry.emplace<Transform>(entity, Transform{.position = position});
         registry.emplace<Star>(entity, star);
+        registry.emplace<Primary>(entity, Primary{.index           = static_cast<i32>(primaries_.size()),
+                                                  .radius          = radius,
+                                                  .surface_gravity = surface_gravity});
+        primaries_.push_back(entity);
         made_.push_back(entity);
     }
 
@@ -203,8 +214,20 @@ namespace encke
 
         f32vec3 const      albedo = srgb_to_linear(plan.colour);
         entt::entity const entity = registry.create();
-        registry.emplace<Transform>(
-            entity, Transform{.position = plan.position, .scale = f32vec3{f64vec3{2.0 * plan.radius}}});
+        Transform          placed{.position = plan.position, .scale = f32vec3{f64vec3{2.0 * plan.radius}}};
+        Primary            primary{.index           = static_cast<i32>(primaries_.size()),
+                                   .radius          = plan.radius,
+                                   .surface_gravity = plan.surface_gravity};
+        if (plan.path.has_value())
+        {
+            placed.parent   = primary_at(plan.path->around);
+            placed.position = motion_at(plan.path->orbit, 0.0).position;
+            primary.reach   = plan.path->reach;
+            primary.orbit   = plan.path->orbit;
+        }
+        registry.emplace<Transform>(entity, placed);
+        registry.emplace<Primary>(entity, primary);
+        primaries_.push_back(entity);
         registry.emplace<Renderable>(entity, Renderable{
                                                  .mesh      = found->second,
                                                  .material  = MaterialHandle{},
@@ -246,7 +269,8 @@ namespace encke
         // compound of its models' hull shapes; aboard, a space of its own, whose
         // volume is their `VOL_` shapes, and where their parts collide.
         entt::entity const root = registry.create();
-        registry.emplace<Transform>(root, Transform{.position = plan.position, .rotation = plan.rotation});
+        registry.emplace<Transform>(
+            root, Transform{.position = plan.position, .rotation = plan.rotation, .parent = primary_at(plan.around)});
         registry.emplace<physics::ShipSpace>(
             root,
             physics::ShipSpace{.mass = plan.mass, .velocity = plan.velocity, .spin = plan.spin, .id = plan.id});
@@ -439,6 +463,7 @@ namespace encke
         {
             origin_   = plan.position;
             rotation_ = plan.rotation;
+            frame_    = primary_at(plan.around);
         }
     }
 
@@ -488,6 +513,7 @@ namespace encke
                                   .attachments      = {},
                                   .inside           = {},
                               }));
+        registry.get<Transform>(made_.back()).parent = frame_;
     }
 
     void Scene::add_spot(f64vec3 const& position, f64vec3 const& target, f32vec3 const& colour, f32 intensity,
@@ -500,6 +526,7 @@ namespace encke
                                                 .position = to_world(position),
                                                 .rotation = rotation_ * look_rotation(target - position,
                                                                                       f64vec3{0.0, 1.0, 0.0}),
+                                                .parent   = frame_,
                                             });
         registry.emplace<Light>(entity, Light{
                                             .colour       = srgb_to_linear(colour),

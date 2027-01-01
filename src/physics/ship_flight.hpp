@@ -13,7 +13,7 @@ namespace encke::physics
         // Among the flown ships, from 1, for as long as the scene is there.
         u32 id = 0;
 
-        f64vec3 velocity{0.0};       // of its centre of mass, world, m/s
+        f64vec3 velocity{0.0};       // of its centre of mass, m/s, about the Primary it hangs from, or in the world
         f64vec3 spin{0.0};           // pitch, yaw, roll as pilot_rates(), rad/s
         f64vec3 acceleration{0.0};   // from its engines alone, its frame, m/s^2
 
@@ -29,8 +29,9 @@ namespace encke::physics
     struct ShipStep
     {
         u32     id = 0;
-        f64vec3 position{0.0};                  // its origin, world
-        f64vec3 velocity{0.0};                  // of its centre of mass, world, m/s
+        i32     around = -1;                    // Primary::index of the body it is placed from; -1 for the world
+        f64vec3 position{0.0};                  // its origin, from there
+        f64vec3 velocity{0.0};                  // of its centre of mass, likewise, m/s
         f64quat rotation{1.0, 0.0, 0.0, 0.0};   // from the ship's frame to the world's
 
         // In the ship's frame, rad/s: as the step begins, and to be set to

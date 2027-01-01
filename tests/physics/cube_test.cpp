@@ -8,11 +8,14 @@
 #include "physics/ship_flight.hpp"
 #include "platform/worker_pool.hpp"
 #include "world/bodies.hpp"
+#include "world/orbits.hpp"
 #include "world/transform.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cmath>
+#include <limits>
 
 // What falls in space: rails, and the cube around the player's ship.
 namespace encke::physics
@@ -90,10 +93,10 @@ namespace encke::physics
                 }
             }
 
-            entt::entity add_box(f64vec3 const& position, f32 size)
+            entt::entity add_box(f64vec3 const& position, f32 size, entt::entity around = entt::null)
             {
                 entt::entity const box = registry.create();
-                registry.emplace<Transform>(box, Transform{.position = position, .scale = f32vec3{size}});
+                registry.emplace<Transform>(box, Transform{.position = position, .scale = f32vec3{size}, .parent = around});
                 physics.add_box(registry, box);
                 return box;
             }
@@ -275,6 +278,170 @@ namespace encke::physics
         CHECK(std::abs(apart.y - 28.5) < 0.1);
         CHECK(std::abs(apart.x) < 1.0);
         CHECK(std::abs(apart.z) < 1.0);
+    }
+
+    namespace
+    {
+        // A planet about a star and a moon about that, close and light enough that
+        // a minute of steps takes a ship from one sphere into the next.
+        struct Moons
+        {
+            entt::entity star   = entt::null;
+            entt::entity planet = entt::null;
+            entt::entity moon   = entt::null;
+
+            explicit Moons(entt::registry& registry)
+            {
+                auto const add = [&](entt::entity above, f64 radius, f64 gravity, f64 reach, optional<KeplerOrbit> orbit) {
+                    entt::entity const body = registry.create();
+                    registry.emplace<Transform>(body, Transform{.parent = above});
+                    registry.emplace<Primary>(body, Primary{.index           = above == entt::null ? 0 : above == star ? 1 : 2,
+                                                            .radius          = radius,
+                                                            .surface_gravity = gravity,
+                                                            .reach           = reach,
+                                                            .orbit           = orbit});
+                    return body;
+                };
+                auto const round = [](f64 half_axis, f64 pull) {
+                    return KeplerOrbit{.half_axis    = half_axis,
+                                       .eccentricity = 0.05,
+                                       .lowest       = f64vec3{1.0, 0.0, 0.0},
+                                       .onward       = f64vec3{0.0, 0.0, -1.0},
+                                       .mean         = 1.0,
+                                       .rate         = std::sqrt(pull / half_axis) / half_axis};
+                };
+                star   = add(entt::null, 7.0e8, 274.0, std::numeric_limits<f64>::infinity(), nullopt);
+                planet = add(star, 6.4e6, 9.8, 9.2e8, round(1.5e11, 274.0 * 7.0e8 * 7.0e8));
+                moon   = add(planet, 1.7e6, 1.6, 6.6e7, round(3.8e8, 9.8 * 6.4e6 * 6.4e6));
+                place_primaries(registry, 0.0);
+                propagate_transforms(registry);
+            }
+        };
+
+        void place_about(entt::registry& registry, entt::entity ship, entt::entity body)
+        {
+            registry.get<Transform>(ship).parent = body;
+            propagate_transforms(registry, ship);
+        }
+    }
+
+    TEST_CASE("a ship and her cube go over to the Moon, and back to the Earth", "[physics][cube][orbits]")
+    {
+        World              world;
+        Moons const        bodies{world.registry};
+        bool const         inward = GENERATE(true, false);
+        f64 const          sign   = inward ? -1.0 : 1.0;
+
+        // 15 km from the edge, on its way over that at 3 km/s, and a little along it.
+        f64vec3 const      from{6.6e7 - sign * 15'000.0, 0.0, 0.0};
+        f64vec3 const      velocity{sign * 3000.0, 0.0, 200.0};
+        entt::entity const ship = add_ship(world.registry, 1, from, velocity);
+        place_about(world.registry, ship, bodies.moon);
+        world.registry.emplace<CubeOwner>(ship);
+        world.start();
+
+        // One crate loose aboard and one drifting beside her.
+        entt::entity const aboard = world.add_box(from + f64vec3{1.0, 12.0, 0.5}, 0.5f, bodies.moon);
+        entt::entity const beside = world.add_box(from + f64vec3{0.0, 200.0, 0.0}, 1.0f, bodies.moon);
+
+        // Where it is from the Moon, whichever it is placed from.
+        auto const from_moon = [&](RigidBody const& rigid) {
+            return rigid.position + between(world.registry, rigid.around, bodies.moon, world.physics.clock()).position;
+        };
+        auto const drawn = [&](entt::entity entity) {
+            propagate_transforms(world.registry, ship);
+            return world.registry.get<WorldTransform>(entity).position;
+        };
+        world.run(2);
+        RigidBody const& her    = world.registry.get<RigidBody>(ship);
+        RigidBody const& loose  = world.registry.get<RigidBody>(beside);
+        f64vec3 const    in_her = world.registry.get<RigidBody>(aboard).position;
+        CHECK(her.around == (inward ? bodies.planet : bodies.moon));
+        CHECK(world.registry.get<Transform>(ship).parent == her.around);
+
+        entt::entity const before  = her.around;
+        u64                crossed = 0;
+        f64vec3            last    = from_moon(her);
+        f64vec3            moon    = drawn(bodies.moon);
+        f64vec3            crate   = drawn(beside);
+        for (u64 step = 0; step < 600; ++step)
+        {
+            world.run(1);
+
+            // Step by step nothing jumps: not her, and not what is drawn about her.
+            f64vec3 const now = from_moon(her);
+            REQUIRE(std::abs(glm::length(now - last) / seconds_a_step() - 3006.7) < 2.0);
+            last                   = now;
+            f64vec3 const moon_now = drawn(bodies.moon);
+            REQUIRE(std::abs(glm::length(moon_now - moon) / seconds_a_step() - 3006.7) < 2.0);
+            moon                    = moon_now;
+            f64vec3 const crate_now = drawn(beside);
+            REQUIRE(glm::length(crate_now - crate) < 1e-4);
+            crate = crate_now;
+            if (her.around != before && crossed == 0)
+            {
+                crossed = step;
+                CHECK(std::abs(glm::length(now) - 6.6e7) < 60.0);
+                CHECK(loose.around == her.around);
+                CHECK(world.registry.get<Transform>(beside).parent == her.around);
+                CHECK(world.physics.ships(world.registry)[0].around == (inward ? 2 : 1));
+            }
+        }
+        CHECK(her.around == (inward ? bodies.moon : bodies.planet));
+        CHECK(crossed > 250);
+        CHECK(crossed < 350);
+
+        // Nobody aboard felt it, and her orbit is about the new one.
+        CHECK(glm::length(world.registry.get<RigidBody>(aboard).position - in_her) < 1e-6);
+        f64vec3 const speed = world.registry.get<ShipFlight>(ship).velocity;
+        f64vec3 const about = speed + between(world.registry, her.around, bodies.moon, world.physics.clock()).velocity;
+        CHECK(glm::length(about - velocity) < 1.0);
+
+        // Only what she goes about pulls on her.
+        f64vec3 const fell  = world.registry.get<RigidBody>(ship).position + f64vec3{0.0, 10.0, 0.0};
+        f64 const     reach = glm::length(fell);
+        f64 const     pull  = inward ? 1.6 * 1.7e6 * 1.7e6 : 9.8 * 6.4e6 * 6.4e6;
+        world.run(1);
+        f64vec3 const gained = (world.registry.get<ShipFlight>(ship).velocity - speed) / seconds_a_step();
+        CHECK(glm::length(gained + fell / reach * (pull / reach / reach)) < 1e-6);
+    }
+
+    TEST_CASE("ships about two bodies each fall about their own", "[physics][cube][orbits]")
+    {
+        World              world;
+        Moons const        bodies{world.registry};
+        f64 const          mu_planet = 9.8 * 6.4e6 * 6.4e6;
+        f64 const          mu_moon   = 1.6 * 1.7e6 * 1.7e6;
+        f64vec3 const      here{7.0e6, 0.0, 0.0};
+        f64vec3 const      there{0.0, 0.0, 2.0e6};
+        entt::entity const other =
+            add_ship(world.registry, 2, there, f64vec3{std::sqrt(mu_moon / 2.0e6), 0.0, 0.0});
+        entt::entity const ship = add_ship(world.registry, 1, here, f64vec3{0.0, 0.0, -std::sqrt(mu_planet / 7.0e6)});
+        place_about(world.registry, other, bodies.moon);
+        place_about(world.registry, ship, bodies.planet);
+        world.registry.emplace<CubeOwner>(ship);
+        world.start();
+        world.run(3600);
+
+        // A minute round, each as far out as it was.
+        RigidBody const& far = world.registry.get<RigidBody>(other);
+        CHECK(far.outside);
+        CHECK(far.around == bodies.moon);
+        CHECK(world.registry.get<RigidBody>(ship).around == bodies.planet);
+        f64 const turned = std::sqrt(mu_moon / 2.0e6) / 2.0e6 * world.physics.clock();
+        CHECK(std::abs(glm::length(far.position) - 2.0e6) < 5.0);
+        CHECK(std::abs(std::atan2(far.position.x, far.position.z) - turned) < 1e-5);
+
+        // Held, neither they nor the Moon go on.
+        world.physics.hold_orbits(true);
+        world.run(1);
+        f64vec3 const stays = far.position;
+        f64vec3 const moon  = world.registry.get<Transform>(bodies.moon).position;
+        f64 const     clock = world.physics.clock();
+        world.run(60);
+        CHECK(far.position == stays);
+        CHECK(world.registry.get<Transform>(bodies.moon).position == moon);
+        CHECK(world.physics.clock() == clock);
     }
 
     TEST_CASE("a ship passes through the cube of another", "[physics][cube]")

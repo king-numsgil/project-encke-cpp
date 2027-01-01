@@ -4,8 +4,8 @@ namespace Encke;
 // scene is written in JSON is the game's business: mods/base/Shipbuilding and
 // mods/base/World.
 
-/// <summary>A place and a facing in the world's frame.</summary>
-/// <param name="Position">In metres.</param>
+/// <summary>A place and a facing in the world's axes.</summary>
+/// <param name="Position">In metres, from the centre of a body or in the world's frame, as is said wherever one is used.</param>
 /// <param name="Rotation">From the thing's own frame into the world's.</param>
 public readonly record struct Pose(Vec3 Position, Quat Rotation);
 
@@ -13,10 +13,26 @@ public readonly record struct Pose(Vec3 Position, Quat Rotation);
 /// <param name="Position">Where, in metres and the world's frame.</param>
 /// <param name="LuminousIntensity">How bright, in candela. The Sun has 2.98e27.</param>
 /// <param name="Colour">The colour of its light, linear red, green and blue. White is 1, 1, 1.</param>
-public sealed record StarPlan(Vec3 Position, double LuminousIntensity, Vec3 Colour);
+/// <param name="Radius">In metres. For its pull; 0 for a star without one.</param>
+/// <param name="SurfaceGravity">Its pull at the radius, in metres a second squared. What goes round it needs it.</param>
+public sealed record StarPlan(Vec3 Position, double LuminousIntensity, Vec3 Colour, double Radius = 0, double SurfaceGravity = 0);
+
+/// <summary>
+/// The ellipse that a planet or a moon goes round, by the numbers that astronomers use. Angles
+/// are in degrees. From the node on they are in the orbit's plane and grow the way it goes round.
+/// </summary>
+/// <param name="Around">What it goes round, which must pull.</param>
+/// <param name="HalfAxis">Half the long way across, in metres: between its lowest and its highest.</param>
+/// <param name="Eccentricity">0 for a circle, to under 1.</param>
+/// <param name="Inclination">How far its plane is tilted from that of the world's X and Z, which is the Earth's equator.</param>
+/// <param name="Node">Where it crosses that plane northward: degrees east of the world's +X, toward its -Z.</param>
+/// <param name="Periapsis">Where its lowest point is, from the node.</param>
+/// <param name="Start">Where it is as a new game begins, from the node.</param>
+public sealed record OrbitPlan(
+    CelestialBody Around, double HalfAxis, double Eccentricity, double Inclination, double Node, double Periapsis, double Start);
 
 /// <summary>A planet or a moon: a sphere of one colour.</summary>
-/// <param name="Position">Its centre, in metres and the world's frame.</param>
+/// <param name="Position">Its centre, in metres and the world's frame. Unused with an <paramref name="Orbit"/>.</param>
 /// <param name="Radius">In metres.</param>
 /// <param name="SurfaceGravity">Its pull at the radius, in metres a second squared, falling off with the square of the distance. 0 pulls on nothing.</param>
 /// <param name="Colour">sRGB red, green and blue, 0 to 1.</param>
@@ -27,18 +43,10 @@ public sealed record StarPlan(Vec3 Position, double LuminousIntensity, Vec3 Colo
 /// </param>
 /// <param name="Segments">How many flat pieces go around its equator, 8 to 4096. The horizon of a planet seen from low orbit wants 512, a far moon 48.</param>
 /// <param name="Atmosphere">Its air, or null for none.</param>
+/// <param name="Orbit">What it goes round, or null for one that stands still. One that pulls on nothing cannot have an orbit.</param>
 public sealed record BodyPlan(
     Vec3 Position, double Radius, double SurfaceGravity, Vec3 Colour, double Roughness, double SkyFill, int Segments,
-    AtmospherePlan? Atmosphere = null)
-{
-    /// <summary>
-    /// How fast something goes round it in a circle, in metres a second. Give a ship this,
-    /// level with the ground, and she stays at her altitude; at rest she falls.
-    /// </summary>
-    /// <param name="distance">From its centre, in metres, over 0.</param>
-    /// <returns>The speed, or 0 around a body that pulls on nothing.</returns>
-    public double CircularSpeed(double distance) => Math.Sqrt(SurfaceGravity * Radius * Radius / distance);
-}
+    AtmospherePlan? Atmosphere = null, OrbitPlan? Orbit = null);
 
 /// <summary>
 /// The air over a body, after Hillaire's 2020 model. Distances are in metres and
@@ -250,6 +258,10 @@ public sealed record ShipPlan(
 /// <summary>How a ship is at some moment: what differs between two of a kind.</summary>
 /// <param name="Owner">Whose it is, or <see cref="PlayerId.None"/>.</param>
 /// <param name="Pose">Where it is and which way it points.</param>
-/// <param name="Velocity">Of its centre of mass, in metres a second and the world's frame.</param>
+/// <param name="Velocity">Of its centre of mass, in metres a second and the world's axes.</param>
 /// <param name="Spin">In radians a second about its own axes, by the right hand.</param>
-public sealed record ShipState(PlayerId Owner, Pose Pose, Vec3 Velocity = default, Vec3 Spin = default);
+/// <param name="Around">
+/// The body that its place and its velocity are about, which is the one that pulls on it.
+/// Null for the world's frame: in the field, where there is ground.
+/// </param>
+public sealed record ShipState(PlayerId Owner, Pose Pose, Vec3 Velocity = default, Vec3 Spin = default, CelestialBody? Around = null);

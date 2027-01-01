@@ -1,0 +1,25 @@
+// The orbit page on the way to the Moon: the path, the Moon now and as she gets to its
+// sphere of influence, how long until then and how low she passes over it. On the right
+// display, and on the wide one. Her orbit is held, so the numbers stand still.
+{
+    "settings": { "scene": "space", "game": "space_to_moon", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        // Her displays, from cold and dark: power_start.json says what each is for.
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "page", "display": "pilot_mfd_centre", "page": "base:orbit" },
+        { "op": "wait", "frames": 60 },
+        { "op": "look", "left": -18, "up": -30 },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "settle" },
+        { "op": "capture", "file": "right.png" },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "settle" },
+        { "op": "capture", "file": "wide.png" }
+    ]
+}

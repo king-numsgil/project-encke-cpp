@@ -324,6 +324,7 @@ add_library(encke_core OBJECT
     src/vulkan/timestamps.cpp
 
     src/world/bodies.cpp
+    src/world/orbits.cpp
     src/world/transform.cpp
 )
 
@@ -666,6 +667,7 @@ add_executable(encke_tests
     tests/core/crash_report_test.cpp
     tests/core/json_test.cpp
     tests/game/cockpit_test.cpp
+    tests/game/moon_flight_test.cpp
     tests/game/orbit_flight_test.cpp
     tests/game/played_game.cpp
     tests/input/bindings_test.cpp
@@ -704,6 +706,7 @@ add_executable(encke_tests
     tests/ui/page_painter_test.cpp
     tests/ui/readings_test.cpp
     tests/world/bodies_test.cpp
+    tests/world/orbits_test.cpp
     tests/world/transform_test.cpp
 )
 

@@ -4,12 +4,46 @@
 // Everything has a name, for other entries and for patches to find it by.
 // Latitudes are degrees north. Longitudes are degrees east of the world's +X,
 // toward its -Z; nothing turns yet, so that is all there is to them.
+//
+// Everything is placed from what it goes round: the Earth from the Sun, the Moon
+// and the ships from the Earth. A body pulls on what is in its sphere of
+// influence and on nothing else, and how far that goes comes from its orbit and
+// its pull.
 {
+    "stars": {
+        "sun": {
+            // It goes round nothing, so this is in the world's frame, and may be
+            // anywhere.
+            "at": [0, 0, 0],
+            "radius": 695700000,
+            "surface_gravity": 274.2,
+
+            // Candela: 1.3e5 lux at the Earth.
+            "luminous_intensity": 2.98e27,
+            "colour": [1.0, 0.97, 0.93]
+        }
+    },
+
     "bodies": {
         "earth": {
-            // Its centre, far from the world's own middle on purpose: nothing
-            // may depend on being near it.
-            "at": [1000000, -6121000, -700000],
+            // Where it goes. "half_axis" is half the long way across the ellipse,
+            // "eccentricity" how far from a circle that is, and "inclination" how
+            // far its plane is tilted from the Earth's equator. "node" is where
+            // it crosses that going north, a longitude. From there on, the way
+            // the body goes, are "periapsis", its lowest point, and "start", where
+            // it is as a new game begins. Metres and degrees.
+            //
+            // The year of a game begins with the Sun 12 degrees north, which
+            // stands 40 degrees up, seen from the ship.
+            "orbit": {
+                "body": "sun",
+                "half_axis": 149598023000,
+                "eccentricity": 0.0167,
+                "inclination": 23.440937,
+                "node": -63.827174,
+                "periapsis": 120.555118,
+                "start": 211.608313
+            },
             "radius": 6371000,
 
             // m/s^2 at the radius: the Earth's as a whole, 3.986e14 m^3/s^2, over
@@ -45,29 +79,26 @@
         },
 
         "moon": {
-            // At first quarter, 90 degrees east of the Sun along the ecliptic,
-            // and as far north of that as it gets. Metres between centres.
-            "around": { "body": "earth", "latitude": 24.815863057187695, "longitude": 61.278629166999515, "distance": 384400000 },
+            // It begins at first quarter, 90 degrees east of the Sun along the
+            // ecliptic, and as far north of that as it gets, 5 degrees. Round
+            // in 27 days. Its sphere of influence goes out to 66200 km.
+            "orbit": {
+                "body": "earth",
+                "half_axis": 384400000,
+                "eccentricity": 0.0549,
+                "inclination": 27.945675,
+                "node": -58.071319,
+                "periapsis": 23.268757,
+                "start": 116.415878
+            },
             "radius": 1737400,
+            "surface_gravity": 1.625,
 
-            // It pulls on nothing until ships can pass from the Earth's sphere of
-            // influence into its own. It does not go round the Earth yet either.
-            "surface_gravity": 0,
+            // As dark as it is: it gives back an eighth of the light.
             "colour": [0.36, 0.35, 0.33],
             "roughness": 0.95,
             "sky_fill": 0.1,
             "segments": 48
-        }
-    },
-
-    "stars": {
-        "sun": {
-            // So that it stands 40 degrees up, seen from the ship.
-            "around": { "body": "earth", "latitude": 12.034100210537465, "longitude": -34.3774677078494, "distance": 149602223104.82297 },
-
-            // Candela: 1.3e5 lux at the Earth.
-            "luminous_intensity": 2.98e27,
-            "colour": [1.0, 0.97, 0.93]
         }
     },
 

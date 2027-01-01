@@ -1,0 +1,32 @@
+// The Vera Rubin in orbit 100 km over the Moon, the Earth over its horizon: how dark the
+// Moon is, how black the sky over it, and her orbit page about it. Positions are in her
+// frame, +Y the bow, the tail at 0.
+{
+    "settings": { "scene": "space", "game": "space_moon", "stats": false, "frame_limit": false },
+    "steps": [
+        // From behind her, over her bow to the Earth, and straight down.
+        { "op": "camera", "position": [14, -45, -22], "target": [0, 60, -4], "up": [0, 0, -1] },
+        { "op": "settle" },
+        { "op": "capture", "file": "earthrise.png" },
+        { "op": "camera", "position": [0, 20, -60], "target": [0, 20, 0], "up": [0, 1, 0] },
+        { "op": "settle" },
+        { "op": "capture", "file": "over_the_moon.png" },
+
+        // Her displays and dome, from cold and dark: power_start.json says what each is for.
+        { "op": "set", "movement": "seat" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "pilot_dome_power", "to": "ON" },
+        { "op": "wait", "frames": 60 },
+        { "op": "settle" },
+        { "op": "capture", "file": "seat.png" },
+        { "op": "look", "left": -18, "up": -30 },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "settle" },
+        { "op": "capture", "file": "page.png" }
+    ]
+}

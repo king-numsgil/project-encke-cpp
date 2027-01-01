@@ -22,7 +22,7 @@ public sealed class SaveFilesTests : IDisposable
     private static readonly FoundMod[] s_mods = [Mod("base", "0.1.0"), Mod("horn", "1.2.0")];
 
     private static SaveDocument Save(ulong step, string name = "Été", int minute = 0) => new(
-        SaveJson.Format, name, new DateTime(2026, 12, 30, 12, minute, 0, DateTimeKind.Utc), "space", step,
+        SaveJson.Format, name, new DateTime(2026, 12, 30, 12, minute, 0, DateTimeKind.Utc), "space", step, 0,
         s_mods.ToDictionary(m => m.Id, m => m.Manifest.Version.ToString()), 0, [], []);
 
     private string PathOf(string folder, string file) => Path.Combine(_root, "saves", folder, file);

@@ -18,7 +18,10 @@ namespace encke::physics
     //
     // In space, with a CubeOwner, Jolt has only a cube around that ship, and
     // positions relative to it; what is outside follows its rail (cube.cpp).
-    // Every position and velocity here is the world's all the same.
+    // What is called the world here is then the frame of the body the cube goes
+    // about, a Primary (world/orbits.hpp), and a body placed in space is a child
+    // of one. Only that one pulls, and past the edge of its sphere of influence
+    // the next does: the Transforms' parents change, and nothing moves.
     //
     // The ground is the terrain's, as collision meshes of chunks at one LOD,
     // physics.json's collision_lod by default, built on the worker pool around each moving body
@@ -83,7 +86,7 @@ namespace encke::physics
         // cube things move about one another as ever. Kept by rebuild().
         void hold_orbits(bool hold) { hold_orbits_ = hold; }
 
-        // A dynamic box on `entity`, which must be a root with a Transform:
+        // A dynamic box on `entity`, a root, or in space a child of a Primary:
         // its size is the Transform's scale, its pose the Transform's. Held
         // until the ground around it is built.
         void add_box(entt::registry& registry, entt::entity entity);
@@ -159,6 +162,10 @@ namespace encke::physics
         // Steps taken since init; frames waiting on ground take none.
         u64 steps() const;
 
+        // How long the planets have gone round since init, seconds. It stands
+        // still while orbits are held.
+        f64 clock() const;
+
         // Collision chunks built or building, surface or not.
         u32 collision_chunks() const;
 
@@ -181,11 +188,12 @@ namespace encke::physics
             Asleep,
         };
 
-        // Every body's collision shape as world-space triangles, three
-        // points each, one call per body. Shapes come from Jolt's own
+        // Every body's collision shape as triangles in the frame of the
+        // WorldTransforms, three points each, one call per body. Shapes come from Jolt's own
         // triangulation, so a sphere is a faceted one, and a box shows its
         // faces' diagonals.
-        void collision_triangles(function<void(ShapeKind kind, span<f64vec3 const> triangles)> const& visit) const;
+        void collision_triangles(entt::registry const&                                                     registry,
+                                 function<void(ShapeKind kind, span<f64vec3 const> triangles)> const& visit) const;
 
     private:
         struct Impl;

@@ -44,10 +44,17 @@ public sealed class SimShip
     /// <summary>Which ship it is.</summary>
     public ShipId Id { get; private set; }
 
-    /// <summary>Where its origin is, in metres and the world's frame.</summary>
+    /// <summary>
+    /// The star, planet or moon that pulls on it, whose sphere of influence it is in. It is
+    /// another once the ship has flown past the edge of that, and then <see cref="Position"/>
+    /// and <see cref="Velocity"/> jump, since they are about that one.
+    /// </summary>
+    public CelestialBody? Body { get; private set; }
+
+    /// <summary>Where its origin is, in metres from the centre of <see cref="Body"/>, in the world's axes.</summary>
     public Vec3 Position { get; private set; }
 
-    /// <summary>How its centre of mass moves, in metres a second and the world's frame.</summary>
+    /// <summary>How its centre of mass moves about <see cref="Body"/>, in metres a second and the same axes.</summary>
     public Vec3 Velocity { get; private set; }
 
     /// <summary>How it turns, in radians a second about its own axes, by the right hand.</summary>
@@ -177,8 +184,9 @@ public sealed class SimShip
     }
 
     /// <summary>Takes a ship as the engine has it, coasting.</summary>
-    internal void Begin(in Wire.ShipStep ship)
+    internal void Begin(in Wire.ShipStep ship, CelestialBody? body = null)
     {
+        Body = body;
         _flown = false;
         Id = new ShipId(ship.Ship);
         Position = new Vec3(ship.PositionX, ship.PositionY, ship.PositionZ);

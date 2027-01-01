@@ -60,14 +60,16 @@ namespace encke
             {
                 scene_.add_star(f64vec3{star.x, star.y, star.z},
                                 Star{.luminous_intensity = star.luminous_intensity,
-                                     .colour             = f32vec3{star.red, star.green, star.blue}});
+                                     .colour             = f32vec3{star.red, star.green, star.blue}},
+                                star.radius, star.surface_gravity);
             }
 
             void add_body(wire::BodySpawn const& body) override
             {
                 BodyPlan plan{
                     .position        = f64vec3{body.x, body.y, body.z},
-                    .radius          = body.radius,
+                    .path            = nullopt,
+                    .radius         = body.radius,
                     .surface_gravity = body.surface_gravity,
                     .colour          = f32vec3{body.red, body.green, body.blue},
                     .roughness       = body.roughness,
@@ -75,6 +77,19 @@ namespace encke
                     .segments        = static_cast<u32>(body.segments),
                     .atmosphere      = nullopt,
                 };
+                if (wire::OrbitSpawn const* const orbit = body.orbit)
+                {
+                    plan.path = BodyPlan::Path{
+                        .around = orbit->around,
+                        .orbit  = KeplerOrbit{.half_axis    = orbit->half_axis,
+                                              .eccentricity = orbit->eccentricity,
+                                              .lowest       = f64vec3{orbit->lowest_x, orbit->lowest_y, orbit->lowest_z},
+                                              .onward       = f64vec3{orbit->onward_x, orbit->onward_y, orbit->onward_z},
+                                              .mean         = orbit->mean,
+                                              .rate         = orbit->rate},
+                        .reach  = orbit->reach,
+                    };
+                }
                 if (wire::AtmosphereSpawn const* const air = body.atmosphere)
                 {
                     plan.atmosphere = Atmosphere{
@@ -99,6 +114,7 @@ namespace encke
                     .id        = ship.id,
                     .players   = ship.owner == kLocalPlayer,
                     .flown     = ship.flown,
+                    .around    = ship.around,
                     .position  = f64vec3{ship.x, ship.y, ship.z},
                     .rotation  = f64quat{ship.rotation_w, ship.rotation_x, ship.rotation_y, ship.rotation_z},
                     .velocity  = f64vec3{ship.velocity_x, ship.velocity_y, ship.velocity_z},

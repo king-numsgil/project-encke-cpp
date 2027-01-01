@@ -31,6 +31,8 @@ namespace encke
         registry.clear();
         ground_.reset();
         made_.clear();
+        primaries_.clear();
+        frame_    = entt::null;
         camera    = entt::null;
         sensor    = entt::null;
         ship      = entt::null;
@@ -215,6 +217,11 @@ namespace encke
 
         // Last frame's transforms, for motion vectors, are the renderer's to
         // keep, the camera's included.
-        propagate_transforms(registry);
+        compose();
+    }
+
+    void Scene::compose()
+    {
+        propagate_transforms(registry, ship);
     }
 }

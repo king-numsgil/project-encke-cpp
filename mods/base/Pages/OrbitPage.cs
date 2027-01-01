@@ -3,7 +3,8 @@ namespace Encke.Base.Pages;
 /// <summary>
 /// The path the ship takes with her engines off: drawn about the planet, seen from over its
 /// plane so that she goes round to the left, and in numbers. Altitudes are over the planet's
-/// radius.
+/// radius. If it goes into the Moon's sphere of influence, or out of the one she is in, the
+/// page says when, and how low she then comes over the body that pulls on her from there.
 /// </summary>
 internal sealed class OrbitPage : IDisplayPage
 {
@@ -42,16 +43,31 @@ internal sealed class OrbitPage : IDisplayPage
     // Of an open path, what is drawn goes this many times as far out as the ship is.
     private const double Beyond = 2.5;
 
+    // A moon is drawn once the path goes this much of the way out to it.
+    private const double Toward = 0.5;
+
+    // Where she next crosses into another sphere, found once for each readings that are held:
+    // ten times a second, however many displays show the page.
+    private ShipReadings _readings;
+    private Encounter? _encounter;
+
     /// <inheritdoc/>
     public void Draw(DisplayCanvas canvas, in ShipInstruments ship)
     {
         canvas.Clear(Style.Back);
-        canvas.Text(Style.Margin, Style.Margin / 2, "ORBIT", Style.TitleHeight, Style.Dim);
         ShipReadings now = ship.Held;
+        canvas.Text(Style.Margin, Style.Margin / 2, now.Body is { } about ? $"{about.Name.ToUpperInvariant()} ORBIT" : "ORBIT",
+            Style.TitleHeight, Style.Dim);
         if (now.Orbit is not { } held || ship.Live.Orbit is not { } live)
         {
             canvas.Text(canvas.Width / 2, canvas.Height / 2 - 20, "NO DATA", Style.TextHeight, Style.Dim, TextAlign.Centre);
             return;
+        }
+
+        if (now != _readings)
+        {
+            _readings = now;
+            _encounter = now.FindEncounter();
         }
 
         Fate fate = FateOf(in held, in now);
@@ -67,23 +83,25 @@ internal sealed class OrbitPage : IDisplayPage
         if (canvas.Width >= Wide)
         {
             float middle = canvas.Width / 2;
-            Path(canvas, in live, in ship, Style.Margin, 72, middle - Style.Margin, canvas.Height - 84);
-            Numbers(canvas, in held, in now, fate, middle, canvas.Width - Style.Margin, 130);
+            Path(canvas, in live, in ship, _encounter, Style.Margin, 72, middle - Style.Margin, canvas.Height - 84);
+            Numbers(canvas, in held, in now, _encounter, fate, middle, canvas.Width - Style.Margin, 130);
         }
         else
         {
-            Path(canvas, in live, in ship, Style.Margin, 62, canvas.Width - 2 * Style.Margin, 198);
-            Numbers(canvas, in held, in now, fate, Style.Margin, canvas.Width - Style.Margin, 264);
+            Path(canvas, in live, in ship, _encounter, Style.Margin, 62, canvas.Width - 2 * Style.Margin, 198);
+            Numbers(canvas, in held, in now, _encounter, fate, Style.Margin, canvas.Width - Style.Margin, 264);
         }
     }
 
     private static Fate FateOf(in Orbit orbit, in ShipReadings ship) =>
         orbit.Periapsis < ship.BodyRadius ? Fate.Impact
         : orbit.Periapsis < ship.BodyRadius + ship.BodyAir ? Fate.InAir
-        : orbit.IsClosed ? Fate.Stable
+        // Past the sphere's edge it is no longer this ellipse that she follows.
+        : orbit.Apoapsis <= (ship.Body?.Reach ?? double.PositiveInfinity) && orbit.IsClosed ? Fate.Stable
         : Fate.Escape;
 
-    private static void Numbers(DisplayCanvas canvas, in Orbit orbit, in ShipReadings ship, Fate fate, float left, float right, float y)
+    private static void Numbers(
+        DisplayCanvas canvas, in Orbit orbit, in ShipReadings ship, in Encounter? encounter, Fate fate, float left, float right, float y)
     {
         bool circular = orbit.Eccentricity < Circular;
         Altitude(canvas, left, right, y, "AP", orbit.Apoapsis - ship.BodyRadius, circular ? double.PositiveInfinity : orbit.TimeToApoapsis, Style.Text);
@@ -91,15 +109,34 @@ internal sealed class OrbitPage : IDisplayPage
         Altitude(canvas, left, right, y, "PE", orbit.Periapsis - ship.BodyRadius, circular ? double.PositiveInfinity : orbit.TimeToPeriapsis,
             fate is Fate.Impact or Fate.InAir ? Style.Warning : Style.Text);
         y += NumbersRow;
+        if (encounter is { } next)
+        {
+            // In place of how long a round takes, which she will not finish, and how round it is.
+            canvas.Text(left, y, $"{next.Body.Name.ToUpperInvariant()} IN", Number, Style.Good);
+            Time(canvas, right, y, next.Seconds, Style.Good);
+            y += NumbersRow;
+            double pass = next.Path.Periapsis - next.Body.Radius;
+            canvas.Text(left, y, "PASS AT", Number, Style.Dim);
+            canvas.Text(right - 42, y, $"{pass / 1000:F0}", Number, pass < next.Body.Air ? Style.Warning : Style.Text, TextAlign.Right);
+            canvas.Text(right, y + 0.8f * (Number - Unit), "km", Unit, Style.Dim, TextAlign.Right);
+            y += NumbersRow;
+            Inclination(canvas, in orbit, left, right, y);
+            return;
+        }
         canvas.Text(left, y, "PERIOD", Number, Style.Dim);
         Time(canvas, right, y, orbit.Period, Style.Text);
         y += NumbersRow;
-        canvas.Text(left, y, "INCL", Number, Style.Dim);
-        canvas.Text(right - 50, y, $"{orbit.Inclination:F2}", Number, Style.Text, TextAlign.Right);
-        canvas.Text(right, y + 0.8f * (Number - Unit), "deg", Unit, Style.Dim, TextAlign.Right);
+        Inclination(canvas, in orbit, left, right, y);
         y += NumbersRow;
         canvas.Text(left, y, "ECC", Number, Style.Dim);
         canvas.Text(right, y, $"{orbit.Eccentricity:F4}", Number, Style.Text, TextAlign.Right);
+    }
+
+    private static void Inclination(DisplayCanvas canvas, in Orbit orbit, float left, float right, float y)
+    {
+        canvas.Text(left, y, "INCL", Number, Style.Dim);
+        canvas.Text(right - 50, y, $"{orbit.Inclination:F2}", Number, Style.Text, TextAlign.Right);
+        canvas.Text(right, y + 0.8f * (Number - Unit), "deg", Unit, Style.Dim, TextAlign.Right);
     }
 
     // One of the ends: how high it is, and how long until she is there.
@@ -127,16 +164,17 @@ internal sealed class OrbitPage : IDisplayPage
         Time(canvas, right, y, seconds, Style.Text);
     }
 
-    // Hours, minutes and seconds, or days once there are many.
+    // Hours, minutes and seconds, or days and hours from two days on.
     private static void Time(DisplayCanvas canvas, float right, float y, double seconds, Colour colour)
     {
         if (!double.IsFinite(seconds))
         {
             canvas.Text(right, y, "--", Number, Style.Dim, TextAlign.Right);
         }
-        else if (seconds >= 100 * 3600)
+        else if (seconds >= 48 * 3600)
         {
-            canvas.Text(right, y, $"{seconds / 86400:F1} d", Number, colour, TextAlign.Right);
+            long hours = (long)(seconds / 3600);
+            canvas.Text(right, y, $"{hours / 24} d {hours % 24} h", Number, colour, TextAlign.Right);
         }
         else
         {
@@ -146,31 +184,73 @@ internal sealed class OrbitPage : IDisplayPage
     }
 
     // The planet, the path and the ship, as large as they go in the box. The ascending node
-    // is to the right, where it stays however the ends wander.
-    private static void Path(DisplayCanvas canvas, in Orbit orbit, in ShipInstruments ship, float left, float top, float width, float height)
+    // is to the right, where it stays however the ends wander. A moon that she is on her way
+    // to is there twice: now, and, in its sphere of influence, as she gets to that.
+    private static void Path(
+        DisplayCanvas canvas, in Orbit orbit, in ShipInstruments ship, in Encounter? encounter, float left, float top, float width, float height)
     {
         double radius = ship.Live.BodyRadius;
         double air = radius + ship.Live.BodyAir;
         double here = orbit.DistanceAt(orbit.Angle);
         double farthest = orbit.IsClosed ? double.PositiveInfinity : Math.Max(Beyond * here, 2 * radius);
+        Encounter? meeting = encounter is { Enters: true } ? encounter : null;
+        if (meeting is { } there && !orbit.IsClosed)
+        {
+            farthest = Math.Max(farthest, there.Place.Length);
+        }
 
-        // What there is to fit in: the planet all round, and the path.
+        // What there is to fit in: the planet all round, the path, and the moons.
         double west = -radius, east = radius, south = -radius, north = radius;
+        void Fit((double X, double Y) point, double around)
+        {
+            west = Math.Min(west, point.X - around);
+            east = Math.Max(east, point.X + around);
+            south = Math.Min(south, point.Y - around);
+            north = Math.Max(north, point.Y + around);
+        }
         for (int i = 0; i < Pieces; ++i)
         {
             if (At(in orbit, i, farthest) is { } point)
             {
-                west = Math.Min(west, point.X);
-                east = Math.Max(east, point.X);
-                south = Math.Min(south, point.Y);
-                north = Math.Max(north, point.Y);
+                Fit(point, 0);
             }
+        }
+        ShipReadings now = ship.Live;
+        bool Shown(CelestialBody moon, in Orbit path) =>
+            meeting?.Body == moon || (path.IsClosed && path.Apoapsis > Toward * moon.HalfAxis);
+        foreach (CelestialBody moon in now.Body?.Moons ?? [])
+        {
+            if (Shown(moon, in orbit))
+            {
+                Fit(orbit.Flatten(moon.At(now.Clock).Place), moon.Radius);
+            }
+        }
+        (double X, double Y) met = default;
+        if (meeting is { } ahead)
+        {
+            met = orbit.Flatten(ahead.Body.At(now.Clock + ahead.Seconds).Place);
+            Fit(met, ahead.Body.Reach);
         }
         double scale = Math.Min((width - 2 * Around) / (east - west), (height - 2 * Around) / (north - south));
         float x = left + width / 2 - (float)((west + east) / 2 * scale);
         float y = top + height / 2 + (float)((south + north) / 2 * scale);
 
         Disc(canvas, x, y, Math.Max(SmallestPlanet, (float)(radius * scale)), s_planet);
+        foreach (CelestialBody moon in now.Body?.Moons ?? [])
+        {
+            if (Shown(moon, in orbit))
+            {
+                (double X, double Y) at = orbit.Flatten(moon.At(now.Clock).Place);
+                Disc(canvas, x + (float)(at.X * scale), y - (float)(at.Y * scale), Math.Max(SmallestPlanet, (float)(moon.Radius * scale)), Style.Dim);
+            }
+        }
+        if (meeting is { } gate)
+        {
+            float metX = x + (float)(met.X * scale);
+            float metY = y - (float)(met.Y * scale);
+            canvas.Arc(metX, metY, (float)(gate.Body.Reach * scale), 0, 360, 2, Style.Dim);
+            Disc(canvas, metX, metY, Math.Max(SmallestPlanet, (float)(gate.Body.Radius * scale)), Style.Good);
+        }
 
         (double X, double Y)? last = At(in orbit, 0, farthest);
         for (int i = 1; i <= Pieces; ++i)

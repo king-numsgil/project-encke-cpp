@@ -1,0 +1,72 @@
+// The Vera Rubin about to come into the Moon's sphere of influence: 20 km from its edge, at
+// a kilometre a second. For tests, whose settings ask for it by name. What each key is for
+// is in space.json.
+{
+    "stars": {
+        "sun": {
+            "at": [0, 0, 0],
+            "radius": 695700000,
+            "surface_gravity": 274.2,
+            "luminous_intensity": 2.98e27,
+            "colour": [1.0, 0.97, 0.93]
+        }
+    },
+
+    "bodies": {
+        "earth": {
+            "orbit": {
+                "body": "sun",
+                "half_axis": 149598023000,
+                "eccentricity": 0.0167,
+                "inclination": 23.440937,
+                "node": -63.827174,
+                "periapsis": 120.555118,
+                "start": 211.608313
+            },
+            "radius": 6371000,
+            "surface_gravity": 9.82,
+            "colour": [0.22, 0.33, 0.42],
+            "roughness": 0.9,
+            "sky_fill": 0.1,
+            "segments": 512
+        },
+
+        "moon": {
+            "orbit": {
+                "body": "earth",
+                "half_axis": 384400000,
+                "eccentricity": 0.0549,
+                "inclination": 27.945675,
+                "node": -58.071319,
+                "periapsis": 23.268757,
+                "start": 116.415878
+            },
+            "radius": 1737400,
+            "surface_gravity": 1.625,
+            "colour": [0.36, 0.35, 0.33],
+            "roughness": 0.95,
+            "sky_fill": 0.1,
+            "segments": 48
+        }
+    },
+
+    "ships": {
+        "player": {
+            "loadout": "base:vera_rubin",
+            "player": 1,
+            "flown": true,
+
+            // The sphere reaches 66196 km from the Moon's centre. She is placed from that,
+            // and being outside is the Earth's from the first step on.
+            "over": {
+                "body": "moon",
+                "latitude": 0,
+                "longitude": 0,
+                "altitude": 64478928,
+                "heading": 90,
+                "pitch": 0
+            },
+            "velocity": [-1000, 0, -180]
+        }
+    }
+}

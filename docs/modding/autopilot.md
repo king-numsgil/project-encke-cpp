@@ -56,7 +56,7 @@ public void OnControls(in SimStep step)
 
 ## Which way, and how fast
 
-`Velocity` is in the world's frame and the stick turns the ship about her own axes, so
+`Velocity` is about the body that pulls on her, along the world's axes, and the stick turns the ship about her own, so
 `Rotation.Inverse` brings the one into the other. There the bow is +Y. The cross product of
 the two directions is the axis to turn about, and the angle between them how far.
 

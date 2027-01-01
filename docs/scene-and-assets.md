@@ -17,6 +17,11 @@ the registry otherwise, so the sim can later run on its own threads.
   composed once a pass by walking up to the nearest ancestor done this pass.
   `Scene::update` runs it after animation. A chain deeper than 32 is cut as
   a cycle; a missing parent leaves children as roots.
+- In space the pass begins at the player's ship (`Scene::compose`): she is at the middle of the
+  scene, not turned with her, and the bodies above her are placed from there, upward. So the
+  camera and the cockpit come out of small numbers, the same wherever she is, and the Sun's
+  distance enters only what is as far away. A `WorldTransform` is therefore good for one frame:
+  keep a `Transform`, or a place from a body (`world/orbits`), never a `WorldTransform`.
 - A spot light faces its entity's -Z (`look_rotation`). The camera is an
   entity too, a `Transform` and a `Camera`, looking down -Z; parented, it
   rides along. The extract copies its pose and lens into `CameraView`.
@@ -200,12 +205,17 @@ octree is never updated, so nothing is meshed, baked or loaded for it.
 game, in `mods/base/scenes/space.json`, through `Scene::add_star`, `add_body` and
 `add_ship` (`render/scene_game.cpp`; `docs/mods.md` has the way there): the Vera Rubin
 in a circular orbit 400 km up, nose on the horizon, over an Earth that is one finely tessellated
-sphere of a flat colour under its atmosphere, with the Moon and the Sun as the field
-has them. Only the Earth pulls, and only ships and what is loose move. `origin()` and `rotation()` are the ship's pose
-at the start. The camera is a child of the ship. `scenarios/flight.json`; flying is
-in `docs/physics.md`.
+sphere of a flat colour under its atmosphere. The Sun is the top of a tree: the Earth goes round
+it, the Moon round the Earth, and a ship is the child of the body that pulls on her
+(`docs/physics.md`, In space). They begin where the field has them. `origin()` and
+`rotation()` are the ship's pose at the start, from the body that `frame()` names. The camera
+is a child of the ship. `scenarios/flight.json`; flying is in `docs/physics.md`.
 
 Bodies a scenario spawns there are at rest in the ship's cube (`docs/physics.md`).
+
+`space_moon.json` has her 100 km over the Moon and `space_to_moon.json` on her way there, for
+scenarios and tests; no menu offers them. The planets' plain spheres are placeholders for
+procedural bodies.
 
 ### The field
 

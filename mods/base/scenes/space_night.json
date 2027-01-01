@@ -3,7 +3,15 @@
 {
     "bodies": {
         "earth": {
-            "at": [1000000, -6121000, -700000],
+            "orbit": {
+                "body": "sun",
+                "half_axis": 149598023000,
+                "eccentricity": 0.0167,
+                "inclination": 23.440937,
+                "node": -63.827174,
+                "periapsis": 120.555118,
+                "start": 211.608313
+            },
             "radius": 6371000,
             "surface_gravity": 9.82,
             "colour": [0.22, 0.33, 0.42],
@@ -27,7 +35,9 @@
 
     "stars": {
         "sun": {
-            "around": { "body": "earth", "latitude": 12.034100210537465, "longitude": -34.3774677078494, "distance": 149602223104.82297 },
+            "at": [0, 0, 0],
+            "radius": 695700000,
+            "surface_gravity": 274.2,
             "luminous_intensity": 2.98e27,
             "colour": [1.0, 0.97, 0.93]
         }

@@ -8,6 +8,7 @@
 #include "physics/components.hpp"
 #include "physics/gravity.hpp"
 #include "physics/ship_flight.hpp"
+#include "world/orbits.hpp"
 #include "world/transform.hpp"
 
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
@@ -19,6 +20,15 @@
 // moves between them and the world.
 namespace encke::physics
 {
+    namespace
+    {
+        // As ShipStep has it.
+        i32 index_of(entt::registry const& registry, entt::entity around)
+        {
+            return around != entt::null ? registry.get<Primary>(around).index : -1;
+        }
+    }
+
     Space* PhysicsWorld::Impl::find(entt::entity ship)
     {
         for (std::unique_ptr<Space>& space : spaces)
@@ -41,7 +51,8 @@ namespace encke::physics
     {
         for (size_t index = 1; index < spaces.size(); ++index)
         {
-            if (spaces[index]->distance(spaces[index]->to_local(point)) < radius)
+            if (spaces[index]->around == world().around &&
+                spaces[index]->distance(spaces[index]->to_local(point)) < radius)
             {
                 return *spaces[index];
             }
@@ -64,7 +75,7 @@ namespace encke::physics
         for (size_t index = 1; index < spaces.size(); ++index)
         {
             Space& space = *spaces[index];
-            if (&space != &current && space.distance(space.to_local(point)) < radius)
+            if (&space != &current && space.around == current.around && space.distance(space.to_local(point)) < radius)
             {
                 return space;
             }
@@ -100,10 +111,13 @@ namespace encke::physics
             {
                 continue;
             }
+            space->around           = primary_of(registry, entity);
+            f64vec3 const position = space->around != entt::null ? registry.get<Transform>(entity).position
+                                                                 : world_transform.position;
             if (space->placed)
             {
                 f64 const     dt       = *elapsed;
-                f64vec3 const velocity = (world_transform.position - space->position) / dt;
+                f64vec3 const velocity = (position - space->position) / dt;
                 space->acceleration    = (velocity - space->velocity) / dt;
                 space->velocity        = velocity;
 
@@ -115,10 +129,11 @@ namespace encke::physics
                 f64 const angle = glm::angle(turn);
                 space->spin     = angle > 1.0e-12 ? glm::axis(turn) * (angle / dt) : f64vec3{0.0};
             }
-            space->position = world_transform.position;
+            space->position = position;
             space->rotation = world_transform.rotation;
             space->placed   = true;
-            space->gravity  = space->vector_to_local(gravity_at(registry, space->position) - space->acceleration);
+            space->gravity  = space->vector_to_local(gravity_at(registry, space->position, space->around) -
+                                                     space->acceleration);
         }
     }
 
@@ -166,12 +181,16 @@ namespace encke::physics
             registry.emplace<ShipShapeTaken>(entity);
         }
 
-        for (size_t index = 1; index < spaces.size(); ++index)
+        // The cube's owner first: the others are placed in it or outside.
+        for (bool const owner : {true, false})
         {
-            Space& space = *spaces[index];
-            if (!space.body && !space.hull.empty())
+            for (size_t index = 1; index < spaces.size(); ++index)
             {
-                make_ship_body(registry, space);
+                Space& space = *spaces[index];
+                if (!space.body && !space.hull.empty() && registry.all_of<CubeOwner>(space.ship) == owner)
+                {
+                    make_ship_body(registry, space);
+                }
             }
         }
     }
@@ -207,7 +226,9 @@ namespace encke::physics
             // It keeps the velocity and spin it has, however slow.
             in_vacuum(settings);
         }
-        settings.mLinearVelocity  = to_jolt_vector(ship.velocity - world().velocity);
+        entt::entity const  around = primary_of(registry, space.ship);
+        encke::Motion const from   = cube() ? between(registry, around, world().around, clock) : encke::Motion{};
+        settings.mLinearVelocity   = to_jolt_vector(ship.velocity + from.velocity - world().velocity);
         settings.mAngularVelocity = to_jolt_vector(registry.get<Transform>(space.ship).rotation * ship.spin);
         // It had this velocity already, as far as the gravity aboard goes.
         space.velocity = ship.velocity;
@@ -219,11 +240,29 @@ namespace encke::physics
             log::error("physics: a ship has no body, and will not move");
             return;
         }
-        space.body = true;
+        space.body        = true;
+        RigidBody& rigid  = registry.get<RigidBody>(space.ship);
+        f64 const  inside = 0.5 * config::physics().cube.size + config::physics().cube.hysteresis;
         if (!cube() && registry.all_of<CubeOwner>(space.ship))
         {
             begin_cube(registry, space.ship, ship.velocity);
         }
+        else if (cube() && glm::length(rigid.position - world().position) > 2.0 * inside)
+        {
+            // As it was placed, and not by way of the cube's numbers.
+            Transform const& placed  = registry.get<Transform>(space.ship);
+            rigid.outside            = true;
+            rigid.around             = around;
+            rigid.previous_position  = placed.position;
+            rigid.position           = placed.position;
+            rigid.velocity           = ship.velocity;
+            rigid.spin               = placed.rotation * ship.spin;
+        }
+        else
+        {
+            space.velocity += from.velocity;
+        }
+        space.around = rigid.around;
         log::info("physics: a ship's hull of %zu pieces, %.0f t, %.1f m from its origin at most",
                   compound.mSubShapes.size(), mass / 1000.0, bound);
     }
@@ -244,10 +283,11 @@ namespace encke::physics
             space.spin         = now.spin;
             space.position     = now.position;
             space.rotation     = now.rotation;
+            space.around       = registry.get<RigidBody>(space.ship).around;
             // In space, by the very pull that was in the acceleration. Gravity
             // where the ship is now would leave what it changed by in the step,
             // and things aboard would drift.
-            f64vec3 const gravity = !cube() ? gravity_at(registry, space.position)
+            f64vec3 const gravity = !cube() ? gravity_at(registry, space.position, space.around)
                                     : space.placed ? space.fallen / dt
                                                    : f64vec3{0.0};
             space.gravity = space.vector_to_local(gravity - space.acceleration);
@@ -273,6 +313,7 @@ namespace encke::physics
             flown.push_back(space.ship);
             flying.push_back(ShipStep{
                 .id           = flight->id,
+                .around       = index_of(registry, registry.get<RigidBody>(space.ship).around),
                 .position     = now.position,
                 .velocity     = now.velocity,
                 .rotation     = now.rotation,
@@ -348,6 +389,7 @@ namespace encke::physics
             // Still loading, it is where it was put, about to set off.
             ShipStep now{
                 .id           = ship.id,
+                .around       = index_of(registry, primary_of(registry, entity)),
                 .position     = transform.position,
                 .velocity     = ship.velocity,
                 .rotation     = transform.rotation,
@@ -361,6 +403,7 @@ namespace encke::physics
             if (rigid != nullptr && impl_)
             {
                 Impl::Motion const moving = impl_->motion(*rigid);
+                now.around                = index_of(registry, rigid->around);
                 now.position              = moving.position;
                 now.velocity              = moving.velocity;
                 now.rotation              = moving.rotation;
@@ -378,7 +421,8 @@ namespace encke::physics
         return found;
     }
 
-    void PhysicsWorld::Impl::move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to) const
+    void PhysicsWorld::Impl::move_body(entt::registry const& registry, RigidBody& rigid, Transform& transform,
+                                       Space& from, Space& to) const
     {
         JPH::BodyID const         id = body_id(rigid);
         JPH::BodyCreationSettings settings;
@@ -391,10 +435,15 @@ namespace encke::physics
             settings = lock.GetBody().GetBodyCreationSettings();
         }
 
-        f64vec3 const point = from.to_world(from_jolt(settings.mPosition));
+        // Out of a ship that goes about another body than the cube does.
+        encke::Motion const apart =
+            from.around == to.around ? encke::Motion{} : between(registry, from.around, to.around, clock);
+
+        f64vec3 const here  = from.to_world(from_jolt(settings.mPosition));
+        f64vec3 const point = here + apart.position;
         f64quat const turn  = from.rotation * from_jolt(settings.mRotation);
         f64vec3 const velocity =
-            from.vector_to_world(from_jolt_vector(settings.mLinearVelocity)) + from.carried(point);
+            from.vector_to_world(from_jolt_vector(settings.mLinearVelocity)) + from.carried(here) + apart.velocity;
         f64vec3 const spin = from.vector_to_world(from_jolt_vector(settings.mAngularVelocity)) + from.spin;
 
         settings.mPosition        = to_jolt(to.to_local(point));
@@ -430,7 +479,7 @@ namespace encke::physics
 
         // A RigidBody's place is in the world unless it is aboard.
         auto const carry = [&](f64vec3 const& p) {
-            f64vec3 const in_world = from.world() ? p : from.to_world(p);
+            f64vec3 const in_world = (from.world() ? p : from.to_world(p)) + apart.position;
             return to.world() ? in_world : to.to_local(in_world);
         };
         auto const rotate = [&](f64quat const& q) { return glm::conjugate(to.rotation) * (from.rotation * q); };
@@ -440,7 +489,8 @@ namespace encke::physics
         rigid.rotation          = rotate(rigid.rotation);
         rigid.body              = moved.GetIndexAndSequenceNumber();
         rigid.space             = to.ship;
-        transform.parent        = to.ship;
+        rigid.around            = to.around;
+        transform.parent        = to.world() ? to.around : to.ship;
 
         log::info("physics: a body moved into %s", to.world() ? "the world" : "a ship");
     }
@@ -464,7 +514,7 @@ namespace encke::physics
             Space&        to    = destination(place, rigid.bound, from);
             if (&to != &from)
             {
-                move_body(rigid, transform, from, to);
+                move_body(registry, rigid, transform, from, to);
             }
         }
 

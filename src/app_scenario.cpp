@@ -208,6 +208,7 @@ namespace encke
                                     .position = scene_.to_world(first + f64vec3{x, y, z} * spacing),
                                     .rotation = scene_.rotation() * glm::angleAxis(tilt, axis),
                                     .scale    = f32vec3{size},
+                                    .parent   = scene_.frame(),
                                 });
                     scene_.registry.emplace<Renderable>(
                         entity, Renderable{

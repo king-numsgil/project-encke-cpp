@@ -92,5 +92,6 @@ If your code adds ships through `SimContext.World`, put them back yourself. In a
 warning in the log. The game's own mod does this in `mods/base/World/SceneBuilder.cs`.
 
 Add your planets and moons first, new game or not, and keep the names you give `AddBody`. A ship is
-saved with the name of the body she was nearest to. If a later version of your mod has that body
-elsewhere, `RestoreShip` puts her as far from it as she was.
+saved with the name of the body she is about and her place from its centre. Without that body,
+`RestoreShip` puts her at that place in the world's frame, where nothing may pull on her. The time
+that went by is saved too, and your moons go on from where they had got to.

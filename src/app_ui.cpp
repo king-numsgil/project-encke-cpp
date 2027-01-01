@@ -152,7 +152,7 @@ namespace encke
         if (show_collision_)
         {
             physics_.collision_triangles(
-                [this](physics::PhysicsWorld::ShapeKind kind, span<f64vec3 const> triangles) {
+                scene_.registry, [this](physics::PhysicsWorld::ShapeKind kind, span<f64vec3 const> triangles) {
                     u32 const colour = collision_colour(kind);
                     for (size_t index = 0; index + 2 < triangles.size(); index += 3)
                     {

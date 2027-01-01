@@ -9,6 +9,7 @@
 #include "physics/gravity.hpp"
 #include "platform/thread.hpp"
 #include "platform/worker_pool.hpp"
+#include "world/orbits.hpp"
 #include "world/transform.hpp"
 
 #include <Jolt/Core/Factory.h>
@@ -103,9 +104,15 @@ namespace encke::physics
     bool PhysicsWorld::Impl::add_body(entt::registry& registry, entt::entity entity,
                                       JPH::BodyCreationSettings const& settings, f64 bound)
     {
-        Transform const&          transform = registry.get<Transform>(entity);
-        JPH::BodyCreationSettings placed    = settings;
-        placed.mPosition                    = to_jolt(world().to_local(from_jolt(settings.mPosition)));
+        // In the cube's numbers, if it was placed from another body.
+        Transform const&   transform = registry.get<Transform>(entity);
+        entt::entity const given     = primary_of(registry, entity);
+        entt::entity const around    = cube() ? world().around : given;
+        f64vec3 const      shift    = given == around ? f64vec3{0.0} : between(registry, given, around, clock).position;
+        f64vec3 const      position = transform.position + shift;
+
+        JPH::BodyCreationSettings placed = settings;
+        placed.mPosition                 = to_jolt(world().to_local(from_jolt(settings.mPosition) + shift));
         if (cube())
         {
             in_vacuum(placed);
@@ -119,14 +126,15 @@ namespace encke::physics
 
         registry.emplace<RigidBody>(entity, RigidBody{
                                                 .body              = body->GetID().GetIndexAndSequenceNumber(),
-                                                .previous_position = transform.position,
-                                                .position          = transform.position,
+                                                .previous_position = position,
+                                                .position          = position,
                                                 .previous_rotation = transform.rotation,
                                                 .rotation          = transform.rotation,
                                                 .bound             = bound,
                                                 .added             = false,
                                                 .space             = entt::null,
-                                                .outside           = false,
+                                                .around            = around,
+                                                .outside          = false,
                                                 .velocity          = f64vec3{0.0},
                                                 .spin              = f64vec3{0.0},
                                             });
@@ -145,7 +153,7 @@ namespace encke::physics
         // Each awake body in the world gets its own gravity, as a force
         // for this step. In the cube that is what differs from its owner's,
         // which gets none.
-        f64vec3 const       on_owner = cube() ? gravity_at(registry, world().position) : f64vec3{0.0};
+        f64vec3 const on_owner = cube() ? gravity_at(registry, world().position, world().around) : f64vec3{0.0};
         JPH::BodyID const   owner    = cube() ? body_id(registry.get<RigidBody>(cube_owner)) : JPH::BodyID{};
         JPH::PhysicsSystem& system   = *world().system;
         JPH::BodyIDVector   active;
@@ -196,8 +204,10 @@ namespace encke::physics
             space->system->Update(dt, 1, temp.get(), jobs.get());
         }
         ++steps;
+        clock_before = clock;
         if (cube())
         {
+            clock += orbits_held ? 0.0 : static_cast<f64>(dt);
             advance_cube(registry, static_cast<f64>(dt));
         }
 
@@ -220,6 +230,7 @@ namespace encke::physics
         }
         if (cube())
         {
+            cross_spheres(registry);
             follow_rails(registry, static_cast<f64>(dt));
         }
         note_velocities(registry);
@@ -452,7 +463,10 @@ namespace encke::physics
             {
                 if (!rigid.added)
                 {
-                    bodies.AddBody(body_id(rigid), JPH::EActivation::Activate);
+                    if (!rigid.outside)
+                    {
+                        bodies.AddBody(body_id(rigid), JPH::EActivation::Activate);
+                    }
                     rigid.added = true;
                     --impl_->held;
                     ++impl_->dynamic;
@@ -489,12 +503,18 @@ namespace encke::physics
         impl_->alpha      = alpha;
         impl_->last_steps = taken;
 
-        // In the frame of the space each body is in, which is its parent's.
+        // In the frame of the space each body is in, which is its parent's. The
+        // planets as far between the last two steps as everything else.
+        place_primaries(registry, glm::mix(impl_->clock_before, impl_->clock, alpha));
         for (auto const [entity, rigid, transform] : registry.view<RigidBody, Transform>().each())
         {
             if (!rigid.added)
             {
                 continue;
+            }
+            if (rigid.space == entt::null && rigid.around != entt::null)
+            {
+                transform.parent = rigid.around;
             }
             transform.position = glm::mix(rigid.previous_position, rigid.position, alpha);
             transform.rotation = glm::slerp(rigid.previous_rotation, rigid.rotation, alpha);
@@ -540,6 +560,11 @@ namespace encke::physics
     u64 PhysicsWorld::steps() const
     {
         return impl_ ? impl_->steps : 0;
+    }
+
+    f64 PhysicsWorld::clock() const
+    {
+        return impl_ ? impl_->clock : 0.0;
     }
 
     u32 PhysicsWorld::collision_chunks() const

@@ -40,7 +40,8 @@ inline maths there.
 - Gravity is each body's own. The system's gravity is zero; before every
   step each awake body gets a force toward the centre of the `Body` whose
   surface is nearest, `Body::surface_gravity` at the radius and inverse
-  square beyond. Nothing assumes a world up.
+  square beyond. In space it is the one whose sphere of influence it is in (In
+  space, below). Nothing assumes a world up.
 - Bodies are swept (`EMotionQuality::LinearCast`). Tested only where each
   step ends, a half-metre box dropped from 60 m passed a one-sided terrain
   triangle between two steps.
@@ -182,7 +183,28 @@ which near the Earth, at 7.7 km/s, come in steps of 0.5 mm/s, where one of the V
 RCS stations gives her 3 mm/s a step. So the engine keeps the orbit, in f64, and Jolt has
 only what differs from it.
 
-- A **rail** (`Rail`) is a position and a velocity in the world. `advance` steps it by
+- **Stars, planets and moons are `Primary`s** (`world/orbits`), a tree with the Sun at the
+  top. Each goes round its parent on a Kepler ellipse that nothing disturbs, so where it is
+  follows from the clock alone (`motion_at`): no error grows, and nothing of it is saved. What
+  the game adds is in `mods/base/scenes/space.json`.
+- **One body pulls at a time**, the one whose sphere of influence a thing is in, as in KSP. A
+  sphere reaches `a (m/M)^(2/5)`, worked out in C# (`CelestialBody.Reach`): 66,200 km for the
+  Moon, 925,000 km for the Earth. The top of the tree has no edge.
+- **Places are from the centre of the body a thing is about**: `RigidBody::around`,
+  `Rail::around` and `Space::around` say which, and its `Transform` is that body's child. So no
+  number has the Sun's distance in it, which would leave steps of 30 micrometres.
+  `between` gives one body's motion from another by way of their lowest common parent.
+  Null is the world's own frame with the pull of the nearest surface, as the field has it.
+- **Crossing into another sphere** (`cross_spheres`, after each step) changes what the cube is
+  about: its position and velocity are converted, and those of all that is in it with them
+  (`carry`). Jolt hears nothing of it, and nobody aboard feels anything. The pose of the step
+  before is converted with the clock of that step, or a frame between the two would jump. What
+  is outside the cube crosses by itself. There is no hysteresis: the motion is kept to
+  rounding, so a ship that has crossed is on her way in.
+- The **clock** (`PhysicsWorld::clock`) is the seconds the orbits have run. It stands while a
+  scenario holds them. It begins at 0 in every game, and C# adds what a save had
+  (`SimWorld.ClockBefore`) and starts the bodies from there.
+- A **rail** (`Rail`) is a position and a velocity about a body. `advance` steps it by
   velocity Verlet at the physics' rate. It is not kept as an ellipse, since thrust
   changes it at every step and since a ship may pass through a planet, inside which
   `gravity_at` holds the pull at the surface's.
@@ -209,12 +231,13 @@ only what differs from it.
   changes them, so displays read as in orbit, and in the cube things still move about one
   another. The world is idle once all in the cube is at rest in it; with the orbits
   going it never is.
-- `RigidBody::position` is in the world for whatever is not aboard, in the cube as well, and
-  `Impl::motion` has how a body moves in the world, in Jolt or not.
+- `RigidBody::position` is from the body it is about for whatever is not aboard, in the cube as
+  well, and `Impl::motion` has how a body moves there, in Jolt or not.
 
 `tests/physics/cube_test.cpp` sends a rail and a ship once round against Kepler's period,
-with a crate loose aboard, and passes one ship through another's cube.
-`scenarios/orbit.json` lets the Vera Rubin go round for half a minute.
+with a crate loose aboard, passes one ship through another's cube, and takes a ship and what is
+around her into the Moon's sphere and out of it. `tests/game/moon_flight_test.cpp` does that with
+the whole game. `scenarios/orbit.json` lets the Vera Rubin go round for half a minute.
 
 ## Flying a ship
 
@@ -262,8 +285,8 @@ may use the controls, which other mods may then change (`docs/mods.md`), and
   (`make_ship_body`). It never sleeps, so `idle()` leaves out one that stands
   dead still in the cube and is asked nothing (`still_ships`).
 - A new game begins on a circular orbit 400 km up (`course` in `scenes/space.json`):
-  7.67 km/s, once round in 92 minutes. Only the Earth pulls. A ship that comes down goes
-  through it. Aboard it is weightless but for the ship's own acceleration.
+  7.67 km/s, once round in 92 minutes. A ship that comes down goes
+  through the ground. Aboard it is weightless but for the ship's own acceleration.
 
 ## The walking character
 
@@ -370,14 +393,14 @@ base speed by 1.25 a notch between 2 m/s and 10,000 km/s.
   compound, doors shut; its centre of mass is the compound's at uniform
   density, where full tanks and the drive would put it lower; a ship whose
   entity is destroyed keeps its space.
-- Space: planets and moons stand still, and `gravity_at` goes by the nearest
-  surface, not by spheres of influence. One ship owns the only cube, where players'
+- Space: planets and moons do not turn. One ship owns the only cube, where players'
   ships in range are to share one and others to have their own. A collider
   fixed in the world is left out there. What is aboard a ship outside the cube
-  still steps in Jolt.
+  still steps in Jolt. With the orbits held, a ship outside the cube that is about
+  another body than it waits.
 - Flying: Jolt's body keeps a constant wet mass. The pilot cannot get up and walk in space.
-- Sun shadows snap their texels to a grid fixed in the world, so on a ship
-  moving fast through it their edges can shimmer.
+- Sun shadows snap their texels to a grid fixed to the middle of the scene. In space that is
+  the player's ship, so on anything moving past her their edges can shimmer.
 - The ship's inside is drawn from outside; the hull does not hide it from
   the culler.
 - The Vera Rubin's hatches are shut to look at and open to walk on, like every

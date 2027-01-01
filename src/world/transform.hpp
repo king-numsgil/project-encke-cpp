@@ -42,7 +42,13 @@ namespace encke
     // ancestors'. Each entity is composed once, parents before children,
     // in no particular storage order. A parent that no longer exists, or
     // has no Transform, leaves its children placed as roots, with a warning.
-    void propagate_transforms(entt::registry& registry);
+    //
+    // `origin`, if it hangs from something, is where the world's zero is put:
+    // what is above it is placed back from there, by its own place in them, and
+    // all else down from those. So what is near it is in small numbers, wherever
+    // in space it is, and the zero moves along with it. The axes are the same.
+    // Null, or a root, leaves the zero where the roots have it.
+    void propagate_transforms(entt::registry& registry, entt::entity origin = entt::null);
 
     // World (or parent) space from the entity's own: translate, rotate,
     // scale. Only the renderer should need it, and only in f64.

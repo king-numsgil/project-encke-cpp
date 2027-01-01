@@ -143,6 +143,9 @@ worked out each time you ask, so ask once in a `Draw`. For anything else that fa
 `Orbit.From` makes one of a place and a velocity about a planet's centre. On an orbit that
 is all but round, the lowest and the highest point mean little, and jump about.
 
+Where the moons are, and whether she is on her way to one, is in
+[Planets, moons and the way between them](bodies.md).
+
 The game's own pages, in `mods/base/Pages`, are drawn with nothing but this.
 
 ## Three rules

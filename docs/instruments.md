@@ -42,10 +42,17 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - `flight` has a layout for a wide display, with the dial beside the numbers, and one for
   the narrow ones, with the bars under both. `orbit` has its drawing over the numbers, or
   beside them.
-- The engine gives pages the ship's place and velocity about the body that pulls on her
-  (`physics::attractor_at`, which gravity goes by too), and `Orbit` in Encke.Api works out
-  the path from those. Bodies stand still, so her velocity in the world is the one about
-  the body; once they move, `gather()` has to take theirs off.
+- The engine gives pages the ship's place and velocity about the body that pulls on her, which
+  body that is, and the clock. `Orbit` in Encke.Api works out the path from those. Altitude and
+  speed on the flight page are about the same body.
+- **The next crossing** into another sphere of influence is found in C# (`Encounter.Next`): out past
+  the edge, or into a moon's. Steps along the path are as long as the gap to the moon's sphere
+  takes to close at the fastest both can go, so none jumps over a meeting, and then it is
+  halved down to a millisecond. The page asks for it once for each held readings, ten times a
+  second, and shows `MOON IN` and `PASS AT` in place of the period and the eccentricity. It looks one
+  round ahead and finds one crossing, not the one after it.
+- The Moon is drawn where it is now once the path goes half way out to it, and, when she is to
+  meet it, also where it will be as she comes into its sphere, with the sphere around it.
 - The orbit is drawn seen from over its plane, with the ascending node to the right, so
   that it stays put while the lowest point wanders on an orbit that is nearly round. Under
   an eccentricity of 1e-4 the page gives no times to the ends and does not mark them.
@@ -176,7 +183,5 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   they are in, or whether they are aboard.
 - Only the displays of the player's own ship are drawn. Another's stay dark.
 - The copilot's control panels, and those at the rear seats, are blank.
-- Altitude on the flight page is over the nearest body, and the orbit is about the one
-  that pulls. The Moon does not pull yet, so near it they are not the same body.
 - The flight page's dial ends at 6 g. Boosted at the most neon, she gives more, which
   only its figure shows.

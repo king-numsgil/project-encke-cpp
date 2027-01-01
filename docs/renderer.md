@@ -295,7 +295,7 @@ point lights: one map instead of a cube of six.
   with every model matrix before narrowing.
 - Cascades are bounding spheres of their frustum slice, snapped to whole
   texels in f64 world space against a fixed anchor, so turning does not
-  resize the map and the grid does not slide.
+  resize the map and the grid does not slide. In space the anchor is the player's ship.
 - The nearest `kMaxShadowedShips` ships each have a map of the sun's to
   themselves and are in no cascade: a cascade is fitted to the view, and most of
   them held all of a ship, drawn again for each. What the sun lights looks in the

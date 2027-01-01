@@ -30,7 +30,7 @@ namespace encke
         }
     }
 
-    void propagate_transforms(entt::registry& registry)
+    void propagate_transforms(entt::registry& registry, entt::entity origin)
     {
         u32 const pass = ++registry.ctx().emplace<TransformPass>().value;
 
@@ -53,6 +53,34 @@ namespace encke
         static bool warned_scale  = false;
 
         array<entt::entity, kMaxDepth> chain{};
+
+        // The origin and what is above it: rotations from the top down, as for
+        // any other, and then positions from zero up.
+        size_t above_origin = 0;
+        for (entt::entity at = origin; registry.valid(at) && transforms.contains(at) && above_origin < kMaxDepth;
+             at              = transforms.get(at).parent)
+        {
+            chain[above_origin++] = at;
+        }
+        if (above_origin > 1)
+        {
+            for (size_t index = above_origin; index-- > 0;)
+            {
+                Transform const& local = transforms.get(chain[index]);
+                WorldTransform&  world = worlds.get(chain[index]);
+                world.rotation = index + 1 < above_origin ? worlds.get(chain[index + 1]).rotation * local.rotation
+                                                          : local.rotation;
+                world.scale    = local.scale;
+                world.pass     = pass;
+            }
+            worlds.get(chain[0]).position = f64vec3{0.0};
+            for (size_t index = 1; index < above_origin; ++index)
+            {
+                WorldTransform& world = worlds.get(chain[index]);
+                world.position        = worlds.get(chain[index - 1]).position -
+                                 world.rotation * transforms.get(chain[index - 1]).position;
+            }
+        }
 
         for (entt::entity const entity : all)
         {

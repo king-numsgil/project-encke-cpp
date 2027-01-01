@@ -33,7 +33,9 @@ namespace encke
     class PlayedGame
     {
     public:
-        PlayedGame();
+        // In the game's space scene, or another of mods/base/scenes that is in
+        // space.
+        explicit PlayedGame(optional<string> const& scene = nullopt);
         ~PlayedGame();
 
         PlayedGame(PlayedGame const&)            = delete;

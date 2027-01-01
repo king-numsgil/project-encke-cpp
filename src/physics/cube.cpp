@@ -7,6 +7,7 @@
 #include "physics/components.hpp"
 #include "physics/gravity.hpp"
 #include "physics/rail.hpp"
+#include "world/orbits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +15,9 @@
 // What falls in space. The world's space is a cube around one ship, its owner,
 // and moves along her rail, in f64. Jolt has what is in the cube, relative to
 // it, so its f32 velocities are small ones; what is outside has only its rail.
+// A rail is about the one body whose sphere of influence it is in, and its
+// numbers are from that body's centre. Past the sphere's edge they are made into
+// numbers from the next one's: nothing moves, and nothing in Jolt changes.
 namespace encke::physics
 {
     namespace
@@ -64,9 +68,9 @@ namespace encke::physics
     {
         if (!cube())
         {
-            return gravity_at(registry, point);
+            return gravity_at(registry, point, world().around);
         }
-        return orbits_held ? f64vec3{0.0} : gravity_at(registry, point) - on_owner;
+        return orbits_held ? f64vec3{0.0} : gravity_at(registry, point, world().around) - on_owner;
     }
 
     void PhysicsWorld::Impl::in_vacuum(JPH::BodyCreationSettings& settings)
@@ -84,6 +88,7 @@ namespace encke::physics
         shift_cube(registry, centre - world().position, to_jolt_vector(velocity - world().velocity));
         world().position = centre;
         world().velocity = velocity;
+        world().around   = registry.get<RigidBody>(owner).around;
 
         // What was made before was made for a world with air in it.
         for (auto const [entity, rigid] : registry.view<RigidBody>().each())
@@ -126,9 +131,64 @@ namespace encke::physics
         }
     }
 
+    void PhysicsWorld::Impl::carry(entt::registry& registry, entt::entity entity, RigidBody& rigid, entt::entity to)
+    {
+        // The last pose by where the bodies were then, or a frame between the two
+        // steps would show it jump.
+        encke::Motion const now    = between(registry, rigid.around, to, clock);
+        encke::Motion const before = between(registry, rigid.around, to, clock_before);
+
+        rigid.previous_position += before.position;
+        rigid.position += now.position;
+        rigid.velocity += now.velocity;
+        rigid.around = to;
+        if (Space* const ship = find(entity))
+        {
+            ship->position += now.position;
+            ship->velocity += now.velocity;
+            ship->around = to;
+            if (character && character_space == ship)
+            {
+                character_previous += before.position;
+                character_feet += now.position;
+            }
+        }
+    }
+
+    void PhysicsWorld::Impl::cross_spheres(entt::registry& registry)
+    {
+        Space&             space = world();
+        entt::entity const from  = space.around;
+        entt::entity const to    = sphere_at(registry, from, space.position, clock);
+        if (to == from)
+        {
+            return;
+        }
+        encke::Motion const now    = between(registry, from, to, clock);
+        encke::Motion const before = between(registry, from, to, clock_before);
+        for (auto const [entity, rigid] : registry.view<RigidBody>().each())
+        {
+            if (rigid.space == entt::null && !rigid.outside)
+            {
+                carry(registry, entity, rigid, to);
+            }
+        }
+        // Jolt hears nothing of it: to what is in the cube, all is as it was.
+        space.position += now.position;
+        space.velocity += now.velocity;
+        space.around = to;
+        if (character && character_space == &space)
+        {
+            character_previous += before.position;
+            character_feet += now.position;
+        }
+        log::info("physics: the cube goes about body %d now, %.0f km from it at %.1f m/s", registry.get<Primary>(to).index,
+                  glm::length(space.position) / 1000.0, glm::length(space.velocity));
+    }
+
     void PhysicsWorld::Impl::note_falls(entt::registry const& registry, f64 dt)
     {
-        f64vec3 const on_owner = gravity_at(registry, world().position);
+        f64vec3 const on_owner = gravity_at(registry, world().position, world().around);
         for (size_t index = 1; index < spaces.size(); ++index)
         {
             Space& space = *spaces[index];
@@ -149,7 +209,7 @@ namespace encke::physics
     {
         Space& space = world();
 
-        Rail          rail{.position = space.position, .velocity = space.velocity};
+        Rail          rail{.position = space.position, .velocity = space.velocity, .around = space.around};
         f64vec3 const fallen = orbits_held ? f64vec3{0.0} : advance(registry, rail, dt);
         space.position       = rail.position;
         space.velocity       = rail.velocity;
@@ -205,12 +265,16 @@ namespace encke::physics
             {
                 // Its centre of mass falls, and the rest turns about that.
                 f64vec3 const middle = glm::conjugate(now.rotation) * (now.centre - now.position);
-                Rail          rail{.position = now.centre, .velocity = now.velocity};
+                Rail          rail{.position = now.centre, .velocity = now.velocity, .around = rigid.around};
                 f64vec3       fallen{0.0};
                 if (orbits_held)
                 {
-                    // Only what it moves by past the cube.
-                    rail.position += (rail.velocity - world().velocity) * dt;
+                    // Only what it moves by past the cube, if they go about the
+                    // same body. About another it waits.
+                    if (rigid.around == world().around)
+                    {
+                        rail.position += (rail.velocity - world().velocity) * dt;
+                    }
                 }
                 else
                 {
@@ -227,9 +291,23 @@ namespace encke::physics
                 rigid.position = rail.position - rigid.rotation * middle;
                 rigid.velocity = rail.velocity;
 
-                if (farthest(rail.position - world().position) > enter)
+                if (entt::entity const to = sphere_at(registry, rigid.around, rail.position, clock); to != rigid.around)
+                {
+                    carry(registry, entity, rigid, to);
+                }
+
+                f64vec3 const centre = rigid.position + rigid.rotation * middle;
+                f64vec3 const apart  = rigid.around == world().around
+                                           ? centre - world().position
+                                           : centre + between(registry, rigid.around, world().around, clock).position -
+                                                world().position;
+                if (farthest(apart) > enter)
                 {
                     continue;
+                }
+                if (rigid.around != world().around)
+                {
+                    carry(registry, entity, rigid, world().around);
                 }
                 rigid.outside = false;
                 bodies.SetPositionAndRotation(id, to_jolt(world().to_local(rigid.position)), to_jolt(rigid.rotation),

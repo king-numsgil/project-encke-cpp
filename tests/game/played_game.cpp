@@ -25,7 +25,7 @@ namespace encke
         constexpr f64 kAspect = 16.0 / 9.0;
     }
 
-    PlayedGame::PlayedGame()
+    PlayedGame::PlayedGame(optional<string> const& scene)
     {
         REQUIRE(mods_.start(mods::ModPaths::beside_executable()));
         game_.attach(mods_, {});
@@ -47,7 +47,7 @@ namespace encke
         input_.set_map(std::move(*map));
         game_.name_actions(input_.map());
 
-        REQUIRE(game_.start(nullopt));
+        REQUIRE(game_.start(scene));
         load_models();
         sit_down();
     }

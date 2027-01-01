@@ -1,6 +1,7 @@
 #include "core/pch.hpp"
 
 #include "physics/world_impl.hpp"
+#include "world/transform.hpp"
 
 #include <Jolt/Physics/Collision/CollisionCollector.h>
 #include <Jolt/Physics/Collision/TransformedShape.h>
@@ -20,7 +21,7 @@ namespace encke::physics
     }
 
     void PhysicsWorld::collision_triangles(
-        function<void(ShapeKind kind, span<f64vec3 const> triangles)> const& visit) const
+        entt::registry const& registry, function<void(ShapeKind kind, span<f64vec3 const> triangles)> const& visit) const
     {
         if (!impl_)
         {
@@ -32,6 +33,8 @@ namespace encke::physics
         {
             JPH::BodyIDVector ids;
             space->system->GetBodies(ids);
+            f64vec3 const from =
+                space->around != entt::null ? registry.get<WorldTransform>(space->around).position : f64vec3{0.0};
 
             JPH::BodyLockInterfaceNoLock const& locks = space->system->GetBodyLockInterfaceNoLock();
             for (JPH::BodyID const id : ids)
@@ -76,7 +79,7 @@ namespace encke::physics
                         {
                             f64vec3 const local = from_jolt(centre) + f64vec3{batch[index].x, batch[index].y,
                                                                               batch[index].z};
-                            points.push_back(space->to_world(local));
+                            points.push_back(from + space->to_world(local));
                         }
                     }
                 }

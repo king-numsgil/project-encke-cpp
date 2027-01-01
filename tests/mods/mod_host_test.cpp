@@ -46,6 +46,7 @@ namespace encke::mods
             u32            owner = 0;
             bool           flown = false;
             f64            mass  = 0.0;
+            i32            around = -1;
             f64vec3        position{0.0};
             f64quat        rotation{1.0, 0.0, 0.0, 0.0};
             vector<string> files;
@@ -56,6 +57,7 @@ namespace encke::mods
         vector<Ship> g_ships;
         u32          g_stars  = 0;
         u32          g_bodies = 0;
+        f64          g_moon   = 0.0;   // how far round the Moon is, its mean anomaly
 
         void record_star(wire::StarSpawn const*) noexcept
         {
@@ -65,6 +67,8 @@ namespace encke::mods
         void record_body(wire::BodySpawn const* body) noexcept
         {
             g_bodies += body->radius > 0.0 ? 1u : 0u;
+            // The Moon is the second, and the guide's moonlet the third.
+            g_moon = g_bodies == 2 && body->orbit != nullptr ? body->orbit->mean : g_moon;
         }
 
         void record_ship(wire::ShipSpawn const* spawn) noexcept
@@ -74,6 +78,7 @@ namespace encke::mods
                 .owner    = spawn->owner,
                 .flown    = spawn->flown,
                 .mass     = spawn->mass,
+                .around   = spawn->around,
                 .position = f64vec3{spawn->x, spawn->y, spawn->z},
                 .rotation = f64quat{spawn->rotation_w, spawn->rotation_x, spawn->rotation_y, spawn->rotation_z},
                 .files    = {},
@@ -128,6 +133,7 @@ namespace encke::mods
                                   .place_x = 6.771e6, .place_y = 0.0, .place_z = 0.0,
                                   .velocity_x = 0.0, .velocity_y = 0.0, .velocity_z = -7672.6,
                                   .body_radius = 6.371e6, .body_air = 1.0e5, .body_pull = 3.986e14,
+                                  .clock = 0.0, .body = 1,
                                   .boost = false, .assist = true};
         }
 
@@ -287,7 +293,7 @@ namespace encke::mods
             {
                 ship.ship = 1;
                 return host.step_sim(wire::SimStep{
-                    .number = steps++, .seconds = 1.0 / 60.0, .ships = &ship, .ship_count = 1});
+                    .number = steps++, .seconds = 1.0 / 60.0, .clock = 0.0, .ships = &ship, .ship_count = 1});
             }
         };
 
@@ -358,10 +364,12 @@ namespace encke::mods
         CHECK(first.displays[0].commands[0].colour >> 24 == 255);
         CHECK(first.text(2).contains("FLIGHT"));
 
-        // Two presses in one frame, from the gauge: round to the first, which
-        // is the game's flight page, and on to its orbit page. Not before the
-        // step that hears of them, and on that display alone.
+        // Three presses in one frame, from the gauge: past the moonlet's page,
+        // round to the first, which is the game's flight page, and on to its
+        // orbit page. Not before the step that hears of them, and on that
+        // display alone.
         flown.action("next_page_left").fired = 1;
+        REQUIRE(flown.input(host));
         REQUIRE(flown.input(host));
         REQUIRE(flown.input(host));
         CHECK(Frame{host, 12.5}.text(0).contains("12.5m/s"));
@@ -687,7 +695,8 @@ namespace encke::mods
             }
 
             // 400 km over the Earth, nose 20 degrees down.
-            f64vec3 const up = ship.position - f64vec3{1.0e6, -6.121e6, -7.0e5};
+            f64vec3 const up = ship.position;
+            CHECK(ship.around == 1);
             CHECK(std::abs(glm::length(up) - 6'771'000.0) < 1e-6);
             f64 const climb = glm::dot(ship.rotation * f64vec3{0.0, 1.0, 0.0}, glm::normalize(up));
             CHECK(std::abs(climb + std::sin(glm::radians(20.0))) < 1e-9);
@@ -720,6 +729,31 @@ namespace encke::mods
         REQUIRE(flown.input(host));
         REQUIRE(flown.run(host, 32));
         CHECK(std::abs(flown.ship.acceleration_y - 1.5 * 9.80665) < 1e-3);
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("a mod adds a moon, and its page finds the moons and the way", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        REQUIRE(Flown::begin(host));
+        CHECK(g_bodies == 3);
+        REQUIRE(host.show_page("copilot_mfd_left", "moonlet:moons"));
+        Flown flown;
+        REQUIRE(flown.power(host));
+
+        Frame const frame{host, 0.0};
+        REQUIRE(frame.drawn);
+        string const page = frame.text(2);
+        INFO(page);
+        CHECK(page.contains("ABOUT EARTH"));
+        CHECK(page.contains("STAYS HERE"));
+        size_t const moon    = page.find("MOON");
+        size_t const moonlet = page.find("MOONLET");
+        REQUIRE(moon != string::npos);
+        REQUIRE(moonlet != string::npos);
+        CHECK(std::abs(std::strtod(page.c_str() + moon + 4, nullptr) - 384'000.0) < 30'000.0);
+        CHECK(std::abs(std::strtod(page.c_str() + moonlet + 7, nullptr) - 100'000.0) < 8'000.0);
         CHECK(host.shutdown());
     }
 
@@ -877,6 +911,8 @@ namespace encke::mods
 
         // As the engine has the ships: the player's has moved, the tug not.
         array<wire::ShipStep, 2> ships{flown.ship, flown.ship};
+        ships[0].around     = 2;
+        ships[1].around     = 1;
         ships[0].position_x = 1.0 / 3.0;
         ships[0].velocity_y = 7800.25;
         ships[0].rotation_w = 0.6;
@@ -887,7 +923,9 @@ namespace encke::mods
         string const folder = host.new_universe("Première: essai");
         CHECK(folder == "Première_ essai");
         wire::SimStep const now{
-            .number = flown.steps, .seconds = 1.0 / 60.0, .ships = ships.data(), .ship_count = static_cast<i32>(ships.size())};
+            .number = flown.steps, .seconds = 1.0 / 60.0, .clock = 1.0e6, .ships = ships.data(),
+            .ship_count = static_cast<i32>(ships.size())};
+        f64 const start = g_moon;
         REQUIRE(host.save(now, folder, "Première: essai") == SaveResult::Saved);
         REQUIRE(host.save(now, folder, "Première: essai") == SaveResult::Saved);
         vector<Save> const list = host.saves();
@@ -907,12 +945,16 @@ namespace encke::mods
         REQUIRE(g_ships.size() == 2);
         CHECK(g_ships[0].id == 1);
         CHECK(g_ships[0].owner == 1);
+        CHECK(g_ships[0].around == 2);
+        CHECK(g_ships[1].around == 1);
+        // The Moon is where it had got to: 11.57 days of its 27.4 on.
+        CHECK(std::abs(g_moon - start - 2.0 * 3.14159265 * 11.574 / 27.45) < 0.01);
         CHECK(g_ships[0].position.x == 1.0 / 3.0);
         CHECK(std::abs(g_ships[0].rotation.x - 0.8) < 1e-15);
         CHECK(g_ships[1].id == 2);
         CHECK(g_ships[1].position.x == -5.0);
         CHECK(g_stars == 1);
-        CHECK(g_bodies == 2);
+        CHECK(g_bodies == 3);
 
         // All of it before a step, the pages too, and then it goes on.
         CHECK(page() == drawn);
@@ -968,7 +1010,8 @@ namespace encke::mods
         REQUIRE(flown.input(host));
         REQUIRE(flown.run(host, 60));
         CHECK(sounded() == 1);
-        REQUIRE(host.save(wire::SimStep{.number = flown.steps, .seconds = 1.0 / 60.0, .ships = nullptr, .ship_count = 0},
+        REQUIRE(host.save(wire::SimStep{.number = flown.steps, .seconds = 1.0 / 60.0, .clock = 0.0, .ships = nullptr,
+                                        .ship_count = 0},
                           "one", "one") == SaveResult::Saved);
         REQUIRE(host.read_save("one", 0));
         REQUIRE(Flown::begin(host));

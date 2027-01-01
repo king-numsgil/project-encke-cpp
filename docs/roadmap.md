@@ -204,6 +204,9 @@ Decided on 2026-12-30:
   for positions only: its velocities are f32, too coarse at orbital speed.
 - Everything in space is on a rail: planets, moons, stations, ships and debris. One body
   pulls at a time, the one whose sphere of influence a thing is in, as in KSP.
+- Places are kept from the body a thing is about, in one tree: the Sun, the Earth, the Moon
+  or a ship, the cockpit, the camera. Drawing starts from the camera's ship. Crossing into
+  another sphere only gives a ship a new parent.
 - Around a player's ship is a **cube**, 20 km a side, that follows her rail and does not
   turn with her. Jolt simulates what is in it, relative to it. A thing in a cube has
   two speeds: its rail's, and its own relative to the cube's owner.
@@ -346,14 +349,16 @@ somewhere to go, is now 8 and 9.
    that coasts comes round after 92 minutes to where the formula says, and
    `flight.json` differs only as explained. In order:
    - the cube, the rails and the clock. *The cube and the ships' rails are built; see
-     `docs/physics.md`. Rails for planets and moons, and the clock those need, are left;
-     nothing asks for them before the Moon in step 9.*
+     `docs/physics.md`. Rails for planets and moons, and the clock those need, came with
+     the Moon in step 9.*
    - saves, whose ships at rest are put into a circular orbit, and scenarios, which
      hold the orbits unless a step lets them go. *Built, and gravity is on;*
    - the orbit page, and the drive page folded into the flight page. *Built; see
      `docs/instruments.md`.*
 9. **Somewhere to go.** The Moon and changing spheres of influence, then a station
-   and docking, then the GDD's travel.
+   and docking, then the GDD's travel. *The Moon is built, with the Sun in the middle and the
+   next crossing on the orbit page; see `docs/physics.md` and `docs/instruments.md`. There is
+   no time warp, so a coast to the Moon takes days, and a burn is the way.*
 10. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.
 11. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
 12. **Multiplayer.** Hosting and joining, crews, leaving and returning.

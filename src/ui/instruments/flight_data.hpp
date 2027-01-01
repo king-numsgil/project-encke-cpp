@@ -14,7 +14,8 @@ namespace encke::instruments
     // reads the scene. A page that needs more adds it here and in gather().
     struct FlightData
     {
-        f64 altitude = 0.0;       // over the nearest body's radius, metres
+        // About the body that pulls on the ship; over the nearest one, if none does.
+        f64 altitude = 0.0;       // over its radius, metres
         f64 speed    = 0.0;       // m/s
         f64 vertical = 0.0;       // m/s, away from that body
 
@@ -31,6 +32,8 @@ namespace encke::instruments
         f64     body_radius = 0.0;
         f64     body_air    = 0.0;   // the top of its atmosphere over the radius
         f64     body_pull   = 0.0;   // its gravitational parameter, m^3/s^2
+        i32     body        = -1;    // its Primary::index
+        f64     clock       = 0.0;   // the time the planets are at, seconds
 
         StarAngles bow;           // where it points
 

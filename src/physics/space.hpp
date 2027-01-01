@@ -75,6 +75,11 @@ namespace encke::physics
         vector<HullPiece> hull;
         bool              body = false;
 
+        // The Primary the frame is placed from: what "world" means in everything
+        // below is this one's centre, or, with null, the world itself. Two spaces'
+        // positions compare only if theirs is the same.
+        entt::entity around = entt::null;
+
         f64vec3 position{0.0};
         f64quat rotation{1.0, 0.0, 0.0, 0.0};
 

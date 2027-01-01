@@ -84,6 +84,8 @@
                 { "name": "x", "type": "f64", "doc": "Metres, in the world's frame, as are the two after." },
                 { "name": "y", "type": "f64", "doc": "See x." },
                 { "name": "z", "type": "f64", "doc": "See x." },
+                { "name": "radius", "type": "f64", "doc": "Metres; for its pull only." },
+                { "name": "surface_gravity", "type": "f64", "doc": "m/s^2 at the radius; 0 pulls on nothing." },
                 { "name": "luminous_intensity", "type": "f64", "doc": "Candela." },
                 { "name": "red", "type": "f32", "doc": "Of its light, linear." },
                 { "name": "green", "type": "f32", "doc": "See red." },
@@ -111,10 +113,28 @@
             ]
         },
         {
+            "name": "OrbitSpawn",
+            "doc": "The ellipse a body goes round, as KeplerOrbit in src/world/orbits.hpp.",
+            "fields": [
+                { "name": "half_axis", "type": "f64", "doc": "Metres." },
+                { "name": "eccentricity", "type": "f64", "doc": "0 to under 1." },
+                { "name": "lowest_x", "type": "f64", "doc": "Toward its lowest point, unit, in the world's axes, as are the two after." },
+                { "name": "lowest_y", "type": "f64", "doc": "See lowest_x." },
+                { "name": "lowest_z", "type": "f64", "doc": "See lowest_x." },
+                { "name": "onward_x", "type": "f64", "doc": "A quarter further round, unit, likewise." },
+                { "name": "onward_y", "type": "f64", "doc": "See onward_x." },
+                { "name": "onward_z", "type": "f64", "doc": "See onward_x." },
+                { "name": "mean", "type": "f64", "doc": "Its mean anomaly as this game begins, radians." },
+                { "name": "rate", "type": "f64", "doc": "What that grows by, radians a second." },
+                { "name": "reach", "type": "f64", "doc": "Of the body's sphere of influence, metres from its centre." },
+                { "name": "around", "type": "i32", "doc": "What it goes round: the place of a star or a body among all that were added, from 0." }
+            ]
+        },
+        {
             "name": "BodySpawn",
             "doc": "A planet or moon to put in the world: a sphere of one colour.",
             "fields": [
-                { "name": "x", "type": "f64", "doc": "Its centre: metres, in the world's frame, as are the two after." },
+                { "name": "x", "type": "f64", "doc": "Its centre, if it has no orbit: metres, in the world's frame, as are the two after." },
                 { "name": "y", "type": "f64", "doc": "See x." },
                 { "name": "z", "type": "f64", "doc": "See x." },
                 { "name": "radius", "type": "f64", "doc": "Metres." },
@@ -125,7 +145,8 @@
                 { "name": "roughness", "type": "f32", "doc": "0 to 1." },
                 { "name": "sky_fill", "type": "f32", "doc": "Body::sky_fill." },
                 { "name": "segments", "type": "i32", "doc": "Of its mesh, around; half as many from pole to pole." },
-                { "name": "atmosphere", "type": "AtmosphereSpawn const*", "doc": "Its air, or null." }
+                { "name": "atmosphere", "type": "AtmosphereSpawn const*", "doc": "Its air, or null." },
+                { "name": "orbit", "type": "OrbitSpawn const*", "doc": "What it goes round, or null for one that stands still." }
             ]
         },
         {
@@ -241,14 +262,15 @@
                 { "name": "owner", "type": "u32", "doc": "The player it belongs to, or 0. The first ship of the player at this computer is the one they are aboard." },
                 { "name": "flown", "type": "bool", "doc": "Whether it is among the ships of a SimStep. One that is not is a body like any other, which can come to rest." },
                 { "name": "luminance", "type": "f32", "doc": "cd/m^2 of its models' emission at a strength of 1." },
-                { "name": "x", "type": "f64", "doc": "Its origin: metres, in the world's frame, as are the two after." },
+                { "name": "around", "type": "i32", "doc": "The star or body it is placed from, as OrbitSpawn's, or -1 for the world's frame." },
+                { "name": "x", "type": "f64", "doc": "Its origin: metres from the centre of that, in the world's axes, as are the two after." },
                 { "name": "y", "type": "f64", "doc": "See x." },
                 { "name": "z", "type": "f64", "doc": "See x." },
                 { "name": "rotation_w", "type": "f64", "doc": "From its frame into the world's, a unit quaternion." },
                 { "name": "rotation_x", "type": "f64", "doc": "See rotation_w." },
                 { "name": "rotation_y", "type": "f64", "doc": "See rotation_w." },
                 { "name": "rotation_z", "type": "f64", "doc": "See rotation_w." },
-                { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s in the world's frame, once its hull has loaded." },
+                { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s about the same, once its hull has loaded." },
                 { "name": "velocity_y", "type": "f64", "doc": "See velocity_x." },
                 { "name": "velocity_z", "type": "f64", "doc": "See velocity_x." },
                 { "name": "spin_x", "type": "f64", "doc": "rad/s in its own frame, likewise." },
@@ -291,7 +313,7 @@
             "name": "ShipData",
             "doc": "What a ship's instruments read.",
             "fields": [
-                { "name": "altitude", "type": "f64", "doc": "Metres above the nearest body's radius." },
+                { "name": "altitude", "type": "f64", "doc": "Metres above the radius of the body that pulls on the ship, or of the nearest if none does." },
                 { "name": "speed", "type": "f64", "doc": "Metres a second." },
                 { "name": "vertical_speed", "type": "f64", "doc": "Metres a second, away from that body." },
                 { "name": "throttle", "type": "f64", "doc": "-1 to 1, astern to ahead." },
@@ -308,6 +330,8 @@
                 { "name": "body_radius", "type": "f64", "doc": "That body's, in metres." },
                 { "name": "body_air", "type": "f64", "doc": "The top of its atmosphere over the radius, in metres; 0 without one." },
                 { "name": "body_pull", "type": "f64", "doc": "Its gravitational parameter, m^3/s^2; 0 where nothing pulls, and then the eight before mean nothing." },
+                { "name": "clock", "type": "f64", "doc": "How long the bodies have gone round since this game began, seconds." },
+                { "name": "body", "type": "i32", "doc": "Which that body is, as OrbitSpawn's around, or -1." },
                 { "name": "boost", "type": "bool", "doc": "The main drive may go to its boosted thrust." },
                 { "name": "assist", "type": "bool", "doc": "Flight assist is on." }
             ]
@@ -319,10 +343,11 @@
                 { "name": "ship", "type": "u32", "doc": "Its id, from 1." },
                 { "name": "boost", "type": "bool", "doc": "As throttle." },
                 { "name": "assist", "type": "bool", "doc": "As throttle." },
-                { "name": "position_x", "type": "f64", "doc": "Its origin: metres, in the world's frame, as are the two after." },
+                { "name": "around", "type": "i32", "doc": "The star or body it is placed from, as ShipSpawn's: the one that pulls on it." },
+                { "name": "position_x", "type": "f64", "doc": "Its origin: metres from the centre of that, in the world's axes, as are the two after." },
                 { "name": "position_y", "type": "f64", "doc": "See position_x." },
                 { "name": "position_z", "type": "f64", "doc": "See position_x." },
-                { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s in the world's frame." },
+                { "name": "velocity_x", "type": "f64", "doc": "Of its centre of mass, m/s about the same." },
                 { "name": "velocity_y", "type": "f64", "doc": "See velocity_x." },
                 { "name": "velocity_z", "type": "f64", "doc": "See velocity_x." },
                 { "name": "rotation_w", "type": "f64", "doc": "From the ship's frame to the world's." },
@@ -344,6 +369,7 @@
             "fields": [
                 { "name": "number", "type": "u64", "doc": "Steps before it, since the physics began." },
                 { "name": "seconds", "type": "f64", "doc": "How long it is." },
+                { "name": "clock", "type": "f64", "doc": "How long the bodies have gone round before it, since this game began, seconds." },
                 { "name": "ships", "type": "ShipStep*", "doc": "Every flown ship with a body, in the order they step in." },
                 { "name": "ship_count", "type": "i32", "doc": "How many." }
             ]

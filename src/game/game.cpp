@@ -112,7 +112,7 @@ namespace encke
 
         // The physics takes in what stands still, from world transforms the
         // first frame has not composed yet; models' parts follow as they spawn.
-        propagate_transforms(scene.registry);
+        scene.compose();
         physics.add_static_colliders(scene.registry);
         return true;
     }
@@ -265,6 +265,7 @@ namespace encke
                 .ship           = ship.id,
                 .boost          = ship.boost,
                 .assist         = ship.assist,
+                .around         = ship.around,
                 .position_x     = ship.position.x,
                 .position_y     = ship.position.y,
                 .position_z     = ship.position.z,
@@ -287,7 +288,8 @@ namespace encke
         return mods::wire::SimStep{
             .number     = step,
             .seconds    = seconds,
-            .ships      = ship_steps_.data(),
+            .clock      = physics.clock(),
+            .ships     = ship_steps_.data(),
             .ship_count = static_cast<i32>(ship_steps_.size()),
         };
     }

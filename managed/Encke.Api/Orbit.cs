@@ -56,6 +56,112 @@ public readonly record struct Orbit
         return part > 1e-9 ? Periapsis * (1 + Eccentricity) / part : double.PositiveInfinity;
     }
 
+    // In its plane, unit: toward the node, and a quarter on from there.
+    private Vec3 Node { get; init; }
+    private Vec3 Across { get; init; }
+
+    /// <summary>Where a place is as seen from over the path's plane, so that it goes round to the left.</summary>
+    /// <param name="place">In metres from the body's centre, in the world's axes.</param>
+    /// <returns>In metres: X toward an <see cref="Angle"/> of 0, and Y toward 90.</returns>
+    public (double X, double Y) Flatten(Vec3 place) => (Dot(place, Node), Dot(place, Across));
+
+    /// <summary>Where something will be that falls, with nothing but the body's gravity, and how it will move.</summary>
+    /// <param name="place">In metres from the body's centre, in the world's axes, not at the centre.</param>
+    /// <param name="velocity">In metres a second about the body, in the same axes.</param>
+    /// <param name="pull">The body's gravitational parameter, in m³/s², over 0.</param>
+    /// <param name="seconds">How long from now, 0 or more.</param>
+    /// <returns>The same two, then. It falls through the ground as if there were none.</returns>
+    public static (Vec3 Place, Vec3 Velocity) Fall(Vec3 place, Vec3 velocity, double pull, double seconds)
+    {
+        // By universal variables, which serve an ellipse and a hyperbola alike. What is
+        // looked for is `way`, which grows by 1 over the distance a second; the time it takes
+        // only grows with it, by the distance.
+        double distance = place.Length;
+        double root = Math.Sqrt(pull);
+        double climbing = Dot(place, velocity) / root;
+        double inverse = 2 / distance - Dot(velocity, velocity) / pull;
+        if (!(seconds > 0))
+        {
+            return (place, velocity);
+        }
+
+        double c = 0, s = 0, far = distance;
+        double Time(double way)
+        {
+            double square = way * way;
+            (c, s) = Stumpff(inverse * square);
+            far = square * c + climbing * way * (1 - inverse * square * s) + distance * (1 - inverse * square * c);
+            return (square * way * s + climbing * square * c + distance * way * (1 - inverse * square * s)) / root;
+        }
+
+        // A way that takes long enough, and then between that and none: Newton's step where
+        // it stays between and gets on, and half way where it does not. On a hyperbola the
+        // time grows as an exponential, down which Newton goes one step at a time.
+        double moved = double.PositiveInfinity;
+        double low = 0;
+        double high = root * seconds / distance;
+        while (Time(high) < seconds)
+        {
+            low = high;
+            high *= 2;
+        }
+        double way = high;
+        for (int i = 0; i < 100; ++i)
+        {
+            // Too far along a hyperbola is more than a double holds, which is too long as well.
+            double off = Time(way) - seconds;
+            if (off <= 0)
+            {
+                low = way;
+            }
+            else
+            {
+                high = way;
+            }
+            double next = way - off * root / far;
+            if (!(next > low && next < high && 2 * Math.Abs(next - way) < moved))
+            {
+                next = low + (high - low) / 2;
+            }
+            moved = Math.Abs(next - way);
+            bool there = Math.Abs(next - way) <= 1e-15 * way;
+            way = next;
+            if (there)
+            {
+                break;
+            }
+        }
+        Time(way);
+
+        double squared = way * way;
+        double f = 1 - squared * c / distance;
+        double g = seconds - squared * way * s / root;
+        double fRate = root * way * (inverse * squared * s - 1) / (far * distance);
+        double gRate = 1 - squared * c / far;
+        return (place * f + velocity * g, place * fRate + velocity * gRate);
+    }
+
+    // (1 - cos √z) / z and (√z - sin √z) / √z³, and what they become for z under 0.
+    private static (double C, double S) Stumpff(double z)
+    {
+        if (Math.Abs(z) < 0.1)
+        {
+            // Near 0 the differences above have no digits left; the series has them all.
+            double c = 0, s = 0, term = 0.5;
+            for (int i = 1; i <= 8; ++i)
+            {
+                c += term;
+                s += term / (2 * i + 1);
+                term *= -z / ((2 * i + 1) * (2 * i + 2));
+            }
+            return (c, s);
+        }
+        double root = Math.Sqrt(Math.Abs(z));
+        return z > 0
+            ? ((1 - Math.Cos(root)) / z, (root - Math.Sin(root)) / (z * root))
+            : ((Math.Cosh(root) - 1) / -z, (Math.Sinh(root) - root) / (-z * root));
+    }
+
     /// <summary>The orbit of something from where it is and how it moves.</summary>
     /// <param name="place">In metres from the body's centre, in the world's axes.</param>
     /// <param name="velocity">In metres a second about the body, in the same axes.</param>
@@ -112,7 +218,8 @@ public readonly record struct Orbit
         Vec3 axis = turning > 0 ? spin * (1 / turning) : Side(place);
         Vec3 node = Vec3.Cross(new Vec3(0, 1, 0), axis);
         node = node.Length > 1e-9 ? node * (1 / node.Length) : new Vec3(1, 0, 0);
-        double angle = Math.Atan2(Dot(place, Vec3.Cross(axis, node)), Dot(place, node));
+        Vec3 quarter = Vec3.Cross(axis, node);
+        double angle = Math.Atan2(Dot(place, quarter), Dot(place, node));
 
         return new Orbit
         {
@@ -125,6 +232,8 @@ public readonly record struct Orbit
             Inclination = Math.Acos(Math.Clamp(axis.Y, -1, 1)) * Degrees,
             Angle = Turn(angle) * Degrees,
             PeriapsisAngle = Turn(angle - fromPeriapsis) * Degrees,
+            Node = node,
+            Across = quarter,
         };
     }
 

@@ -35,7 +35,8 @@ namespace encke::physics
     // crosses into them, and character.cpp the walking character.
     struct PhysicsWorld::Impl
     {
-        // How a body in the world's space moves, in the world.
+        // How a body in the world's space moves, from its RigidBody::around.
+        // encke::Motion is that of a body's centre about another.
         struct Motion
         {
             f64vec3 position{0.0};   // its origin
@@ -81,6 +82,11 @@ namespace encke::physics
 
         // PhysicsWorld::hold_orbits, as of the last update.
         bool orbits_held = false;
+
+        // The time that the planets go by, seconds: how long things have gone
+        // along their rails. As it is, and as it was before the last step.
+        f64 clock        = 0.0;
+        f64 clock_before = 0.0;
 
         // Scratch for fly_ships(): the ships being decided on, and each one's
         // entity.
@@ -155,6 +161,15 @@ namespace encke::physics
         // velocity in the world.
         void begin_cube(entt::registry& registry, entt::entity owner, f64vec3 const& velocity);
 
+        // A body of the world's space is placed from another Primary from now on,
+        // where it is and as it moves. A ship's space goes along, and a
+        // character in that.
+        void carry(entt::registry& registry, entt::entity entity, RigidBody& rigid, entt::entity to);
+
+        // After the bodies' poses are read: the cube, and all that is in it, goes
+        // over to the sphere of influence that its middle is in now.
+        void cross_spheres(entt::registry& registry);
+
         // Before Jolt's step: what gravity will give each ship in it.
         void note_falls(entt::registry const& registry, f64 dt);
 
@@ -178,8 +193,8 @@ namespace encke::physics
         Space* find(entt::entity ship);
         Space& space_of(entt::entity ship);
 
-        // The space whose volume a sphere at a world point reaches into, or
-        // the world's.
+        // The space whose volume a sphere at a point of the world's space reaches
+        // into, or that space.
         Space const& containing(f64vec3 const& point, f64 radius) const;
         Space&       containing(f64vec3 const& point, f64 radius);
 
@@ -193,7 +208,8 @@ namespace encke::physics
         // A space for every ship not yet given one, and, with `elapsed`, the
         // simulated time since the last call, every ship's pose, motion and
         // gravity. The pose is its entity's WorldTransform, so this reads
-        // where the last Scene::update put it.
+        // where the last Scene::update put it; or its Transform, if it hangs
+        // from a Primary.
         void sync(entt::registry const& registry, optional<f64> elapsed);
 
         // Every ShipShape not yet taken in, into its ship: a Volume piece as
@@ -204,7 +220,8 @@ namespace encke::physics
         void take_shapes(entt::registry& registry);
 
         // The ship's body in the world: its hull pieces as one compound, of
-        // the ship's mass, at its Transform's pose, held like any new body.
+        // the ship's mass, at its Transform's pose, held like any new body. One
+        // far outside the cube there is goes straight onto its rail.
         // The ship's root is then a RigidBody, written by the world.
         void make_ship_body(entt::registry& registry, Space& space);
 
@@ -230,7 +247,8 @@ namespace encke::physics
         // velocity in the world, then removed here. Its Transform is
         // reparented to the new space's ship, and its last two poses are
         // carried into its frame, so it draws where it was.
-        void move_body(RigidBody& rigid, Transform& transform, Space& from, Space& to) const;
+        void move_body(entt::registry const& registry, RigidBody& rigid, Transform& transform, Space& from,
+                       Space& to) const;
 
         // -- character.cpp --
 

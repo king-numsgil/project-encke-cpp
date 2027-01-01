@@ -163,7 +163,11 @@ Each of these has cost a debugging session. They fail without an error.
   maps likewise. A shader that receives a world-space position is a bug. The
   planet's pole is at (1e6, 2.5e5, -7e5) on purpose; set `kWorldOrigin` in
   `render/scene_build.hpp` to zero and the field's render must not change, nor
-  space's if the Earth is moved in `mods/base/scenes/space.json`.
+  space's if the Sun's `at` is moved in `mods/base/scenes/space.json`.
+- In space a `Transform` is from the body its parent names, and a `WorldTransform`
+  from the player's ship, which is the scene's middle: it is good for one frame.
+  Compose with `Scene::compose`, never with a bare `propagate_transforms`
+  (`docs/scene-and-assets.md`).
 - Depth is reversed-Z on `D32_SFLOAT`, and four things must agree:
   `glm::perspective` with near and far swapped, clear to `0.0`
   (`kClearDepth`, `render/formats.hpp`), compare `GREATER_OR_EQUAL`, the float

@@ -154,6 +154,9 @@ the tug instead, patch the player's own ship:
 { "op": "replace", "path": "/ships/player/loadout", "value": "tug:tug" }
 ```
 
+A planet or a moon is added the same way: see
+[Planets, moons and the way between them](bodies.md).
+
 ## Models of your own
 
 A ship's models are glTF files, one unit a metre, with +Y toward the bow. Put them in

@@ -10,8 +10,10 @@ namespace Encke;
 /// <remarks>
 /// <para>For use during <see cref="ISimMod.OnSimStart"/> only, so far; after that every method throws.</para>
 /// <para>
-/// The world's frame has no meaning of its own. Positions are in metres and
-/// double precision, so nothing needs to be near its middle.
+/// In space everything is placed from what it goes round: moons from their planet, planets
+/// from their star, and ships from whichever pulls on them. Only what goes round nothing is
+/// in the world's frame, whose middle has no meaning of its own. Positions are in metres and
+/// double precision.
 /// </para>
 /// </remarks>
 public sealed unsafe class SimWorld
@@ -28,47 +30,56 @@ public sealed unsafe class SimWorld
     {
         Scene = scene;
         _ships = saved is null ? 0 : saved.Ships.Select(s => s.Id).Append(saved.LastShip).Max();
+        ClockBefore = saved?.Clock ?? 0;
     }
 
     /// <summary>The highest id a ship has had in this game, before it was saved included.</summary>
     internal uint LastShip => _ships;
 
-    // Planets and moons by their names, the mod's id before them, in the order they came.
-    private readonly List<(string Name, Vec3 Position, double Radius)> _bodies = [];
+    // Stars, planets and moons, in the order they came, which is how the engine numbers them.
+    private readonly List<CelestialBody> _bodies = [];
 
-    /// <summary>The planet or moon whose surface is nearest to a place, for a save, or null if there is none.</summary>
-    internal NearDocument? Near(Vec3 place)
-    {
-        NearDocument? near = null;
-        double least = double.PositiveInfinity;
-        foreach ((string name, Vec3 position, double radius) in _bodies)
-        {
-            double height = (place - position).Length - radius;
-            if (height < least)
-            {
-                least = height;
-                near = new NearDocument(name, position);
-            }
-        }
-        return near;
-    }
+    /// <summary>How long the planets had gone round before this game was loaded, in seconds. The engine counts from there.</summary>
+    internal double ClockBefore { get; }
 
-    // Where a saved ship belongs now. To the last bit where she was if her planet still is.
+    /// <summary>The body of a number that the engine gave, or null for -1.</summary>
+    internal CelestialBody? BodyAt(int index) => index >= 0 && index < _bodies.Count ? _bodies[index] : null;
+
+    // A saved ship, about the body of this game that has the name of hers.
     private ShipState Follow(SavedShip saved)
     {
-        ShipState state = saved.State;
-        if (saved.Document.Near is not { } near)
+        CelestialBody? around = _bodies.Find(b => b.FullName == saved.Around);
+        if (around is null && saved.Around is not null)
         {
-            return state;
+            Engine.Log(LogLevel.Warn, "saves: ", $"{saved.Id} went about {saved.Around}, which is not there now; nothing pulls on her");
         }
-        int index = _bodies.FindIndex(b => b.Name == near.Body);
-        if (index < 0)
+        return saved.State with { Around = around };
+    }
+
+    private CelestialBody Put(string name, Vec3 position, double radius, double surfaceGravity, double air, OrbitPlan? orbit)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        string fullName = $"{Adding}:{name}";
+        if (_bodies.Any(b => b.FullName == fullName))
         {
-            Engine.Log(LogLevel.Warn, "saves: ", $"{saved.Id} was near {near.Body}, which is not there now; she stays where she was");
-            return state;
+            throw new ArgumentException($"there is a body {fullName} already", nameof(name));
         }
-        Vec3 moved = _bodies[index].Position - near.At;
-        return moved == default ? state : state with { Pose = state.Pose with { Position = state.Pose.Position + moved } };
+        if (orbit is not null)
+        {
+            CheckKnown(orbit.Around);
+            Check(orbit.Around.Pull > 0 && Positive(surfaceGravity), "an orbit, without a pull at both ends of it,", orbit);
+            Check(Positive(orbit.HalfAxis) && orbit.Eccentricity is >= 0 and < 1 && double.IsFinite(orbit.Inclination)
+                && double.IsFinite(orbit.Node) && double.IsFinite(orbit.Periapsis) && double.IsFinite(orbit.Start), "an orbit", orbit);
+        }
+        return new CelestialBody(_bodies.Count, fullName, position, radius, surfaceGravity, air, orbit);
+    }
+
+    private void CheckKnown(CelestialBody body)
+    {
+        if (BodyAt(body.Index) != body)
+        {
+            throw new ArgumentException($"{body} is a body of another game");
+        }
     }
 
     /// <summary>A ship in the world.</summary>
@@ -91,44 +102,48 @@ public sealed unsafe class SimWorld
     internal ShipBus Bus { get; } = new();
 
     /// <summary>Adds a star.</summary>
+    /// <param name="name">What saves call it, as for <see cref="AddBody"/>.</param>
     /// <param name="star">What and where.</param>
-    /// <exception cref="ArgumentException">A number makes no sense.</exception>
+    /// <returns>It, for planets to go round.</returns>
+    /// <exception cref="ArgumentException">A number makes no sense, or your mod has added one of that name.</exception>
     /// <exception cref="InvalidOperationException">The game has begun.</exception>
-    public void AddStar(StarPlan star)
+    public CelestialBody AddStar(string name, StarPlan star)
     {
         CheckOpen();
-        Check(star.Position.IsFinite && star.Colour.IsFinite && Positive(star.LuminousIntensity), "a star", star);
+        Check(star.Position.IsFinite && star.Colour.IsFinite && Positive(star.LuminousIntensity) && star.Radius >= 0
+            && double.IsFinite(star.Radius) && star.SurfaceGravity >= 0 && double.IsFinite(star.SurfaceGravity), "a star", star);
+        CelestialBody added = Put(name, star.Position, star.Radius, star.SurfaceGravity, 0, null);
 
         var spawn = new StarSpawn
         {
             X = star.Position.X,
             Y = star.Position.Y,
             Z = star.Position.Z,
+            Radius = star.Radius,
+            SurfaceGravity = star.SurfaceGravity,
             LuminousIntensity = star.LuminousIntensity,
             Red = (float)star.Colour.X,
             Green = (float)star.Colour.Y,
             Blue = (float)star.Colour.Z,
         };
         Engine.AddStar(&spawn);
+        _bodies.Add(added);
+        return added;
     }
 
     /// <summary>Adds a planet or a moon.</summary>
     /// <param name="name">
-    /// What saves call it, with your mod's id before it: a ship that was saved near it is put
-    /// back near it, wherever it is by then. So keep the name from one version to the next.
+    /// What saves call it, with your mod's id before it: a ship that was saved about it is put
+    /// back about it, wherever it is by then. So keep the name from one version to the next.
+    /// The orbit page shows it too.
     /// </param>
-    /// <param name="body">What and where.</param>
+    /// <param name="body">What and where. What it goes round has to be added before.</param>
+    /// <returns>It, for moons to go round and ships to be placed from.</returns>
     /// <exception cref="ArgumentException">A number makes no sense, or your mod has added one of that name.</exception>
     /// <exception cref="InvalidOperationException">The game has begun.</exception>
-    public void AddBody(string name, BodyPlan body)
+    public CelestialBody AddBody(string name, BodyPlan body)
     {
         CheckOpen();
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        string fullName = $"{Adding}:{name}";
-        if (_bodies.Any(b => b.Name == fullName))
-        {
-            throw new ArgumentException($"there is a body {fullName} already", nameof(name));
-        }
         Check(body.Position.IsFinite && body.Colour.IsFinite && Positive(body.Radius) && double.IsFinite(body.SurfaceGravity)
             && double.IsFinite(body.Roughness) && double.IsFinite(body.SkyFill) && body.Segments is >= 8 and <= 4096, "a body", body);
 
@@ -155,8 +170,26 @@ public sealed unsafe class SimWorld
                 OzoneWidth = (float)a.OzoneWidth,
             };
         }
+        CelestialBody added = Put(name, body.Position, body.Radius, body.SurfaceGravity, body.Atmosphere?.Height ?? 0, body.Orbit);
+        var orbit = new OrbitSpawn
+        {
+            Around = added.Around?.Index ?? -1,
+            HalfAxis = added.HalfAxis,
+            Eccentricity = added.Eccentricity,
+            LowestX = added.Lowest.X,
+            LowestY = added.Lowest.Y,
+            LowestZ = added.Lowest.Z,
+            OnwardX = added.Onward.X,
+            OnwardY = added.Onward.Y,
+            OnwardZ = added.Onward.Z,
+            // The engine's clock starts at 0 in every game, one that was loaded too.
+            Mean = added.Mean + added.Rate * ClockBefore,
+            Rate = added.Rate,
+            Reach = added.Reach,
+        };
         var spawn = new BodySpawn
         {
+            Orbit = added.Around is null ? null : &orbit,
             X = body.Position.X,
             Y = body.Position.Y,
             Z = body.Position.Z,
@@ -171,7 +204,8 @@ public sealed unsafe class SimWorld
             Atmosphere = body.Atmosphere is null ? null : &air,
         };
         Engine.AddBody(&spawn);
-        _bodies.Add((fullName, body.Position, body.Radius));
+        _bodies.Add(added);
+        return added;
     }
 
     /// <summary>
@@ -206,8 +240,8 @@ public sealed unsafe class SimWorld
     /// was, moving as she did, with her knobs, gauges and displays as they stood.
     /// </summary>
     /// <remarks>
-    /// Add planets and moons before: if the one she was nearest to is elsewhere than it was,
-    /// she is as far from it as before. The plan may have changed since. A knob, a position, a gauge or a display that it no
+    /// Add planets and moons before: she is as far from the one that pulled on her as she was,
+    /// wherever it is now. The plan may have changed since. A knob, a position, a gauge or a display that it no
     /// longer has is left out, and the log says so. One that is new is as in a new game.
     /// </remarks>
     /// <param name="saved">Which, from <see cref="SavedGame.Ships"/>.</param>
@@ -272,6 +306,10 @@ public sealed unsafe class SimWorld
         CheckOpen();
         Check(Positive(ship.Mass) && double.IsFinite(ship.Luminance), "a ship", ship);
         Check(state.Pose.Position.IsFinite && state.Pose.Rotation.IsUnit && state.Velocity.IsFinite && state.Spin.IsFinite, "a ship", state);
+        if (state.Around is { } around)
+        {
+            CheckKnown(around);
+        }
         CheckModels(ship.Models);
         IReadOnlyList<ShipDisplayPlan> screens = ship.Displays ?? [];
         IReadOnlyList<ShipDomePlan> domePlans = ship.Domes ?? [];
@@ -423,6 +461,7 @@ public sealed unsafe class SimWorld
                 Owner = state.Owner.Value,
                 Flown = flown,
                 Luminance = (float)ship.Luminance,
+                Around = state.Around?.Index ?? -1,
                 X = state.Pose.Position.X,
                 Y = state.Pose.Position.Y,
                 Z = state.Pose.Position.Z,

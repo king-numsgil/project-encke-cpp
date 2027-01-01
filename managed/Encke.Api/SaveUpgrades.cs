@@ -47,4 +47,42 @@ internal static class SaveUpgrades
             ship["velocity"] = JsonSerializer.SerializeToNode(velocity.Deserialize<Vec3>(SaveJson.Options) + orbit, SaveJson.Options);
         }
     }
+
+    /// <summary>
+    /// From 2 to 3. Places were in the world, and a ship had the body whose ground was nearest.
+    /// Now she has the one that pulls on her, and her place from its centre. That was always
+    /// the Earth; the Moon pulls since, and she is the Moon's where its sphere of influence
+    /// has come to be. How she moved about the one she gets stays, and the planets start anew.
+    /// </summary>
+    /// <param name="save">The file.</param>
+    public static void AboutABody(JsonObject save)
+    {
+        // The Earth's centre, and how far the Moon's pull goes.
+        var earth = new Vec3(1000000, -6121000, -700000);
+        const double MoonReach = 6.62e7;
+
+        save["clock"] = 0.0;
+        foreach (JsonNode? node in save["ships"] as JsonArray ?? [])
+        {
+            if (node is not JsonObject ship)
+            {
+                continue;
+            }
+            string? around = null;
+            if (ship["near"] is JsonObject near && near["at"] is { } at && ship["position"] is { } position
+                && near["body"] is JsonValue name && name.TryGetValue(out around))
+            {
+                Vec3 place = position.Deserialize<Vec3>(SaveJson.Options);
+                Vec3 from = place - at.Deserialize<Vec3>(SaveJson.Options);
+                if (around == "base:moon" && from.Length > MoonReach)
+                {
+                    around = "base:earth";
+                    from = place - earth;
+                }
+                ship["position"] = JsonSerializer.SerializeToNode(from, SaveJson.Options);
+            }
+            ship["around"] = around;
+            ship.Remove("near");
+        }
+    }
 }

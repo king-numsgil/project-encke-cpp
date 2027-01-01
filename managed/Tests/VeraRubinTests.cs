@@ -84,9 +84,9 @@ public abstract class VeraRubinTests
     /// <summary>Saves her, forgets her, and loads her from the file's text, which <paramref name="edit"/> may change.</summary>
     protected void Reload(Func<string, string>? edit = null)
     {
-        var ship = new ShipDocument(s_ship.Value, "base", 1, true, default, null, Quat.Identity, default, default,
+        var ship = new ShipDocument(s_ship.Value, "base", 1, true, null, default, Quat.Identity, default, default,
             Built.Plan.Knobs!.ToDictionary(k => k.Name, k => Position(k.Name)), Built.Plan.Gauges!.ToDictionary(g => g, Read), [], []);
-        var game = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", _step, [], 1, [ship], []);
+        var game = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", _step, 0, [], 1, [ship], []);
         _systems.Save(new SaveWriter("base", game), s_ship);
         string text = JsonSerializer.Serialize(game, SaveJson.Options);
         game = JsonSerializer.Deserialize<SaveDocument>(edit?.Invoke(text) ?? text, SaveJson.Options)!;

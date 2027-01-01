@@ -362,15 +362,28 @@ public sealed class ShipbuildingTests : IDisposable
     public void TheSpaceSceneIsBuiltAndTheFieldNeedsGround()
     {
         ModContext game = Game(BaseFolder());
-        var space = new SimWorld("space");
+        var space = new SimWorld("space") { Adding = "base" };
         ShipId ship = Assert.Single(SceneBuilder.Build(game, space).Ships).Id;
         Assert.Equal(new ShipId(1), ship);
 
         // In low orbit, and level: going neither up nor down.
         ShipState start = space.Placed[0].State;
-        Vec3 up = start.Pose.Position - new Vec3(1000000, -6121000, -700000);
+        Vec3 up = start.Pose.Position;
+        Assert.Equal("base:earth", start.Around!.FullName);
+        Assert.Equal(6771000, up.Length, 1e-6);
         Assert.InRange(start.Velocity.Length, 7672, 7673);
         Assert.InRange((start.Velocity.X * up.X + start.Velocity.Y * up.Y + start.Velocity.Z * up.Z) / up.Length, -1e-6, 1e-6);
+
+        // The Sun is 12 degrees north there, a year and a month are as long as they are, and the
+        // Moon's sphere of influence is as far as it is always said to be.
+        CelestialBody earth = start.Around;
+        CelestialBody moon = Assert.Single(earth.Moons);
+        Vec3 sun = earth.At(0).Place * -1;
+        Assert.InRange(Math.Asin(sun.Y / sun.Length) * 180 / Math.PI, 12.03, 12.04);
+        Assert.InRange(2 * Math.PI / earth.Rate / 86400, 365, 366);
+        Assert.InRange(2 * Math.PI / moon.Rate / 86400, 27, 28);
+        Assert.InRange(moon.Reach, 6.60e7, 6.64e7);
+        Assert.InRange(earth.Reach, 9.2e8, 9.3e8);
 
         // There is no engine here, and so no ground.
         string message = Assert.Throws<InvalidDataException>(() => SceneBuilder.Build(game, new SimWorld("field"))).Message;
@@ -392,7 +405,7 @@ public sealed class ShipbuildingTests : IDisposable
         ModContext game = Game(BaseFolder());
         int Loaded(string[]? had)
         {
-            var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, [], 4, [], []);
+            var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, 0, [], 4, [], []);
             if (had is not null)
             {
                 new SaveWriter("base", save).Write("scene_ships", had);
@@ -414,31 +427,39 @@ public sealed class ShipbuildingTests : IDisposable
     public void AShipThatWasSavedStaysWithItsPlanet()
     {
         ShipPlan plan = new Shipyard(Game(BaseFolder())).Build("base:vera_rubin").Plan;
-        static BodyPlan Ball(Vec3 at, double radius) => new(at, radius, 0, new Vec3(1, 1, 1), 1, 0, 64);
+        static BodyPlan Ball(double radius, double gravity, OrbitPlan? orbit = null) =>
+            new(default, radius, gravity, new Vec3(1, 1, 1), 1, 0, 64, null, orbit);
         var place = new Vec3(1.0 / 3, 7e6, 0.1);
 
-        var before = new SimWorld("space") { Adding = "base" };
-        Assert.Null(before.Near(place));
-        before.AddBody("earth", Ball(new Vec3(0.7, 0, 0), 6e6));
-        before.AddBody("moon", Ball(new Vec3(0, 9e6, 0), 5e5)); // its centre is nearer, its ground is not
-        Assert.Equal("base:earth", before.Near(place)!.Body);
-        Assert.Contains("base:moon", Assert.Throws<ArgumentException>(() => before.AddBody("moon", Ball(default, 1))).Message);
-
-        var ship = new ShipDocument(2, "base", 1, true, place, before.Near(place), Quat.Identity, default, default, [], [], [], []);
-        var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, [], 6, [ship], []);
-        Vec3 Loaded(string body, Vec3 at)
+        var ship = new ShipDocument(2, "base", 1, true, "base:earth", place, Quat.Identity, default, default, [], [], [], []);
+        var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, 1e6, [], 6, [ship], []);
+        ShipState Loaded(string body)
         {
             var world = new SimWorld("space", save) { Adding = "base" };
-            world.AddBody(body, Ball(at, 6e6));
+            Assert.Equal(1e6, world.ClockBefore);
+            world.AddBody("other", Ball(6e6, 1));
+            world.AddBody(body, Ball(6e6, 1));
             world.RestoreShip(new SavedGame("base", new ModLog("base"), save).Ships[0], plan);
 
             // Those that were lost had numbers up to 6.
             Assert.Equal(new ShipId(7), world.AddShip(plan, new ShipState(PlayerId.None, new Pose(default, Quat.Identity))));
-            return world.Placed[0].State.Pose.Position;
+            return world.Placed[0].State;
         }
-        Assert.Equal(place, Loaded("earth", new Vec3(0.7, 0, 0)));
-        Assert.True((Loaded("earth", new Vec3(1.5e11, 0, 5)) - place - new Vec3(1.5e11 - 0.7, 0, 5)).Length < 1e-4);
-        Assert.Equal(place, Loaded("mars", new Vec3(1.5e11, 0, 5)));
+        Assert.Equal(("base:earth", place), (Loaded("earth").Around?.FullName, Loaded("earth").Pose.Position));
+        Assert.Equal((null, place), (Loaded("mars").Around, Loaded("mars").Pose.Position));
+
+        // What makes no sense to go round is said as it is added.
+        var space = new SimWorld("space") { Adding = "base" };
+        CelestialBody earth = space.AddBody("earth", Ball(6e6, 10));
+        var orbit = new OrbitPlan(earth, 4e8, 0.05, 20, 0, 0, 0);
+        void Wrong(string complaint, string name, BodyPlan body) =>
+            Assert.Contains(complaint, Assert.Throws<ArgumentException>(() => space.AddBody(name, body)).Message);
+        Wrong("base:earth", "earth", Ball(1, 1));
+        Wrong("a pull at both ends", "moon", Ball(1e6, 0, orbit));
+        Wrong("an orbit", "moon", Ball(1e6, 1, orbit with { Eccentricity = 1 }));
+        Wrong("another game", "moon", Ball(1e6, 1, orbit with { Around = Loaded("earth").Around! }));
+        Assert.Empty(earth.Moons);
+        Assert.Same(space.AddBody("moon", Ball(1e6, 1, orbit)), Assert.Single(earth.Moons));
     }
 
     [Fact]
