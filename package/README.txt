@@ -3,9 +3,10 @@ ENCKE, development build
 
 A space sim I'm building, still very early. You sit in the pilot's seat of the
 Vera Rubin, 400 km above the Earth, and everything is switched off. Starting her
-is most of the game right now. After that you can fly her around.
+is most of the game right now. After that you can fly her around. She's in a real
+orbit, and the Moon is out there too, but it's a long trip.
 
-There is no sound, no saving and nothing to dock with yet. Expect bugs.
+There is no sound and nothing to dock with yet. Expect bugs.
 
 
 WHAT YOU NEED
@@ -20,6 +21,16 @@ WHAT YOU NEED
 Unzip the whole folder somewhere you can write to, so not Program Files, and run
 encke.exe. Windows will probably say it doesn't know the program, because the
 build isn't signed. Click "More info", then "Run anyway".
+
+
+SAVING
+
+The game starts on a menu. Type a name for your universe and press Create. Next
+time, Continue takes you back to it.
+
+It saves every five minutes and when you leave through the menu (Escape, then
+"Save and quit"). The three saves before the last one are kept, under "Older
+saves". The game doesn't pause while the menu is open.
 
 
 STARTING THE SHIP
@@ -47,7 +58,10 @@ big ones have tabs along the bottom edge.
 If something trips, fix the cause and press RESET, on the POWER or COOLING tab.
 You can't break the ship that way. You can with OVERRIDE, on the TORCH tab. It
 lets you light the torch without its magnetic field, and that wrecks the nozzle.
-The only repair is restarting the game.
+The only repair is loading an older save, or starting a new universe.
+
+The right screen shows your orbit. If it says IMPACT, you're going to hit
+something.
 
 
 FLYING
@@ -66,10 +80,11 @@ FLYING
   X                     leave the seat with a jetpack, and come back
   Alt                   free the mouse, and take it back
   F7                    change the controls, set up a joystick
-  Escape                quit, without asking
+  Escape                the menu: save, load, quit
 
 With the jetpack, WASD moves you, Space and Ctrl go up and down, Q and E roll,
-and the mouse wheel sets how fast you go.
+and the mouse wheel sets how fast you go. It goes through walls for now. Once the
+battery is on, go two decks down to the commons and look at the wall.
 
 
 THE OTHER SCENE
@@ -80,7 +95,8 @@ it. Open a terminal in this folder (right-click, "Open in Terminal") and run:
     .\encke.exe --scene field
 
 The first start takes a while longer, and the ground sharpens as it loads. WASD
-walks, Shift sprints, Space jumps, X is the jetpack.
+walks, Shift sprints, Space jumps, X is the jetpack. Nothing is saved there, and
+Escape quits without asking.
 
 
 WHEN IT BREAKS
@@ -91,9 +107,10 @@ encke-previous.log and nothing older.
 
 If the game said it wrote a crash report, send that too. Those are in
 %APPDATA%\encke\crashes (paste that into the Explorer address bar). Your
-controls and other settings are in %APPDATA%\encke. To uninstall, delete that
-folder and this one.
+saves, controls and other settings are in %APPDATA%\encke. A new version of the
+game finds them there. To uninstall, delete that folder and this one.
 
 
-Everybody's licences are in the licences folder. The helmet in the field scene is "Battle Damaged Sci-fi Helmet - PBR" by theblueturtle_, converted
-to glTF by ctxwing. It's CC BY-NC, so don't sell this.
+Everybody's licences are in the licences folder. The helmet in the field scene
+is "Battle Damaged Sci-fi Helmet - PBR" by theblueturtle_, converted to glTF by
+ctxwing. It's CC BY-NC, so don't sell this.
