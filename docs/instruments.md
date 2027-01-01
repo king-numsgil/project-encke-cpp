@@ -20,7 +20,8 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | what a page says | its own file, such as `mods/base/Pages/FlightPage.cs` |
 | add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
 | add a value of the engine's for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `pages.cpp`, `ShipReadings` in Encke.Api |
-| add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter` |
+| add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter`, and if the painter lacks it `ui/paint/painter` and `shaders/paint.slang` |
+| the font | `assets/fonts`, `Instruments::init`, and the two numbers that fit it to its line in `ui/paint/font.cpp` |
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
 | the displays' resolution, and the room there is for them | `render/instrument_atlas.hpp` |
@@ -31,10 +32,22 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - `Pages` needs no window. Each frame it gathers `FlightData`, has the mods draw their
   pages into lists of commands (`docs/mods.md`), and tells the scene what has power and
   what glows. A played test (`tests/game`) reads a display's text from there.
-- `Instruments` paints them. It is a second ImGui context, apart from the overlay's, with
-  an ImPlot of its own. It takes no input and keeps no settings. It draws the
-  dome's overlay on its background list and paints each page in a window the
-  size of its display.
+- `Instruments` paints them, the dome's overlay first and then each page in its own clip,
+  with our own 2D renderer, `ui/paint`. ImGui has no part in it: that is the debug
+  windows', the bindings editor's and, until there is something better to type a name
+  in, the universe menu's.
+- **`ui/paint`** is three parts. `Painter` takes down shapes, `Font` has the letters, and
+  `PaintVulkan` draws both. A shape is a rectangle, one instance, and
+  `shaders/paint.slang` works out what of each pixel it covers: a box, an edge, a ring, an
+  arc, an arrow or a letter. So curves are smooth at any size, and a page is one draw. A new
+  kind of shape is a `Kind`, a function of `Painter`'s and a case in the shader.
+- Coverage is the part of a pixel's square that is inside, so a line thinner than a texel
+  is faint and not broken, and boxes that share an edge on a texel leave no seam.
+- SDL_ttf makes the letters, unhinted, each at each height it is wanted in, in whole texels,
+  and `Font` keeps them in one image. They lie on texels, a whole number apart, so they are as
+  sharp as they can be and a line's width is the sum of its letters' steps. The font is ProggyForever,
+  `assets/fonts`, which is also what ImGui has built in; a test holds the spacing to ImGui's, for
+  which the pages were laid out.
 - The pages are C#, the game mod's: `flight`, `orbit`, `power` and `standby`. The actions
   `next_page_left`, `next_page_centre` and `next_page_right` step the pilot's
   three displays on, while the pilot is in the seat. The dome's overlay is still
@@ -73,24 +86,20 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   mesh's only stretches the pages, and is a warning in the log.
 - A page's units are 1/512 of its display's height, so a page does not change
   with a display's resolution, and its width goes by the display's proportions.
-  `page_painter` turns its commands into ImGui's
+  `page_painter` turns its commands into the painter's
   shapes and leaves out any with a number that is not finite.
 - Pages and the overlay draw from `Readings`: `live` for what moves, tapes, bars
   and arrows, and `held` for numbers, which follow every `kNumberSeconds`. A
   number that changed every frame could not be read, and TAA smeared it. The
   wait counts from when the ship began to change, so captures repeat.
-- Every character is baked into the font's image up front, in a fixed order
-  (`Instruments::bake`): the dome's height, then those in the pages' commands as
-  they come. The dome's come first so that no page, a mod's included, moves
-  them, which changes a few of their pixels in every capture. Nothing is drawn
-  until the dome's model is there to say how high its text is, or, on a ship
-  without one, until loading is done. The image is large from the start, since
-  ImGui packs all of it afresh to grow it; pages with enough large text could
-  still fill it. Baked as first drawn, characters lay in one order or another
-  by whether the dome's model had loaded by the first frame. That changed a
-  few pixels of text by a rounding, which auto-exposure metered and spread
-  as one step of brightness over the picture: runs of `flight.json` came out
-  one of two ways. Pinning `ev100` is what showed the few pixels at fault.
+- **Where a letter lies in the font's image must not show.** The order letters are first
+  drawn in depends on which model loads first. With a sampler, its place changed a few
+  pixels by a rounding, which auto-exposure metered and spread as one step of brightness over
+  the picture: runs of `flight.json` came out one of two ways. So the shader reads the four
+  texels itself and weighs them by the place in the letter alone. Pinning `ev100` is what
+  showed the few pixels at fault.
+- The font's image is never packed afresh. Pages with enough large text could fill it; then
+  letters are left out, with a line in the log.
 - All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
   overlay, and under it a region for each display of the ship the player is aboard,
   in rows, in the order of the ship's file. The Vera Rubin's eight displays, a pair of

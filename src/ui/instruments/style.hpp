@@ -1,6 +1,6 @@
 #pragma once
 
-#include <imgui.h>
+#include "ui/paint/painter.hpp"
 
 // Every size and colour of the dome's overlay, to be tuned here and nowhere
 // else. The crosshair and the heading's markers are the shader's: lib/hud.
@@ -10,13 +10,13 @@
 namespace encke::instruments::style
 {
     // -- colours, sRGB ---------------------------------------------------
-    inline constexpr ImU32 kText       = IM_COL32(195, 249, 255, 255);
-    inline constexpr ImU32 kDim        = IM_COL32(110, 150, 158, 255);
-    inline constexpr ImU32 kWarning    = IM_COL32(255, 158, 63, 255);
-    inline constexpr ImU32 kGood       = IM_COL32(108, 255, 124, 255);
-    inline constexpr ImU32 kPrograde   = kGood;      // as lib/hud's markers
-    inline constexpr ImU32 kRetrograde = kWarning;
-    inline constexpr ImU32 kBoxBack    = IM_COL32(0, 0, 0, 170);
+    inline constexpr u32 kText       = paint::rgba(195, 249, 255);
+    inline constexpr u32 kDim        = paint::rgba(110, 150, 158);
+    inline constexpr u32 kWarning    = paint::rgba(255, 158, 63);
+    inline constexpr u32 kGood       = paint::rgba(108, 255, 124);
+    inline constexpr u32 kPrograde   = kGood;      // as lib/hud's markers
+    inline constexpr u32 kRetrograde = kWarning;
+    inline constexpr u32 kBoxBack    = paint::rgba(0, 0, 0, 170);
 
     // How often a changing number is written anew.
     inline constexpr f64 kNumberSeconds = 0.1;

@@ -68,9 +68,9 @@ namespace encke::instruments
         }
         readings_.take(*data, seconds);
 
-        // The dome's characters go into the font's image before any page's,
-        // and how high they are is not known before its model is there. A
-        // ship without a dome shows its pages once nothing more is coming.
+        // The displays come on with the dome, and not one before the other as
+        // their models land. A ship without a dome shows its pages once
+        // nothing more is coming.
         if (!data->dome.has_value() && loading)
         {
             return Result::Nothing;

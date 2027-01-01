@@ -1,0 +1,105 @@
+#pragma once
+
+#include "render/instrument_atlas.hpp"
+
+namespace encke::paint
+{
+    class Font;
+
+    // sRGB, red in the lowest byte, as the wire has it.
+    constexpr u32 rgba(u32 red, u32 green, u32 blue, u32 alpha = 255)
+    {
+        return red | (green << 8) | (blue << 16) | (alpha << 24);
+    }
+
+    // What shaders/paint.slang finds in a shape's rectangle.
+    enum class Kind : u32
+    {
+        Box     = 0,   // all of it
+        Outline = 1,   // its edge, `numbers.x` wide, inside it
+        Ring    = 2,   // between the radii `numbers.xy`
+        Arc     = 3,   // the same, to either side of its own up by the angle whose sine and cosine `numbers.zw` are
+        Arrow   = 4,   // a triangle, from its whole lower edge to the middle of the upper
+        Letter  = 5,   // out of the font's image, from the texel `numbers.xy`
+    };
+
+    // One instance, a rectangle that the shader draws something in. Its own
+    // units are texels, unless it is stretched, with +Y up.
+    struct Shape
+    {
+        f32vec2 middle{0.0f};          // texels of the target, +Y down
+        f32vec2 across{1.0f, 0.0f};    // its own +X there
+        f32vec2 up{0.0f, -1.0f};       // its own +Y there
+        f32vec2 half{0.0f};            // from its middle to its sides, its own units
+        f32vec4 numbers{0.0f};
+        u32     colour = 0;
+        Kind    kind   = Kind::Box;
+    };
+    static_assert(sizeof(Shape) == 56);
+
+    // Shapes that one clip holds for.
+    struct Batch
+    {
+        instruments::Region clip;
+        u32                 first = 0;
+        u32                 count = 0;
+    };
+
+    // Takes down shapes for PaintVulkan to draw, each over those before. Positions
+    // are texels of the target, from its top left, +Y down, and angles degrees
+    // clockwise from straight up. Every shape is smooth at its edges, and one
+    // whose edges are on texels is sharp.
+    class Painter
+    {
+    public:
+        explicit Painter(Font& font) : font_{&font} {}
+
+        void clear();
+
+        // What follows shows only in there.
+        void clip(instruments::Region const& region);
+
+        void box(f32vec2 const& from, f32vec2 const& to, u32 colour);
+
+        // `line` wide, all of it inside.
+        void outline(f32vec2 const& from, f32vec2 const& to, f32 line, u32 colour);
+
+        void line(f32vec2 const& from, f32vec2 const& to, f32 width, u32 colour);
+
+        // `radius` is to the middle of the line. One as thick as it is wide is
+        // a disc, or a piece of one.
+        void arc(f32vec2 const& middle, f32 radius, f32 from, f32 to, f32 width, u32 colour);
+
+        // A triangle from the middle of its foot to its tip, `half` to each side.
+        void arrow(f32vec2 const& foot, f32vec2 const& tip, f32 half, u32 colour);
+
+        // One line of UTF-8, `height` high, its top left at the texel `at` is in.
+        void text(f32vec2 const& at, f32 height, u32 colour, string_view text);
+        f32  text_width(f32 height, string_view text) const;
+
+        // What `draw` draws, `by` times as wide about the column `x`.
+        template<typename Draw>
+        void stretched(f32 x, f32 by, Draw const& draw)
+        {
+            size_t const first = shapes_.size();
+            draw();
+            for (size_t index = first; index < shapes_.size(); ++index)
+            {
+                Shape& shape   = shapes_[index];
+                shape.middle.x = x + (shape.middle.x - x) * by;
+                shape.across.x *= by;
+                shape.up.x *= by;
+            }
+        }
+
+        span<Shape const> shapes() const { return shapes_; }
+        span<Batch const> batches() const { return batches_; }
+
+    private:
+        void add(Shape const& shape);
+
+        Font*         font_;
+        vector<Shape> shapes_;
+        vector<Batch> batches_;
+    };
+}

@@ -8,6 +8,10 @@
     "entt",
     "fastgltf",
     "fastnoise2",
+    {
+      "name": "freetype",
+      "default-features": false
+    },
     "glaze",
     "glm",
     "joltphysics",
@@ -24,6 +28,7 @@
         "png"
       ]
     },
+    "sdl3-ttf",
     "vulkan",
     "vulkan-memory-allocator",
     "volk"

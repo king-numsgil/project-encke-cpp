@@ -2,7 +2,7 @@
 
 #include "ui/instruments/page_painter.hpp"
 
-#include <imgui.h>
+#include "ui/paint/painter.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,13 +15,6 @@ namespace encke::instruments
         using mods::wire::DrawKind;
         using mods::wire::TextAlign;
 
-        // ImGui's angles are from +x, clockwise with y down; the wire's from
-        // straight up.
-        f32 imgui_angle(f32 degrees)
-        {
-            return glm::radians(degrees - 90.0f);
-        }
-
         bool finite(DrawCommand const& command)
         {
             array<f32, 7> const numbers{{command.x0, command.y0, command.x1, command.y1, command.size,
@@ -29,19 +22,14 @@ namespace encke::instruments
             return std::ranges::all_of(numbers, [](f32 number) { return std::isfinite(number); });
         }
 
-        void paint_text(ImDrawList& list, ImVec2 at, f32 scale, DrawCommand const& command, char const* text)
+        void paint_text(paint::Painter& painter, f32vec2 at, f32 height, DrawCommand const& command, string_view text)
         {
-            // As a font of that height, for CalcTextSize, which rounds a
-            // width up to a whole texel.
-            char const* const end = text + command.text_length;
-            ImGui::PushFont(nullptr, command.size * scale);
             if (command.align != TextAlign::Left)
             {
-                f32 const width = ImGui::CalcTextSize(text, end).x;
+                f32 const width = painter.text_width(height, text);
                 at.x -= command.align == TextAlign::Right ? width : 0.5f * width;
             }
-            list.AddText(ImGui::GetFont(), ImGui::GetFontSize(), at, command.colour, text, end);
-            ImGui::PopFont();
+            painter.text(at, height, command.colour, text);
         }
     }
 
@@ -55,54 +43,45 @@ namespace encke::instruments
         return {display.commands, static_cast<size_t>(std::max(display.command_count, 0))};
     }
 
-    void paint_page(ImDrawList& list, Region const& region, mods::wire::DisplayFrame const& display)
+    void paint_page(paint::Painter& painter, Region const& region, mods::wire::DisplayFrame const& display)
     {
-        f32 const    scale = display_scale(region);
-        ImVec2 const origin{static_cast<f32>(region.x), static_cast<f32>(region.y)};
-        auto const   place = [&](f32 x, f32 y) { return ImVec2{origin.x + x * scale, origin.y + y * scale}; };
+        f32 const     scale = display_scale(region);
+        f32vec2 const origin{static_cast<f32>(region.x), static_cast<f32>(region.y)};
+        auto const    place = [&](f32 x, f32 y) { return origin + f32vec2{x, y} * scale; };
 
+        painter.clip(region);
+        painter.box(origin, origin + f32vec2{static_cast<f32>(region.width), static_cast<f32>(region.height)},
+                    display.back);
         for (DrawCommand const& command : commands_of(display))
         {
             if (!finite(command))
             {
                 continue;
             }
-            ImVec2 const from = place(command.x0, command.y0);
-            f32 const    size = command.size * scale;
+            f32vec2 const from = place(command.x0, command.y0);
+            f32vec2 const to   = place(command.x1, command.y1);
+            f32 const     size = command.size * scale;
             switch (command.kind)
             {
             case DrawKind::Line:
-                // Not AddLine, which moves both ends by half a texel.
-                list.PathLineTo(from);
-                list.PathLineTo(place(command.x1, command.y1));
-                list.PathStroke(command.colour, size);
+                painter.line(from, to, size, command.colour);
                 break;
 
             case DrawKind::Rectangle:
-                list.AddRectFilled(from, place(command.x1, command.y1), command.colour);
+                painter.box(from, to, command.colour);
                 break;
 
             case DrawKind::Outline:
-            {
-                // A stroke lies half to either side of its path.
-                ImVec2 const to   = place(command.x1, command.y1);
-                f32 const    half = 0.5f * size;
-                list.PathRect(ImVec2{from.x + half, from.y + half}, ImVec2{to.x - half, to.y - half});
-                list.PathStroke(command.colour, size, ImDrawFlags_Closed);
+                painter.outline(from, to, size, command.colour);
                 break;
-            }
 
             case DrawKind::Arc:
-            {
-                // Once round is all there is; more would only cost segments.
-                f32 const to = command.from + std::clamp(command.to - command.from, -360.0f, 360.0f);
-                list.PathArcTo(from, std::max(command.x1, 0.0f) * scale, imgui_angle(command.from), imgui_angle(to));
-                list.PathStroke(command.colour, size);
+                painter.arc(from, std::max(command.x1, 0.0f) * scale, command.from, command.to, size, command.colour);
                 break;
-            }
 
             case DrawKind::Text:
-                paint_text(list, from, scale, command, display.text + command.text_start);
+                paint_text(painter, from, size, command,
+                           string_view{display.text + command.text_start, static_cast<size_t>(command.text_length)});
                 break;
             }
         }

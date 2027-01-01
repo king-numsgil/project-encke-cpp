@@ -359,9 +359,18 @@ somewhere to go, is now 8 and 9.
    and docking, then the GDD's travel. *The Moon is built, with the Sun in the middle and the
    next crossing on the orbit page; see `docs/physics.md` and `docs/instruments.md`. There is
    no time warp, so a coast to the Moon takes days, and a burn is the way.*
-10. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.
-11. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
-12. **Multiplayer.** Hosting and joining, crews, leaving and returning.
+10. **The ship's other screens**, before anyone walks past them. The canvas that pages draw on
+    grows into what a screen that is not a cockpit's wants, in C#, on a renderer of our own.
+    RmlUi was weighed and left: it would want a Vulkan renderer and a C# side written for it.
+    It comes back into question if pages come to need style sheets, text that is edited over
+    more than a line, or documents. In order:
+    - the 2D renderer, and SDL_ttf for the letters. *Built; see `docs/instruments.md`;*
+    - rounded boxes, gradients, images, clipping, and a choice of fonts that C# can measure;
+    - layout and scrolling in C#, with a few ready parts;
+    - the commons wall as the first of the screens, with room in the image for those in view.
+11. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.
+12. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
+13. **Multiplayer.** Hosting and joining, crews, leaving and returning.
 
 Later: combat, slipspace, planets with terrain, larger ships, a stable public
 API.

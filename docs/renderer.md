@@ -242,6 +242,8 @@ the world's axes (`Frame::view_to_world`), so they are what a turn is seen again
   G-buffer barriers name compute only.
 - The overlay is an interface (`render/overlay.hpp`) so the renderer never
   includes ImGui: `prepare(command, slot)` outside any scope, `record` inside.
+  The ship's displays come through the same interface, drawn by a 2D renderer of our
+  own, `ui/paint` (`docs/instruments.md`).
 
 ## Clustering
 

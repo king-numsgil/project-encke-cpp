@@ -2,7 +2,7 @@
 
 Most come from vcpkg manifest mode (`vcpkg.json`, pinned by a baseline in
 `vcpkg-configuration.json`): volk, vulkan, vulkan-memory-allocator, sdl3,
-sdl3-image, glm, fastgltf, cpuinfo, bshoshany-thread-pool, entt, glaze,
+sdl3-image, sdl3-ttf, freetype, glm, fastgltf, cpuinfo, bshoshany-thread-pool, entt, glaze,
 catch2, and fastnoise2 and joltphysics from overlay ports in `ports/`. Three
 come from CPM instead: mimalloc, Dear ImGui and ImPlot.
 
@@ -62,6 +62,13 @@ fuse multiply-adds. Its target adds `-mbmi -mlzcnt -mf16c`.
   Only `platform/cpu.cpp` includes it; debug builds print its topology trace.
 - **sdl3** needs its `vulkan` feature and **sdl3-image** its `jpeg` and `png`
   features requested explicitly; bare, they build without them.
+- **SDL_ttf** makes the letters of the ship's displays (`ui/paint/font`). Of it only the
+  glyphs are used, one at a time: their images and measures. Its text engines draw
+  through SDL's renderer or its GPU API, which we have not. FreeType is in `vcpkg.json`
+  only to leave out its default features (brotli, bzip2, zlib, libpng), for compressed fonts
+  and colour emoji. HarfBuzz is off: it joins and reorders letters for scripts that need
+  that, which would mean handing it whole lines. SDL_ttf's measures are whole numbers,
+  rounded, so the font is measured at a large size.
 - **Dear ImGui** is the docking branch (`v1.93.0-docking`), with ImPlot
   `v1.1`, built into `encke_imgui` by CPM; the vcpkg port links
   `Vulkan::Vulkan`, which collides with volk. Docking and multi-viewport are

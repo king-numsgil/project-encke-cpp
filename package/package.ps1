@@ -120,6 +120,7 @@ $Licences = Join-Path $Stage "licences"
 Copy-Into (Join-Path $Root "LICENSE") (Join-Path $Licences "encke.txt")
 Copy-Into (Join-Path $Root "assets\models\CREDITS.md") (Join-Path $Licences "models.txt")
 Copy-Into (Join-Path $Root "assets\textures\CREDITS.md") (Join-Path $Licences "textures.txt")
+Copy-Into (Join-Path $Root "assets\fonts\ProggyForever-LICENSE.txt") (Join-Path $Licences "proggyforever.txt")
 Copy-Into (Join-Path $DotNet "LICENSE.txt") (Join-Path $Licences "dotnet.txt")
 
 # vcpkg's; Catch2 is in the tests alone, and the loader is not linked.

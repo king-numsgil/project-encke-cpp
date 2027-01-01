@@ -64,6 +64,7 @@ find_package(volk CONFIG REQUIRED)
 find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
+find_package(SDL3_ttf CONFIG REQUIRED)
 find_package(fastgltf CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(cpuinfo CONFIG REQUIRED)
@@ -308,6 +309,9 @@ add_library(encke_core OBJECT
     src/ui/instruments/flight_data.cpp
     src/ui/instruments/instruments.cpp
     src/ui/instruments/page_painter.cpp
+    src/ui/paint/font.cpp
+    src/ui/paint/paint_vulkan.cpp
+    src/ui/paint/painter.cpp
     src/ui/instruments/pages.cpp
     src/ui/stats_window.cpp
     src/ui/universe_menu.cpp
@@ -429,6 +433,7 @@ encke_add_shader(ENCKE_ATMOSPHERE_SPV shaders/atmosphere.slang)
 encke_add_shader(ENCKE_TAA_SPV shaders/taa.slang)
 encke_add_shader(ENCKE_DEBUG_DRAW_SPV shaders/debug_draw.slang)
 encke_add_shader(ENCKE_PLUME_SPV shaders/plume.slang)
+encke_add_shader(ENCKE_PAINT_SPV shaders/paint.slang)
 
 add_custom_target(encke_shaders DEPENDS
     "${ENCKE_GBUFFER_SPV}" "${ENCKE_CLUSTER_SPV}"
@@ -437,6 +442,7 @@ add_custom_target(encke_shaders DEPENDS
     "${ENCKE_SHADOW_DEPTH_SPV}" "${ENCKE_EXPOSURE_SPV}"
     "${ENCKE_ATMOSPHERE_SPV}" "${ENCKE_TAA_SPV}"
     "${ENCKE_DEBUG_DRAW_SPV}" "${ENCKE_PLUME_SPV}"
+    "${ENCKE_PAINT_SPV}"
 )
 add_dependencies(encke encke_shaders)
 
@@ -523,6 +529,7 @@ target_link_libraries(encke_core PUBLIC
     GPUOpen::VulkanMemoryAllocator
     SDL3::SDL3
     $<IF:$<TARGET_EXISTS:SDL3_image::SDL3_image-shared>,SDL3_image::SDL3_image-shared,SDL3_image::SDL3_image-static>
+    $<IF:$<TARGET_EXISTS:SDL3_ttf::SDL3_ttf-shared>,SDL3_ttf::SDL3_ttf-shared,SDL3_ttf::SDL3_ttf-static>
     fastgltf::fastgltf
     glm::glm
     cpuinfo::cpuinfo
@@ -703,6 +710,7 @@ add_executable(encke_tests
     tests/terrain/surface_nets_test.cpp
     tests/terrain/terrain_field_test.cpp
     tests/ui/dome_math_test.cpp
+    tests/ui/font_test.cpp
     tests/ui/page_painter_test.cpp
     tests/ui/readings_test.cpp
     tests/world/bodies_test.cpp

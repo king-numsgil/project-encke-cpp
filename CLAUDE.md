@@ -109,6 +109,7 @@ src/
   input/              the action layer: controls, modifiers, triggers, binding layers, the
                       compiled map, the input system, SDL events as control events
   ui/                 ImGui layer, the forked ImGui Vulkan backend, stats and image windows;
+                      paint/, our own 2D renderer, and SDL_ttf's letters for it;
                       instruments/, the dome's overlay, and the displays, whose pages
                       are C#, in mods/base/Pages
   world/              Transform and WorldTransform; Star, Body, Atmosphere

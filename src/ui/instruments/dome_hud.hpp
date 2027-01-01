@@ -3,7 +3,10 @@
 #include "render/instrument_atlas.hpp"
 #include "ui/instruments/flight_data.hpp"
 
-struct ImDrawList;
+namespace encke::paint
+{
+    class Painter;
+}
 
 namespace encke::instruments
 {
@@ -12,7 +15,5 @@ namespace encke::instruments
     // and arrows to the heading's markers while they are off the dome. The
     // markers themselves and the crosshair are the shader's (lib/hud),
     // sharper than an image.
-    // Its text is of dome_text_height, texels.
-    f32  dome_text_height(Region const& region, ViewScreen const& dome);
-    void dome_hud(ImDrawList& list, Region const& region, Readings const& readings);
+    void dome_hud(paint::Painter& painter, Region const& region, Readings const& readings);
 }

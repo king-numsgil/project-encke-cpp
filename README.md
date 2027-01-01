@@ -299,7 +299,9 @@ The code is MIT; see `LICENSE`. The torchship in
 its own licence, listed in `assets/textures/CREDITS.md` and
 `assets/models/CREDITS.md`. The textures are CC0 from
 [ambientCG](https://ambientcg.com/). The DamagedHelmet, from the Khronos glTF
-sample models, is **CC-BY-NC-4.0**, so it must not be used commercially.
+sample models, is **CC-BY-NC-4.0**, so it must not be used commercially. The displays'
+font, [ProggyForever](https://github.com/ocornut/proggyforever), is MIT; its licence is beside
+it in `assets/fonts/`.
 
 The forked ImGui Vulkan backend in `src/ui/imgui_vulkan.*` keeps ImGui's MIT
 notice. Dependencies keep their own licences, and since they link statically, a

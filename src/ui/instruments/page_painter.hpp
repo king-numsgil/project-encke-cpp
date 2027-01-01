@@ -5,7 +5,10 @@
 
 #include <span>
 
-struct ImDrawList;
+namespace encke::paint
+{
+    class Painter;
+}
 
 namespace encke::instruments
 {
@@ -19,8 +22,8 @@ namespace encke::instruments
     // A page's commands, which are null for an empty one.
     span<mods::wire::DrawCommand const> commands_of(mods::wire::DisplayFrame const& display);
 
-    // Draws what a page drew, .NET's list of commands, into `region`. With
-    // the instruments' ImGui current, inside a window that clips to the
-    // region. A command with a number that is not finite is left out.
-    void paint_page(ImDrawList& list, Region const& region, mods::wire::DisplayFrame const& display);
+    // Draws what a page drew, .NET's list of commands, into `region`, over the
+    // colour the page was cleared to. Nothing of it shows outside. A command
+    // with a number that is not finite is left out.
+    void paint_page(paint::Painter& painter, Region const& region, mods::wire::DisplayFrame const& display);
 }

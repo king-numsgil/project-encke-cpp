@@ -278,13 +278,9 @@ internal sealed class OrbitPage : IDisplayPage
         Disc(canvas, x + (float)(cos * here * scale), y - (float)(sin * here * scale), 8, Style.Text);
     }
 
-    // A ring as thick as it is wide. Where one starts and ends is a gap as fine as a hair,
-    // so a second one, begun on the other side, covers it.
-    private static void Disc(DisplayCanvas canvas, float x, float y, float radius, Colour colour)
-    {
+    // A ring as thick as it is wide.
+    private static void Disc(DisplayCanvas canvas, float x, float y, float radius, Colour colour) =>
         canvas.Arc(x, y, radius / 2, 0, 360, radius, colour);
-        canvas.Arc(x, y, radius / 2, 180, 540, radius, colour);
-    }
 
     // A point of the path in its plane, or null where it is too far out to draw.
     private static (double X, double Y)? At(in Orbit orbit, int piece, double farthest)
