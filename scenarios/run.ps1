@@ -8,7 +8,8 @@
     first settle, which build the octree and load the assets, are paid once.
     Between files the engine resets what a scenario changes (see
     App::reset_for_next_scenario). Then compare.ps1 checks each one's
-    captures against the reference.
+    captures against the reference. Those of the last run are deleted first,
+    so after a run that failed, what it did not get to is missing.
 
     Files whose startup settings (srgb_ui, collision_lod) differ cannot share
     a process; the engine refuses the run and says which. -Separate runs each
@@ -63,6 +64,17 @@ if (-not $Name)
 New-Item -ItemType Directory -Force $out | Out-Null
 $files  = $Name | ForEach-Object { Join-Path $root "$_.json" }
 $failed = $false
+
+# The last run's captures go first. If this one fails before it makes its own,
+# they would be compared in their place, and pass.
+foreach ($scenario in $Name)
+{
+    $captures = Join-Path $out $scenario
+    if (Test-Path $captures)
+    {
+        Get-ChildItem $captures -Filter *.png -File | Remove-Item
+    }
+}
 
 # Once, by the first process; later ones read what it baked.
 $clear = if ($ClearCache) { @("--clear-cache") } else { @() }

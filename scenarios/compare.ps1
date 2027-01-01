@@ -16,6 +16,9 @@
 
     Exits 1 if any capture differs from its reference, so it can gate a
     commit. A capture with no reference is reported as new and does not fail.
+    A reference with no capture is reported as missing, and does: the run
+    failed before it, or the scenario no longer makes it, and then the
+    reference is to be deleted.
 
 .EXAMPLE
     scenarios\compare.ps1                       # every scenario with captures
@@ -213,7 +216,9 @@ $failed = $false
 foreach ($scenario in $scenarios)
 {
     $captures = Join-Path $outDir $scenario
-    if (-not (Test-Path $captures))
+    $missing  = @(Get-ChildItem (Join-Path $refDir $scenario) -Filter *.png -File -ErrorAction SilentlyContinue |
+        Where-Object { -not (Test-Path (Join-Path $captures $_.Name)) })
+    if (-not (Test-Path (Join-Path $captures "*.png")))
     {
         Write-Host "$scenario`: no captures" -ForegroundColor Yellow
         $failed = $true
@@ -221,6 +226,11 @@ foreach ($scenario in $scenarios)
     }
 
     Write-Host $scenario
+    foreach ($file in $missing)
+    {
+        Write-Host "  MISSING   $($file.Name) (there is a reference, and no capture)" -ForegroundColor Red
+        $failed = $true
+    }
     $diffDir = Join-Path $captures "diff"
     Remove-Item $diffDir -Recurse -Force -ErrorAction SilentlyContinue
 
