@@ -692,6 +692,7 @@ add_executable(encke_tests
     tests/render/camera_test.cpp
     tests/render/gltf_test.cpp
     tests/render/instrument_atlas_test.cpp
+    tests/render/pixels_test.cpp
     tests/render/pointing_test.cpp
     tests/render/scene_models_test.cpp
     tests/render/seat_camera_test.cpp

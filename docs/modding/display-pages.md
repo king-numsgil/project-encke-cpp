@@ -118,16 +118,75 @@ Angles are degrees clockwise from straight up, as on a clock.
 | --- | --- |
 | `Clear(colour)` | nothing: empties the display and sets its colour, black otherwise |
 | `Line(x0, y0, x1, y1, width, colour)` | a straight line |
-| `Rectangle(x, y, width, height, colour)` | a filled rectangle; a negative width reaches left |
-| `Outline(x, y, width, height, lineWidth, colour)` | a rectangle's edge, inside it |
+| `Rectangle(x, y, width, height, fill, radius)` | a rectangle filled with a colour or a gradient; a negative width reaches left |
+| `Outline(x, y, width, height, lineWidth, colour, radius)` | a rectangle's edge, inside it |
 | `Arc(x, y, radius, from, to, lineWidth, colour)` | part of a circle about x, y |
 | `Text(x, y, text, height, colour, align)` | one line of text, its top at y |
+| `Image(x, y, width, height, image, radius, tint)` | a picture, stretched over the rectangle |
+| `Clip(x, y, width, height)` | nothing: limits what follows to the rectangle |
+
+`radius` rounds the corners, and can be left out for square ones.
 
 `Touch` makes part of a page something to press: see [Switches](switches.md).
 
 Later calls cover earlier ones. Colours are the usual 0 to 255, as in a paint
 program, with an optional opacity. There is one font, with the characters of a US
 keyboard.
+
+## Pictures, gradients and clips
+
+Not every screen is an instrument. [`examples/poster/`](examples/poster/) is a board that
+welcomes people aboard, and uses all that the gauge has no need of. To try it, copy that
+folder to `mods/`, build, and pick WELCOME among a display's tabs.
+
+**A picture** is a PNG or JPG in your mod's folder. Load it where you register your pages,
+and give it to the page:
+
+```csharp
+public void OnClientStart(ClientContext context)
+{
+    // A mistake in the file's name stops the game here, and not when somebody
+    // first looks at the page.
+    DisplayImage patch = context.Displays.LoadImage("images/patch.png");
+    context.Displays.Register("welcome", new WelcomePage(patch));
+}
+```
+
+It comes in with the ship's models, and until then `Image` draws nothing. `Width` and `Height`
+are there from the start, to keep its proportions:
+
+```csharp
+float wide = High * patch.Width / patch.Height;
+canvas.Image(Margin, Margin, wide, High, patch);
+```
+
+Every picture stays in video memory while the game runs, 5 MB for one of 1024 by 1024, and it
+can have 4096 texels each way. A display is 512 texels high, so few need more than that. A
+`tint` multiplies the picture's colours: draw an icon in white, and it can have any.
+
+**A gradient** goes where a rectangle's colour would: `Gradient.Vertical(top, bottom)`,
+`Gradient.Horizontal(left, right)` or `Gradient.Angled(angle, from, to)`. To fade something out,
+go to the same colour with no opacity:
+
+```csharp
+canvas.Rectangle(x, y, width, RowHeight, Gradient.Horizontal(Violet.WithAlpha(110), Violet.WithAlpha(0)), 12);
+```
+
+What is see-through mixes the way light does. A light colour over a dark one comes out
+brighter than a paint program shows it, so start with little opacity.
+
+**A clip** cuts off what reaches out of a rectangle, for a list that is longer than its frame. It
+holds for what is drawn between the braces:
+
+```csharp
+using (canvas.Clip(Margin + 2, top + 2, width - 4, height - 4))
+{
+    // Rows, as many as there are.
+}
+```
+
+One in another leaves what both have in common, and what is cut off cannot be touched either.
+Its own corners are square.
 
 ## What the ship tells you
 

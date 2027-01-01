@@ -159,6 +159,13 @@ namespace encke
                                                                   : nullptr;
     }
 
+    u32 AssetStreamer::sampled(TextureHandle handle) const
+    {
+        bool const here = handle && handle.index < textures_.size() && textures_[handle.index] != nullptr &&
+                          textures_[handle.index]->generation == handle.generation;
+        return here ? textures_[handle.index]->sampled : BindlessSet::kInvalid;
+    }
+
     optional<AssetStreamer::MaterialTextures> AssetStreamer::material_textures(MaterialAsset const& material,
                                                                                AssetManager const& assets) const
     {

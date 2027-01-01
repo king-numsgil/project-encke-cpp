@@ -306,6 +306,7 @@ namespace encke
 
         // The ship's displays and the dome's overlay.
         instruments::Instruments instruments_;
+        vector<u32>              page_images_;   // Game::page_images on the GPU, this frame
 
         StatsWindow stats_;
         bool        show_ui_    = !ENCKE_PACKAGED;   // F1 brings it up

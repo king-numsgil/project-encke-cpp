@@ -7,6 +7,7 @@
 
 #include <SDL3_image/SDL_image.h>
 
+#include <cmath>
 #include <cstring>
 
 namespace encke
@@ -64,6 +65,33 @@ namespace encke
 
         // true: IMG_Load_IO closes the stream, success or not.
         return to_rgba(IMG_Load_IO(stream, true), what, pixels);
+    }
+
+    void premultiply_alpha(Pixels& pixels)
+    {
+        static array<f32, 256> const linear = [] {
+            array<f32, 256> table{};
+            for (size_t value = 0; value < table.size(); ++value)
+            {
+                f32 const c  = static_cast<f32>(value) / 255.0f;
+                table[value] = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+            }
+            return table;
+        }();
+        for (size_t texel = 0; texel + 3 < pixels.rgba.size(); texel += 4)
+        {
+            u8 const alpha = pixels.rgba[texel + 3];
+            if (alpha == 255)
+            {
+                continue;
+            }
+            for (size_t part = texel; part < texel + 3; ++part)
+            {
+                f32 const c = linear[pixels.rgba[part]] * static_cast<f32>(alpha) / 255.0f;
+                f32 const s = c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
+                pixels.rgba[part] = static_cast<u8>(std::lround(s * 255.0f));
+            }
+        }
     }
 
     bool save_png(string const& path, Pixels const& pixels)

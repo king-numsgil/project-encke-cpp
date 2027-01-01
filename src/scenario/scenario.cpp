@@ -85,6 +85,7 @@ namespace encke::scenario
                 {
                     for (auto const& [name, set] : {std::pair{"scene", settings->scene.has_value()},
                                                     std::pair{"game", settings->game.has_value()},
+                                                    std::pair{"mods", settings->mods.has_value()},
                                                     std::pair{"srgb_ui", settings->srgb_ui.has_value()},
                                                     std::pair{"collision_lod", settings->collision_lod.has_value()}})
                     {

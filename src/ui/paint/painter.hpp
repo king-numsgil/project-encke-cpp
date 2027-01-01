@@ -15,12 +15,14 @@ namespace encke::paint
     // What shaders/paint.slang finds in a shape's rectangle.
     enum class Kind : u32
     {
-        Box     = 0,   // all of it
-        Outline = 1,   // its edge, `numbers.x` wide, inside it
+        Box     = 0,   // all of it, with corners of the radius `numbers.x`; with a gradient, `numbers.yz` is the
+                       // way from `colour` to `colour_to`, as long as its share of that is to a unit
+        Outline = 1,   // its edge, `numbers.x` wide, inside it, with corners of the radius `numbers.y`
         Ring    = 2,   // between the radii `numbers.xy`
         Arc     = 3,   // the same, to either side of its own up by the angle whose sine and cosine `numbers.zw` are
         Arrow   = 4,   // a triangle, from its whole lower edge to the middle of the upper
         Letter  = 5,   // out of the font's image, from the texel `numbers.xy`
+        Image   = 6,   // all of `image` over all of it, times `colour`, with corners of the radius `numbers.x`
     };
 
     // One instance, a rectangle that the shader draws something in. Its own
@@ -32,10 +34,12 @@ namespace encke::paint
         f32vec2 up{0.0f, -1.0f};       // its own +Y there
         f32vec2 half{0.0f};            // from its middle to its sides, its own units
         f32vec4 numbers{0.0f};
-        u32     colour = 0;
-        Kind    kind   = Kind::Box;
+        u32     colour    = 0;
+        Kind    kind      = Kind::Box;
+        u32     colour_to = 0;
+        u32     image     = 0;   // bindless
     };
-    static_assert(sizeof(Shape) == 56);
+    static_assert(sizeof(Shape) == 64);
 
     // Shapes that one clip holds for.
     struct Batch
@@ -59,10 +63,20 @@ namespace encke::paint
         // What follows shows only in there.
         void clip(instruments::Region const& region);
 
-        void box(f32vec2 const& from, f32vec2 const& to, u32 colour);
+        // Corners of a `radius` up to half the shorter side, or as round as
+        // they can be.
+        void box(f32vec2 const& from, f32vec2 const& to, u32 colour, f32 radius = 0.0f);
 
-        // `line` wide, all of it inside.
-        void outline(f32vec2 const& from, f32vec2 const& to, f32 line, u32 colour);
+        // From one colour to another toward `angle`, edge to edge: the corners
+        // furthest that way and the other have them whole.
+        void gradient(f32vec2 const& from, f32vec2 const& to, u32 colour, u32 colour_to, f32 angle, f32 radius = 0.0f);
+
+        // `line` wide, all of it inside. The radius is the outer edge's.
+        void outline(f32vec2 const& from, f32vec2 const& to, f32 line, u32 colour, f32 radius = 0.0f);
+
+        // A whole texture, by its bindless handle, its colours premultiplied
+        // (premultiply_alpha).
+        void image(f32vec2 const& from, f32vec2 const& to, u32 texture, u32 colour, f32 radius = 0.0f);
 
         void line(f32vec2 const& from, f32vec2 const& to, f32 width, u32 colour);
 

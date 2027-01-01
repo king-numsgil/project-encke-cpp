@@ -67,6 +67,11 @@ namespace encke::scenario
         // in it can share a process.
         optional<string> game;
 
+        // Startup only, and the first file's counts: a set of the tests' mods,
+        // the folder of that name in test-mods/, in place of the game's own. In
+        // "game" the guides' examples are beside the game.
+        optional<string> mods;
+
         // Startup only; refused in a `set` step. The UI draws through the
         // sRGB swapchain view as a GPU without the mutable-format extension
         // would.

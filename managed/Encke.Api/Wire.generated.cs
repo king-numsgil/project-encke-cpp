@@ -52,6 +52,15 @@ internal enum DrawKind : int
     /// One line, size high, its top at y0 and x0 where align says.
     /// </summary>
     Text = 4,
+    /// <summary>
+    /// A picture, stretched over the rectangle x0, y0 to x1, y1, and multiplied by colour.
+    /// </summary>
+    Image = 5,
+    /// <summary>
+    /// Draws nothing: what follows shows only in the rectangle x0, y0 to x1, y1, until the next of
+    /// these.
+    /// </summary>
+    Clip = 6,
 }
 
 /// <summary>
@@ -1264,7 +1273,7 @@ internal unsafe struct DrawCommand
     /// </summary>
     public float Size;
     /// <summary>
-    /// An arc's start, degrees clockwise from up.
+    /// An arc's start, or the way a rectangle's gradient runs, degrees clockwise from up.
     /// </summary>
     public float From;
     /// <summary>
@@ -1283,6 +1292,19 @@ internal unsafe struct DrawCommand
     /// In bytes.
     /// </summary>
     public int TextLength;
+    /// <summary>
+    /// Where a rectangle's gradient ends, colour being where it starts. The same as colour for a
+    /// plain one.
+    /// </summary>
+    public uint ColourTo;
+    /// <summary>
+    /// Of the corners of a rectangle, an outline or an image.
+    /// </summary>
+    public float Radius;
+    /// <summary>
+    /// Which picture, as add_image numbered it.
+    /// </summary>
+    public int Image;
 }
 
 /// <summary>
@@ -1410,6 +1432,11 @@ internal unsafe struct EngineApi
     /// nothing is written.
     /// </summary>
     public delegate* unmanaged<GroundPose*, bool> OnGround;
+    /// <summary>
+    /// (file, length) Has a picture loaded for pages to draw, a PNG or JPG that is there. Only
+    /// during client_start. Returns its number for DrawCommand, from 0 in each game.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, int> AddImage;
 }
 
 /// <summary>
@@ -1515,7 +1542,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0xe17a2f16a00a6537;
+    public const ulong Version = 0x4b2e17dacb0b63eb;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1880,7 +1907,7 @@ internal static unsafe class WireLayout
         {
             DrawCommand value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(DrawCommand)", Unsafe.SizeOf<DrawCommand>(), 48);
+            Expect(errors, "sizeof(DrawCommand)", Unsafe.SizeOf<DrawCommand>(), 60);
             Expect(errors, "DrawCommand.Kind", (byte*)&value.Kind - start, 0);
             Expect(errors, "DrawCommand.Colour", (byte*)&value.Colour - start, 4);
             Expect(errors, "DrawCommand.X0", (byte*)&value.X0 - start, 8);
@@ -1893,6 +1920,9 @@ internal static unsafe class WireLayout
             Expect(errors, "DrawCommand.Align", (byte*)&value.Align - start, 36);
             Expect(errors, "DrawCommand.TextStart", (byte*)&value.TextStart - start, 40);
             Expect(errors, "DrawCommand.TextLength", (byte*)&value.TextLength - start, 44);
+            Expect(errors, "DrawCommand.ColourTo", (byte*)&value.ColourTo - start, 48);
+            Expect(errors, "DrawCommand.Radius", (byte*)&value.Radius - start, 52);
+            Expect(errors, "DrawCommand.Image", (byte*)&value.Image - start, 56);
         }
         {
             DisplayFrame value = default;
@@ -1925,13 +1955,14 @@ internal static unsafe class WireLayout
         {
             EngineApi value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(EngineApi)", Unsafe.SizeOf<EngineApi>(), 48);
+            Expect(errors, "sizeof(EngineApi)", Unsafe.SizeOf<EngineApi>(), 56);
             Expect(errors, "EngineApi.Log", (byte*)&value.Log - start, 0);
             Expect(errors, "EngineApi.Fault", (byte*)&value.Fault - start, 8);
             Expect(errors, "EngineApi.AddStar", (byte*)&value.AddStar - start, 16);
             Expect(errors, "EngineApi.AddBody", (byte*)&value.AddBody - start, 24);
             Expect(errors, "EngineApi.AddShip", (byte*)&value.AddShip - start, 32);
             Expect(errors, "EngineApi.OnGround", (byte*)&value.OnGround - start, 40);
+            Expect(errors, "EngineApi.AddImage", (byte*)&value.AddImage - start, 48);
         }
         {
             ManagedApi value = default;

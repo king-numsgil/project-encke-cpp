@@ -295,7 +295,8 @@ cmake/      CPM.cmake
 ## Licence
 
 The code is MIT; see `LICENSE`. The torchship in
-`mods/base/models/torchship/` is MIT too, made for this project. The other assets are not covered by it: each carries
+`mods/base/models/torchship/` is MIT too, made for this project, and so are the
+guides' examples with their pictures. The other assets are not covered by it: each carries
 its own licence, listed in `assets/textures/CREDITS.md` and
 `assets/models/CREDITS.md`. The textures are CC0 from
 [ambientCG](https://ambientcg.com/). The DamagedHelmet, from the Khronos glTF

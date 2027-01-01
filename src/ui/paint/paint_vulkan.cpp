@@ -2,6 +2,8 @@
 
 #include "ui/paint/paint_vulkan.hpp"
 
+#include "core/log.hpp"
+#include "core/memory.hpp"
 #include "render/commands.hpp"
 #include "ui/paint/font.hpp"
 #include "ui/paint/painter.hpp"
@@ -29,6 +31,8 @@ namespace encke::paint
             {.location = 4, .binding = 0, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .offset = offsetof(Shape, numbers)},
             {.location = 5, .binding = 0, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(Shape, colour)},
             {.location = 6, .binding = 0, .format = VK_FORMAT_R32_UINT, .offset = offsetof(Shape, kind)},
+            {.location = 7, .binding = 0, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(Shape, colour_to)},
+            {.location = 8, .binding = 0, .format = VK_FORMAT_R32_UINT, .offset = offsetof(Shape, image)},
         };
 
         // With room to spare, so that a page that grows a little each frame
@@ -87,6 +91,36 @@ namespace encke::paint
         {
             return false;
         }
+
+        // Clamped, or a picture's edge would mix with the one across from it.
+        device_ = &device;
+        VkSamplerCreateInfo const sampler{
+            .sType                   = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+            .pNext                   = nullptr,
+            .flags                   = 0,
+            .magFilter               = VK_FILTER_LINEAR,
+            .minFilter               = VK_FILTER_LINEAR,
+            .mipmapMode              = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+            .addressModeU            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+            .addressModeV            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+            .addressModeW            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+            .mipLodBias              = 0.0f,
+            .anisotropyEnable        = VK_FALSE,
+            .maxAnisotropy           = 1.0f,
+            .compareEnable           = VK_FALSE,
+            .compareOp               = VK_COMPARE_OP_ALWAYS,
+            .minLod                  = 0.0f,
+            .maxLod                  = VK_LOD_CLAMP_NONE,
+            .borderColor             = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK,
+            .unnormalizedCoordinates = VK_FALSE,
+        };
+        if (VkResult const result = vkCreateSampler(device.handle(), &sampler, memory::vulkan_callbacks(), &sampler_);
+            result != VK_SUCCESS)
+        {
+            log::vk_error("vkCreateSampler (images)", result);
+            return false;
+        }
+        push_.ui_sampler = bindless.add_sampler(sampler_);
 
         for (u32 index = 0; index < frames_in_flight; ++index)
         {
@@ -190,7 +224,7 @@ namespace encke::paint
 
         for (Batch const& batch : painter.batches())
         {
-            if (batch.count == 0)
+            if (batch.count == 0 || batch.clip.width == 0 || batch.clip.height == 0)
             {
                 continue;
             }
@@ -216,7 +250,12 @@ namespace encke::paint
         slots_.clear();
         pipeline_.shutdown();
         letters_.shutdown();
-        filled_    = false;
+        if (sampler_ != VK_NULL_HANDLE)
+        {
+            vkDestroySampler(device_->handle(), sampler_, memory::vulkan_callbacks());
+            sampler_ = VK_NULL_HANDLE;
+        }
+        filled_   = false;
         allocator_ = nullptr;
     }
 }

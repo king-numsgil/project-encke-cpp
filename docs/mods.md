@@ -138,6 +138,9 @@ whatever there is of ships, commands and displays.
   the engine draws. Pages are registered during that call and fixed after it, so
   stepping through them goes the same way on every run. Then every ship's displays
   are checked: one that starts with a page no mod has stops the game.
+- Pictures for pages are named during that call too, through `EngineApi.add_image`, and the
+  engine loads them (`docs/instruments.md`). Another game starts its own list, over the
+  textures that are loaded already.
 - What a display shows, how a ship's knobs stand and what its gauges read are the
   simulation's. The client half has a copy, kept by updates over the ship's bus
   (`docs/ship-systems.md`). The commands that ask for a change are the API's own, under
@@ -252,9 +255,10 @@ builds goes to `bin/` beside each project, which the game does not read.
   each new C# file, `vcpkg install` and all.
 - A public member of Encke.Api without a doc comment fails the build (CS1591).
 - The guides' examples and the tests' mods are built with everything else, into
-  `test-mods/`, which the game does not read. The examples with a `patches`
-  folder, which change the game, have a set of their own, `test-mods/game`, with a copy
-  of it. A new one of those needs a line for its files in `managed/build.proj`.
+  `test-mods/`, which the game does not read. The examples that depend on `base`
+  have a set of their own, `test-mods/game`, with a copy of the game in it. A new one of
+  those needs a line for its files in `managed/build.proj`. A scenario loads a set with
+  the setting `"mods": "game"`, to capture an example.
 - Models under a mod's `models/` are hard links to the source tree where the drive
   allows, not copies. Do not edit them in the build folder.
 - On Windows `Ships/` and `ships/` are one folder, so a mod's C# folders must not

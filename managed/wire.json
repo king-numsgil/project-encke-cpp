@@ -27,7 +27,9 @@
                 { "name": "rectangle", "value": 1, "doc": "Filled, x0, y0 its top left and x1, y1 its bottom right." },
                 { "name": "outline", "value": 2, "doc": "A rectangle's edge, size wide, all of it inside." },
                 { "name": "arc", "value": 3, "doc": "About x0, y0, of radius x1, size wide, from one angle to another." },
-                { "name": "text", "value": 4, "doc": "One line, size high, its top at y0 and x0 where align says." }
+                { "name": "text", "value": 4, "doc": "One line, size high, its top at y0 and x0 where align says." },
+                { "name": "image", "value": 5, "doc": "A picture, stretched over the rectangle x0, y0 to x1, y1, and multiplied by colour." },
+                { "name": "clip", "value": 6, "doc": "Draws nothing: what follows shows only in the rectangle x0, y0 to x1, y1, until the next of these." }
             ]
         },
         {
@@ -444,11 +446,14 @@
                 { "name": "x1", "type": "f32", "doc": "See DrawKind." },
                 { "name": "y1", "type": "f32", "doc": "See DrawKind." },
                 { "name": "size", "type": "f32", "doc": "A line's width, or a text's height." },
-                { "name": "from", "type": "f32", "doc": "An arc's start, degrees clockwise from up." },
+                { "name": "from", "type": "f32", "doc": "An arc's start, or the way a rectangle's gradient runs, degrees clockwise from up." },
                 { "name": "to", "type": "f32", "doc": "An arc's end, likewise." },
                 { "name": "align", "type": "TextAlign", "doc": "Of text." },
                 { "name": "text_start", "type": "i32", "doc": "Where its text starts in the display's text, in bytes." },
-                { "name": "text_length", "type": "i32", "doc": "In bytes." }
+                { "name": "text_length", "type": "i32", "doc": "In bytes." },
+                { "name": "colour_to", "type": "u32", "doc": "Where a rectangle's gradient ends, colour being where it starts. The same as colour for a plain one." },
+                { "name": "radius", "type": "f32", "doc": "Of the corners of a rectangle, an outline or an image." },
+                { "name": "image", "type": "i32", "doc": "Which picture, as add_image numbered it." }
             ]
         },
         {
@@ -536,6 +541,15 @@
                     "returns": "bool",
                     "parameters": [
                         { "name": "pose", "type": "GroundPose*" }
+                    ]
+                },
+                {
+                    "name": "add_image",
+                    "doc": "Has a picture loaded for pages to draw, a PNG or JPG that is there. Only during client_start. Returns its number for DrawCommand, from 0 in each game.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "file", "type": "utf8 const*" },
+                        { "name": "length", "type": "i32" }
                     ]
                 }
             ]

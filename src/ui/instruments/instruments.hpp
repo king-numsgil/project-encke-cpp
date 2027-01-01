@@ -30,7 +30,8 @@ namespace encke::instruments
 
         // Paints the pages of the scene's displays as last drawn
         // (Pages::Result::Drawn), and the dome's overlay from their readings.
-        void paint(Scene const& scene, Pages const& pages);
+        // `images` is as paint_page's.
+        void paint(Scene const& scene, Pages const& pages, span<u32 const> images);
 
         void prepare(VkCommandBuffer command, u32 slot) override;
         void record(VkCommandBuffer command) override;

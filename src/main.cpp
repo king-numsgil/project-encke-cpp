@@ -8,6 +8,7 @@
 #include "platform/input_probe.hpp"
 #include "platform/paths.hpp"
 #include "platform/user_directory.hpp"
+#include "scenario/scenario.hpp"
 #include "terrain/benchmark.hpp"
 
 #include <filesystem>
@@ -129,12 +130,28 @@ int main(int argc, char** argv)
         return EXIT_FAILURE;
     }
 
+    // A scenario may want other mods than the game's. The App reads the files
+    // again, by when it is too late for that.
+    encke::mods::ModPaths mod_paths = encke::mods::ModPaths::beside_executable();
+    if (!options.scenarios.empty())
+    {
+        optional<encke::scenario::Scenario> const first = encke::scenario::load(options.scenarios.front());
+        if (!first.has_value())
+        {
+            return EXIT_FAILURE;
+        }
+        if (first->settings.mods.has_value())
+        {
+            mod_paths.mods = mod_paths.mods.parent_path() / "test-mods" / *first->settings.mods;
+        }
+    }
+
     // Before the App as well, so a mod that cannot load stops the run before
     // a window opens.
     encke::mods::ModHost            mods;
     int                             code = EXIT_FAILURE;
     optional<std::filesystem::path> crash_report;
-    bool const                      loaded = mods.start(encke::mods::ModPaths::beside_executable());
+    bool const                      loaded = mods.start(mod_paths);
     if (loaded)
     {
         // Destructors tear down Vulkan then SDL; init failure is handled by

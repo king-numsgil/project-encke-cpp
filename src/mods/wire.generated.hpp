@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0xe17a2f16a00a6537;
+    inline constexpr u64 kVersion = 0x4b2e17dacb0b63eb;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -63,6 +63,11 @@ namespace encke::mods::wire
         Arc = 3,
         // One line, size high, its top at y0 and x0 where align says.
         Text = 4,
+        // A picture, stretched over the rectangle x0, y0 to x1, y1, and multiplied by colour.
+        Image = 5,
+        // Draws nothing: what follows shows only in the rectangle x0, y0 to x1, y1, until the next
+        // of these.
+        Clip = 6,
     };
 
     // Which part of a line of text its x is.
@@ -964,7 +969,7 @@ namespace encke::mods::wire
         f32 y1;
         // A line's width, or a text's height.
         f32 size;
-        // An arc's start, degrees clockwise from up.
+        // An arc's start, or the way a rectangle's gradient runs, degrees clockwise from up.
         f32 from;
         // An arc's end, likewise.
         f32 to;
@@ -974,8 +979,15 @@ namespace encke::mods::wire
         i32 text_start;
         // In bytes.
         i32 text_length;
+        // Where a rectangle's gradient ends, colour being where it starts. The same as colour for a
+        // plain one.
+        u32 colour_to;
+        // Of the corners of a rectangle, an outline or an image.
+        f32 radius;
+        // Which picture, as add_image numbered it.
+        i32 image;
     };
-    static_assert(sizeof(DrawCommand) == 48);
+    static_assert(sizeof(DrawCommand) == 60);
     static_assert(offsetof(DrawCommand, kind) == 0);
     static_assert(offsetof(DrawCommand, colour) == 4);
     static_assert(offsetof(DrawCommand, x0) == 8);
@@ -988,6 +1000,9 @@ namespace encke::mods::wire
     static_assert(offsetof(DrawCommand, align) == 36);
     static_assert(offsetof(DrawCommand, text_start) == 40);
     static_assert(offsetof(DrawCommand, text_length) == 44);
+    static_assert(offsetof(DrawCommand, colour_to) == 48);
+    static_assert(offsetof(DrawCommand, radius) == 52);
+    static_assert(offsetof(DrawCommand, image) == 56);
 
     // What to draw on a display for one frame, filled in by .NET.
     struct DisplayFrame
@@ -1077,14 +1092,18 @@ namespace encke::mods::wire
         // Where a place in the scene is in the world. False in a scene without ground, and then
         // nothing is written.
         bool (*on_ground)(GroundPose* pose) noexcept;
+        // Has a picture loaded for pages to draw, a PNG or JPG that is there. Only during
+        // client_start. Returns its number for DrawCommand, from 0 in each game.
+        i32 (*add_image)(char const* file, i32 length) noexcept;
     };
-    static_assert(sizeof(EngineApi) == 48);
+    static_assert(sizeof(EngineApi) == 56);
     static_assert(offsetof(EngineApi, log) == 0);
     static_assert(offsetof(EngineApi, fault) == 8);
     static_assert(offsetof(EngineApi, add_star) == 16);
     static_assert(offsetof(EngineApi, add_body) == 24);
     static_assert(offsetof(EngineApi, add_ship) == 32);
     static_assert(offsetof(EngineApi, on_ground) == 40);
+    static_assert(offsetof(EngineApi, add_image) == 48);
 
     // What the engine may call in .NET, from the main thread.
     struct ManagedApi

@@ -55,11 +55,13 @@ namespace encke::paint
         bool upload(Font& font, VkCommandBuffer command, Slot& slot);
 
         VulkanAllocator const* allocator_ = nullptr;
+        VulkanDevice const*    device_    = nullptr;
         BindlessSet*           bindless_  = nullptr;
         VkFormat               target_    = VK_FORMAT_UNDEFINED;
         VkExtent2D             extent_{};
 
         GraphicsPipeline pipeline_;
+        VkSampler        sampler_ = VK_NULL_HANDLE;   // for pictures; letters have none
         Image            letters_;
         bool             filled_ = false;   // letters_ has been written at all
 

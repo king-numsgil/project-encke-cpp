@@ -19,6 +19,7 @@ static const uint kRing    = 2;
 static const uint kArc     = 3;
 static const uint kArrow   = 4;
 static const uint kLetter  = 5;
+static const uint kImage   = 6;
 
 static const float2 kCorners[6] = {
     float2(-1.0f, -1.0f), float2(1.0f, -1.0f), float2(1.0f, 1.0f),
@@ -34,7 +35,9 @@ struct ShapeIn
     float2 reach   : REACH;    // `half` there, which is a type here
     float4 numbers : NUMBERS;
     float4 colour  : COLOR;
-    uint  kind    : KIND;
+    uint   kind    : KIND;
+    float4 last    : LAST;     // `colour_to`
+    uint   image   : IMAGE;
 };
 
 struct ShapeOut
@@ -45,6 +48,9 @@ struct ShapeOut
     nointerpolation float4 numbers : NUMBERS;
     nointerpolation float4 colour  : COLOR;
     nointerpolation uint   kind    : KIND;
+    nointerpolation float4 first   : FIRST;   // the two of a gradient, as they came
+    nointerpolation float4 last    : LAST;
+    nointerpolation uint   image   : IMAGE;
 };
 
 [shader("vertex")]
@@ -62,6 +68,9 @@ ShapeOut vertex_main(ShapeIn shape, uint vertex : SV_VulkanVertexID)
     output.numbers  = shape.numbers;
     output.colour   = float4(srgb_to_linear(shape.colour.rgb), shape.colour.a);
     output.kind     = shape.kind;
+    output.first    = shape.colour;
+    output.last     = shape.last;
+    output.image    = shape.image;
     return output;
 }
 
@@ -90,6 +99,28 @@ float ring(float2 at, float2 pixel, float inner, float outer)
 float inside(float off, float2 normal, float2 pixel)
 {
     return saturate(0.5f - off / max(length(normal * pixel), 1e-4f));
+}
+
+// A box with quarters of a circle for corners. Away from those it is box(), to the bit.
+float rounded(float2 at, float2 pixel, float2 reach, float radius)
+{
+    float2 out_there = abs(at) - (reach - radius);
+    if (radius > 0.0f && all(out_there > 0.0f))
+    {
+        float away = length(out_there);
+        return inside(away - radius, out_there / away, pixel);
+    }
+    return box(at, pixel, reach);
+}
+
+// Mixed as they were authored, in sRGB, which is how everyone expects a gradient to look,
+// and premultiplied, so that one that fades out does not go through another colour.
+float4 gradient(float2 at, float2 way, float4 first, float4 last)
+{
+    float  part  = saturate(0.5f + dot(at, way));
+    float  alpha = lerp(first.a, last.a, part);
+    float3 rgb   = lerp(first.rgb * first.a, last.rgb * last.a, part) / max(alpha, 1e-4f);
+    return float4(srgb_to_linear(rgb), alpha);
 }
 
 // The font's image between its texels. Worked out here and not by a sampler, from the
@@ -129,15 +160,38 @@ float4 fragment_main(ShapeOut input) : SV_Target
     // this is the same everywhere in it.
     float2 pixel = max(float2(length(float2(ddx(at.x), ddy(at.x))), length(float2(ddx(at.y), ddy(at.y)))), 1e-4f);
 
-    float cover = 0.0f;
+    // Out here, since a switch has no derivatives.
+    float2 to_uv  = float2(0.5f, -0.5f) / max(reach, 1e-4f);
+    float2 uv_ddx = ddx(at) * to_uv;
+    float2 uv_ddy = ddy(at) * to_uv;
+
+    float4 colour = input.colour;
+    float  cover  = 0.0f;
     switch (input.kind)
     {
     case kBox:
-        cover = box(at, pixel, reach);
+        cover = rounded(at, pixel, reach, input.numbers.x);
+        if (any(input.numbers.yz != 0.0f))
+        {
+            colour = gradient(at, input.numbers.yz, input.first, input.last);
+        }
         break;
     case kOutline:
-        cover = box(at, pixel, reach) - box(at, pixel, max(reach - input.numbers.x, 0.0f));
+    {
+        float line = input.numbers.x;
+        cover = rounded(at, pixel, reach, input.numbers.y) -
+                rounded(at, pixel, max(reach - line, 0.0f), max(input.numbers.y - line, 0.0f));
         break;
+    }
+    case kImage:
+    {
+        float4 texel = g_textures[NonUniformResourceIndex(input.image)].SampleGrad(
+            g_samplers[NonUniformResourceIndex(push.ui_sampler)], at * to_uv + 0.5f, uv_ddx, uv_ddy);
+        // Premultiplied, and blending multiplies by alpha again.
+        colour *= float4(texel.rgb / max(texel.a, 1e-4f), texel.a);
+        cover = rounded(at, pixel, reach, input.numbers.x);
+        break;
+    }
     case kRing:
         cover = ring(at, pixel, input.numbers.x, input.numbers.y);
         break;
@@ -163,5 +217,5 @@ float4 fragment_main(ShapeOut input) : SV_Target
     default:
         break;
     }
-    return float4(input.colour.rgb, input.colour.a * saturate(cover));
+    return float4(colour.rgb, colour.a * saturate(cover));
 }

@@ -100,10 +100,16 @@ namespace encke
             fill_scene(scene, assets, *mods_, name.has_value() ? string_view{*name} : encke::name(setup_.scene));
         // Whatever there is of it, or there is no camera to report with.
         scene.finish_game();
-        if (!built || !mods_->start_client(scene.ship_id, instruments::Pages::displays(scene)))
+        vector<string> images;
+        if (!built || !mods_->start_client(scene.ship_id, instruments::Pages::displays(scene), &images))
         {
             stop();
             return false;
+        }
+        page_images.clear();
+        for (string const& file : images)
+        {
+            page_images.push_back(assets.load_image(file));
         }
         if (stop_for_mistake())
         {

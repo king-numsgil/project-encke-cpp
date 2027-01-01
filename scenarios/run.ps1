@@ -13,7 +13,8 @@
     Files whose startup settings (srgb_ui, collision_lod) differ cannot share
     a process; the engine refuses the run and says which. -Separate runs each
     file in a process of its own, as before. Files of the space scene run in
-    a second process, after the field's.
+    a second process, after the field's, and files that name a set of "mods"
+    in more, after those.
 
     The log of each process goes to out/run.log and out/run-space.log (or
     out/<name>.log with -Separate). Exits 1 if a scenario failed or a capture differs.
@@ -85,7 +86,22 @@ else
     # The scene is built at startup, so each has a process of its own.
     $space = @($files | Where-Object { Select-String -Path $_ -Pattern '"scene":\s*"space"' -Quiet })
     $field = @($files | Where-Object { $_ -notin $space })
-    foreach ($run in @{ Files = $field; Log = "run.log" }, @{ Files = $space; Log = "run-space.log" })
+    $runs  = @(@{ Files = $field; Log = "run.log" }, @{ Files = $space; Log = "run-space.log" })
+
+    # So are the mods loaded: those with a set of their own, a process for each set.
+    $sets = Select-String -Path $files -Pattern '"mods":\s*"(\w+)"' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+    foreach ($set in $sets)
+    {
+        $with = '"mods":\s*"' + $set + '"'
+        foreach ($run in $runs[0], $runs[1])
+        {
+            $own       = @($run.Files | Where-Object { Select-String -Path $_ -Pattern $with -Quiet })
+            $run.Files = @($run.Files | Where-Object { $_ -notin $own })
+            $runs += @{ Files = $own; Log = $run.Log.Replace(".log", "-$set.log") }
+        }
+    }
+    foreach ($run in $runs)
     {
         if ($run.Files.Count -eq 0)
         {

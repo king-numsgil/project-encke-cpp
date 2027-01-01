@@ -365,9 +365,12 @@ somewhere to go, is now 8 and 9.
     It comes back into question if pages come to need style sheets, text that is edited over
     more than a line, or documents. In order:
     - the 2D renderer, and SDL_ttf for the letters. *Built; see `docs/instruments.md`;*
-    - rounded boxes, gradients, images, clipping, and a choice of fonts that C# can measure;
-    - layout and scrolling in C#, with a few ready parts;
-    - the commons wall as the first of the screens, with room in the image for those in view.
+    - rounded boxes, gradients, images and clipping. *Built; see `docs/modding/display-pages.md`.
+      The cockpit's own pages stay square and plain;*
+    - layout and scrolling in C#, with a few ready parts, and a choice of fonts that C# can
+      measure;
+    - the commons wall as the first of the screens, in the ship's own brand, with room in the
+      image for those in view.
 11. **Life aboard.** Out of the seat, ladders, repairs by hand, automation, EVA.
 12. **Reasons to go.** Cargo, money, wear, drydock, rebuy and insurance.
 13. **Multiplayer.** Hosting and joining, crews, leaving and returning.

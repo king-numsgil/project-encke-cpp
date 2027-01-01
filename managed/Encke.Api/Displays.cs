@@ -13,11 +13,13 @@ public sealed class Displays
 {
     private readonly string _modId;
     private readonly DisplayBoard _board;
+    private readonly ModContext? _mod;
 
-    internal Displays(string modId, DisplayBoard board)
+    internal Displays(string modId, DisplayBoard board, ModContext? mod = null)
     {
         _modId = modId;
         _board = board;
+        _mod = mod;
     }
 
     /// <summary>Adds a page. During <see cref="IClientMod.OnClientStart"/> only: afterwards the pages are fixed.</summary>
@@ -52,6 +54,36 @@ public sealed class Displays
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(page);
         _board.Register(_modId, name, page, panel: true, label);
+    }
+
+    /// <summary>
+    /// Loads a picture for this mod's pages to draw with <see cref="DisplayCanvas.Image"/>, a
+    /// PNG or a JPG. During <see cref="IClientMod.OnClientStart"/> only.
+    /// </summary>
+    /// <remarks>
+    /// This returns at once, and the picture comes in with the ship's models; until then it
+    /// draws nothing. It stays in video memory from then on: 1024 by 1024 texels take about 5 MB,
+    /// whatever the size of the file, so make it no larger than it is seen.
+    /// </remarks>
+    /// <param name="file">As for <see cref="ModContext.FindFile"/>, such as <c>images/patch.png</c>.</param>
+    /// <returns>The picture, to keep for the page.</returns>
+    /// <exception cref="InvalidDataException">There is no such file, it is no PNG or JPG, or it has over 4096 texels one way.</exception>
+    /// <exception cref="InvalidOperationException">The game has begun.</exception>
+    public DisplayImage LoadImage(string file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (_board.IsSealed || _mod is null)
+        {
+            throw new InvalidOperationException("images are loaded during OnClientStart only");
+        }
+        string path = _mod.FindFile(file);
+        if (DisplayImage.SizeOf(path) is not (int width and > 0, int height and > 0))
+        {
+            throw new InvalidDataException($"{_modId}: {file}: this is no PNG or JPG");
+        }
+        return Math.Max(width, height) <= DisplayImage.MostTexels
+            ? new DisplayImage(Engine.AddImage(path), width, height)
+            : throw new InvalidDataException($"{_modId}: {file}: {width} by {height} is too large; an image can have {DisplayImage.MostTexels} texels each way");
     }
 
     /// <summary>

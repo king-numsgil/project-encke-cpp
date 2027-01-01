@@ -78,6 +78,18 @@ namespace encke::mods
             return g_world != nullptr && g_world->on_ground(*pose);
         }
 
+        // Only while start_client runs, likewise.
+        vector<string>* g_images = nullptr;
+
+        i32 add_image(char const* file, i32 length) noexcept
+        {
+            if (g_images == nullptr)
+            {
+                return -1;
+            }
+            g_images->emplace_back(file, static_cast<size_t>(length));
+            return static_cast<i32>(g_images->size()) - 1;
+        }
     }
 
     ModPaths ModPaths::beside_executable()
@@ -97,6 +109,7 @@ namespace encke::mods
             .add_body  = add_body,
             .add_ship  = add_ship,
             .on_ground = on_ground,
+            .add_image = add_image,
         };
         return kApi;
     }
@@ -225,9 +238,12 @@ namespace encke::mods
         return managed_.sim_step(&step) == 0;
     }
 
-    bool ModHost::start_client(u32 ship, span<wire::DisplayInfo const> displays) const
+    bool ModHost::start_client(u32 ship, span<wire::DisplayInfo const> displays, vector<string>* images) const
     {
-        return managed_.client_start(ship, displays.data(), static_cast<i32>(displays.size())) == 0;
+        g_images          = images;
+        i32 const started = managed_.client_start(ship, displays.data(), static_cast<i32>(displays.size()));
+        g_images          = nullptr;
+        return started == 0;
     }
 
     bool ModHost::show_page(string_view display, string_view page) const

@@ -175,6 +175,18 @@ namespace encke
         return handle;
     }
 
+    TextureHandle AssetManager::load_image(string const& file)
+    {
+        return load_texture("image:" + file, file, TextureEncoding::Srgb, [file](Pixels& pixels) {
+            if (!load_pixels(file, pixels))
+            {
+                return false;
+            }
+            premultiply_alpha(pixels);
+            return true;
+        });
+    }
+
     MaterialHandle AssetManager::load_ambientcg(string const& set, f32vec2 tile)
     {
         if (auto const found = ambientcg_.find(set); found != ambientcg_.end())

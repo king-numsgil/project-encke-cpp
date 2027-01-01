@@ -3,6 +3,7 @@
 #include "ui/instruments/page_painter.hpp"
 
 #include "ui/paint/painter.hpp"
+#include "vulkan/bindless.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,9 +18,23 @@ namespace encke::instruments
 
         bool finite(DrawCommand const& command)
         {
-            array<f32, 7> const numbers{{command.x0, command.y0, command.x1, command.y1, command.size,
-                                         command.from, command.to}};
+            array<f32, 8> const numbers{{command.x0, command.y0, command.x1, command.y1, command.size,
+                                         command.from, command.to, command.radius}};
             return std::ranges::all_of(numbers, [](f32 number) { return std::isfinite(number); });
+        }
+
+        // The texels of `region` between two of its places, to the nearest.
+        Region part_of(Region const& region, f32vec2 const& from, f32vec2 const& to)
+        {
+            auto const inside = [](f32 at, u32 first, u32 size) {
+                return static_cast<u32>(
+                    std::clamp(std::round(at), static_cast<f32>(first), static_cast<f32>(first + size)));
+            };
+            u32 const left   = inside(from.x, region.x, region.width);
+            u32 const top    = inside(from.y, region.y, region.height);
+            u32 const right  = inside(to.x, region.x, region.width);
+            u32 const bottom = inside(to.y, region.y, region.height);
+            return Region{left, top, std::max(right, left) - left, std::max(bottom, top) - top};
         }
 
         void paint_text(paint::Painter& painter, f32vec2 at, f32 height, DrawCommand const& command, string_view text)
@@ -43,7 +58,8 @@ namespace encke::instruments
         return {display.commands, static_cast<size_t>(std::max(display.command_count, 0))};
     }
 
-    void paint_page(paint::Painter& painter, Region const& region, mods::wire::DisplayFrame const& display)
+    void paint_page(paint::Painter& painter, Region const& region, mods::wire::DisplayFrame const& display,
+                    span<u32 const> images)
     {
         f32 const     scale = display_scale(region);
         f32vec2 const origin{static_cast<f32>(region.x), static_cast<f32>(region.y)};
@@ -60,7 +76,8 @@ namespace encke::instruments
             }
             f32vec2 const from = place(command.x0, command.y0);
             f32vec2 const to   = place(command.x1, command.y1);
-            f32 const     size = command.size * scale;
+            f32 const     size   = command.size * scale;
+            f32 const     radius = command.radius * scale;
             switch (command.kind)
             {
             case DrawKind::Line:
@@ -68,11 +85,32 @@ namespace encke::instruments
                 break;
 
             case DrawKind::Rectangle:
-                painter.box(from, to, command.colour);
+                if (command.colour == command.colour_to)
+                {
+                    painter.box(from, to, command.colour, radius);
+                }
+                else
+                {
+                    painter.gradient(from, to, command.colour, command.colour_to, command.from, radius);
+                }
                 break;
 
             case DrawKind::Outline:
-                painter.outline(from, to, size, command.colour);
+                painter.outline(from, to, size, command.colour, radius);
+                break;
+
+            case DrawKind::Image:
+            {
+                size_t const image = static_cast<size_t>(std::max(command.image, 0));
+                if (image < images.size() && images[image] != BindlessSet::kInvalid)
+                {
+                    painter.image(from, to, images[image], command.colour, radius);
+                }
+                break;
+            }
+
+            case DrawKind::Clip:
+                painter.clip(part_of(region, from, to));
                 break;
 
             case DrawKind::Arc:

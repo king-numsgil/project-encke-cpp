@@ -45,6 +45,20 @@ internal static unsafe class Engine
 
     public static bool OnGround(GroundPose* pose) => s_api.OnGround != null && s_api.OnGround(pose);
 
+    /// <summary>Has a picture loaded, and says which number it goes by.</summary>
+    public static int AddImage(string file)
+    {
+        if (s_api.AddImage == null)
+        {
+            return 0;
+        }
+        byte[] text = Encoding.UTF8.GetBytes(file);
+        fixed (byte* start = text)
+        {
+            return s_api.AddImage(start, text.Length);
+        }
+    }
+
     /// <summary>
     /// Logs why the game is about to stop, whole, and hands it to the engine
     /// for the crash report.

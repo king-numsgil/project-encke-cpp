@@ -24,6 +24,9 @@ namespace encke::instruments
 
     // Draws what a page drew, .NET's list of commands, into `region`, over the
     // colour the page was cleared to. Nothing of it shows outside. A command
-    // with a number that is not finite is left out.
-    void paint_page(paint::Painter& painter, Region const& region, mods::wire::DisplayFrame const& display);
+    // with a number that is not finite is left out. `images` is where the GPU
+    // has each picture that DrawCommand::image counts, a bindless handle;
+    // kInvalid, or one that is not in there, draws nothing.
+    void paint_page(paint::Painter& painter, Region const& region, mods::wire::DisplayFrame const& display,
+                    span<u32 const> images);
 }

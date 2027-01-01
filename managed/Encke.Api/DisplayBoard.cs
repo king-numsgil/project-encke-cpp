@@ -100,6 +100,8 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     /// <summary>No more pages: every mod has started.</summary>
     public void Seal() => _sealed = true;
 
+    public bool IsSealed => _sealed;
+
     /// <summary>
     /// Puts displays that a save has on a page that is gone, or that no longer suits them, back
     /// to the one they start with. Before <see cref="CheckPages"/>, which would stop the game.
@@ -199,6 +201,8 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     /// <summary>What goes over a page: the tabs, and where the player points.</summary>
     public void Finish(DisplayState display)
     {
+        // Whatever clip the page forgot is not theirs.
+        display.Canvas.SetClip(Edges.Whole);
         if (display.HasTabs)
         {
             List<int> tabs = display.IsPanel ? display.Tabs ??= Places(display.Pages) : _tabs;

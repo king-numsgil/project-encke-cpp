@@ -168,6 +168,10 @@ namespace encke
         // A texture made in code; Ready at once. Not deduplicated.
         TextureHandle add_texture(string name, TextureEncoding encoding, Pixels pixels);
 
+        // A PNG or JPG for the 2D renderer, by its full path, decoded on the
+        // worker. Its colours are premultiplied (premultiply_alpha).
+        TextureHandle load_image(string const& file);
+
         // A material over textures already known; Ready at once.
         MaterialHandle add_material(MaterialAsset material);
 

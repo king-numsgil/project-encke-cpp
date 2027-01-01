@@ -31,10 +31,10 @@ namespace encke::scenario
             Settings const& first = scenarios_.front().settings;
             Settings const& other = scenarios_[index].settings;
             if (other.srgb_ui.value_or(false) != first.srgb_ui.value_or(false) ||
-                other.collision_lod != first.collision_lod ||
+                other.collision_lod != first.collision_lod || other.mods != first.mods ||
                 other.scene.value_or(SceneKind::Field) != first.scene.value_or(SceneKind::Field))
             {
-                log::error("scenario \"%s\": scene, srgb_ui or collision_lod differs from \"%s\"'s; run it on its own",
+                log::error("scenario \"%s\": scene, mods, srgb_ui or collision_lod differs from \"%s\"'s; run it on its own",
                            scenarios_[index].name.c_str(), scenarios_.front().name.c_str());
                 return false;
             }

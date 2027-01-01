@@ -39,8 +39,21 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - **`ui/paint`** is three parts. `Painter` takes down shapes, `Font` has the letters, and
   `PaintVulkan` draws both. A shape is a rectangle, one instance, and
   `shaders/paint.slang` works out what of each pixel it covers: a box, an edge, a ring, an
-  arc, an arrow or a letter. So curves are smooth at any size, and a page is one draw. A new
+  arc, an arrow, a letter or a picture. So curves are smooth at any size, and a page is one
+  draw, and one more for each time its clip changes. A new
   kind of shape is a `Kind`, a function of `Painter`'s and a case in the shader.
+- A clip is the scissor, on whole texels, and has no round corners. C# works out what nested
+  ones have in common, so the engine is told of one rectangle at a time; the tabs are
+  drawn after the page's last clip is taken off, whatever it forgot.
+- A gradient mixes its two colours in sRGB, as paint programs and CSS do, and premultiplied, so
+  that one that fades out keeps its colour. What is see-through still blends with what is
+  under it in linear light, as everything here does.
+- **Pictures** are named as the client halves start. C# finds the file and reads its size from
+  its header, so that a mistake stops the game there; the engine gets its path through
+  `EngineApi.add_image` and loads it as any texture asset (`AssetManager::load_image`).
+  `Game::page_images` has them by their numbers, and a page's commands name them by those.
+  Each is a texture of its own, with mips. Its colours are premultiplied as it is decoded,
+  in linear light, or the unseen colour of clear texels would bleed into its edges.
 - Coverage is the part of a pixel's square that is inside, so a line thinner than a texel
   is faint and not broken, and boxes that share an edge on a texel leave no seam.
 - SDL_ttf makes the letters, unhinted, each at each height it is wanted in, in whole texels,

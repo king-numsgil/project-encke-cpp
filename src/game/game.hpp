@@ -145,6 +145,10 @@ namespace encke
 
         instruments::Pages pages;
 
+        // The pictures that the pages draw, by their numbers there
+        // (DrawCommand::image). This game's alone.
+        vector<TextureHandle> page_images;
+
         // Last, so its threads stop before anything above goes: completions
         // reach the scene and the assets, and jobs the builder's state.
         WorkerPool pool;

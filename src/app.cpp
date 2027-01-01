@@ -433,7 +433,12 @@ namespace encke
             bool const pages = game_.pages.last() == instruments::Pages::Result::Drawn;
             if (pages)
             {
-                instruments_.paint(scene_, game_.pages);
+                page_images_.clear();
+                for (TextureHandle const image : game_.page_images)
+                {
+                    page_images_.push_back(renderer_.sampled(image));
+                }
+                instruments_.paint(scene_, game_.pages, page_images_);
             }
             renderer_.set_instruments(pages ? &instruments_ : nullptr);
 

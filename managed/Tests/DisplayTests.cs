@@ -348,6 +348,157 @@ public unsafe class DisplayTests
     }
 
     [Fact]
+    public void AFillIsAColourOrAGradient()
+    {
+        var black = new Colour(0, 0, 0);
+        DisplayCanvas canvas = Canvas();
+        canvas.Rectangle(0, 0, 10, 10, s_white);
+        canvas.Rectangle(0, 0, 10, 10, Gradient.Vertical(s_white, black), 4);
+        canvas.Rectangle(0, 0, 10, 10, Gradient.Horizontal(s_white, black));
+        canvas.Rectangle(0, 0, 10, 10, Gradient.Angled(30, s_white, black));
+        canvas.Outline(0, 0, 10, 10, 2, s_white, 4);
+        DrawCommand[] drawn = Commands(canvas);
+
+        Assert.Equal(s_white.Packed, drawn[0].ColourTo);
+        Assert.Equal(0, drawn[0].Radius);
+        Assert.All(drawn[1..4], c => Assert.Equal((s_white.Packed, black.Packed), (c.Colour, c.ColourTo)));
+        Assert.Equal([180f, 90f, 30f], drawn[1..4].Select(c => c.From));
+        Assert.Equal(4, drawn[1].Radius);
+        Assert.Equal((2f, 4f), (drawn[4].Size, drawn[4].Radius));
+    }
+
+    [Fact]
+    public void AnImageIsAsItWasPaintedUnlessTinted()
+    {
+        DisplayCanvas canvas = Canvas();
+        var image = new DisplayImage(3, 64, 32);
+        canvas.Image(10, 20, 64, 32, image);
+        canvas.Image(10, 20, 64, 32, image, 5, new Colour(255, 0, 0, 128));
+        DrawCommand[] drawn = Commands(canvas);
+        Assert.Equal((DrawKind.Image, 3, 0xFFFFFFFFu, 0f), (drawn[0].Kind, drawn[0].Image, drawn[0].Colour, drawn[0].Radius));
+        Assert.Equal((10f, 20f, 74f, 52f), (drawn[0].X0, drawn[0].Y0, drawn[0].X1, drawn[0].Y1));
+        Assert.Equal((0x800000FFu, 5f), (drawn[1].Colour, drawn[1].Radius));
+    }
+
+    private static (float, float, float, float) Corners(DrawCommand c) => (c.X0, c.Y0, c.X1, c.Y1);
+
+    [Fact]
+    public void ClipsLieInOneAnotherAndEndWithTheirBraces()
+    {
+        DisplayCanvas canvas = Canvas();
+        using (canvas.Clip(100, 100, 200, 200))
+        {
+            canvas.Line(0, 0, 1, 1, 1, s_white);
+            using (canvas.Clip(250, 50, 200, 100))
+            {
+                canvas.Line(0, 0, 1, 1, 1, s_white);
+            }
+            canvas.Line(0, 0, 1, 1, 1, s_white);
+
+            // Nothing in common, and no number at all: nothing shows.
+            using (canvas.Clip(400, 400, 10, 10))
+            {
+                canvas.Line(0, 0, 1, 1, 1, s_white);
+            }
+            using (canvas.Clip(float.NaN, 0, 10, 10))
+            {
+                canvas.Line(0, 0, 1, 1, 1, s_white);
+            }
+        }
+        canvas.Line(0, 0, 1, 1, 1, s_white);
+
+        // One for each line, as it holds there: of two in a row only the last stays.
+        DrawCommand[] drawn = Commands(canvas);
+        Assert.Equal(12, drawn.Length);
+        Assert.All(drawn.Where((_, i) => i % 2 == 0), c => Assert.Equal(DrawKind.Clip, c.Kind));
+        Assert.Equal((100f, 100f, 300f, 300f), Corners(drawn[0]));
+        Assert.Equal((250f, 100f, 300f, 150f), Corners(drawn[2]));
+        Assert.Equal((100f, 100f, 300f, 300f), Corners(drawn[4]));
+        Assert.Equal((0f, 0f, 0f, 0f), Corners(drawn[6]));
+        Assert.Equal((0f, 0f, 0f, 0f), Corners(drawn[8]));
+        Assert.True(drawn[10].X1 > 512 && drawn[10].Y1 > 512);
+    }
+
+    [Fact]
+    public void ClearingInAClipKeepsTheClip()
+    {
+        DisplayCanvas canvas = Canvas();
+        using (canvas.Clip(10, 10, 20, 20))
+        {
+            canvas.Line(0, 0, 1, 1, 1, s_white);
+            canvas.Clear(s_white);
+            Assert.Equal((10f, 10f, 30f, 30f), Corners(Assert.Single(Commands(canvas))));
+        }
+        canvas.Begin();
+        Assert.Empty(Commands(canvas));
+    }
+
+    [Fact]
+    public void WhatIsCutOffCannotBeTouchedAndTheTabsAlwaysCan()
+    {
+        (DisplayBoard board, CommandQueue commands, ShipKnobs knobs) = Ship(
+            [new ShipDisplayPlan("panel", 0, "p", 1, 1, "base:a", ["power"], null, ["base:a", "base:b"])],
+            [new KnobPlan("power", "POWER", ["OFF", "ON"], "OFF")]);
+        var displays = new Displays("base", board);
+        displays.RegisterPanel("a", new Page(canvas =>
+        {
+            // Never disposed of, which the tabs are not to suffer from.
+            canvas.Clip(0, 100, 512, 100);
+            canvas.Touch(0, 50, 512, 100, canvas.Knobs[0], "ON");
+            Assert.False(canvas.Touch(0, 300, 512, 50, canvas.Knobs[0], "ON"));
+        }));
+        displays.RegisterPanel("b", new Page());
+        board.CheckPages();
+
+        void Press(float x, float y)
+        {
+            Draw(board, 0);
+            board.Point(0, x, y, press: true);
+            commands.Deliver();
+        }
+        Press(10, 75);
+        Press(10, 320);
+        Assert.Equal("OFF", knobs.Find(s_ship, "power")!.Position);
+        Press(10, 125);
+        Assert.Equal("ON", knobs.Find(s_ship, "power")!.Position);
+        Press(400, 490);
+        Assert.Equal("base:b", Showing(board, 0));
+    }
+
+    [Theory]
+    [InlineData("89504E470D0A1A0A0000000D494844520000020000000100", 512, 256)]
+    // A JPG whose APP0 segment, of 4 bytes, comes before its frame.
+    [InlineData("FFD8FFE000040102FFC0001108010002000301", 512, 256)]
+    // A progressive one's, after a Huffman table, FFC4, which is no frame.
+    [InlineData("FFD8FFC400040102FFC2001108010002000301", 512, 256)]
+    // Cut short.
+    [InlineData("FFD8FFC400040102", 0, 0)]
+    [InlineData("89504E470D0A1A0A", 0, 0)]
+    [InlineData("474946383961", 0, 0)]
+    [InlineData("", 0, 0)]
+    public void AnImagesSizeIsInItsFirstBytes(string bytes, int width, int height)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, Convert.FromHexString(bytes));
+            Assert.Equal(width == 0 ? null : (width, height), DisplayImage.SizeOf(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ImagesAreLoadedAsTheGameBegins()
+    {
+        DisplayBoard board = Board();
+        board.Seal();
+        Assert.Throws<InvalidOperationException>(() => new Displays("base", board).LoadImage("images/a.png"));
+    }
+
+    [Fact]
     public void TextsLieOneAfterAnotherHoweverMany()
     {
         DisplayCanvas canvas = Canvas();
@@ -390,9 +541,15 @@ public unsafe class DisplayTests
         new Displays("base", board).Register("a", new Page());
         board.Point(0, 100, 490, press: false);
         DisplayCanvas canvas = board.Displays[0].Canvas;
+        var image = new DisplayImage(0, 1, 1);
         void Draw(double value)
         {
             canvas.Begin();
+            using (canvas.Clip(0, 0, 100, 100))
+            {
+                canvas.Rectangle(0, 0, 50, 50, Gradient.Vertical(s_white, s_white), 5);
+                canvas.Image(0, 0, 50, 50, image, tint: s_white);
+            }
             canvas.Arc(256, 256, 100, -120, 120, 6, s_white);
             canvas.Line(0, 0, 10, 10, 2, s_white);
             canvas.Text(0, 0, "label", 38, s_white);

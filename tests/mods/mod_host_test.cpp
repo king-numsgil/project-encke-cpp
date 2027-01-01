@@ -104,6 +104,15 @@ namespace encke::mods
             return true;
         }
 
+        // The pictures of the game that began last.
+        vector<string> g_images;
+
+        i32 record_image(char const* file, i32 length) noexcept
+        {
+            g_images.emplace_back(file, static_cast<size_t>(length));
+            return static_cast<i32>(g_images.size()) - 1;
+        }
+
         constexpr wire::EngineApi kRecorder{
             .log       = record,
             .fault     = record_fault,
@@ -111,6 +120,7 @@ namespace encke::mods
             .add_body  = record_body,
             .add_ship  = record_ship,
             .on_ground = flat_ground,
+            .add_image = record_image,
         };
 
         // Displays at the pilot's seat and one at the copilot's, and the
@@ -205,6 +215,7 @@ namespace encke::mods
             static bool begin(ModHost const& host, string_view scene = "space")
             {
                 g_ships.clear();
+                g_images.clear();
                 g_stars  = 0;
                 g_bodies = 0;
                 array<wire::ActionName, kActions.size()> names{};
@@ -364,11 +375,12 @@ namespace encke::mods
         CHECK(first.displays[0].commands[0].colour >> 24 == 255);
         CHECK(first.text(2).contains("FLIGHT"));
 
-        // Three presses in one frame, from the gauge: past the moonlet's page,
-        // round to the first, which is the game's flight page, and on to its
-        // orbit page. Not before the step that hears of them, and on that
-        // display alone.
+        // Four presses in one frame, from the gauge: past the moonlet's page
+        // and the poster's, round to the first, which is the game's flight page,
+        // and on to its orbit page. Not before the step that hears of them, and
+        // on that display alone.
         flown.action("next_page_left").fired = 1;
+        REQUIRE(flown.input(host));
         REQUIRE(flown.input(host));
         REQUIRE(flown.input(host));
         REQUIRE(flown.input(host));
@@ -399,6 +411,48 @@ namespace encke::mods
         Frame const again{host, 7.0};
         CHECK(again.text(0).contains("7.0m/s"));
         CHECK(again.text(2).contains("FLIGHT"));
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("the guide's poster has its picture, gradients and a clip that ends", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(g_images.size() == 1);
+        CHECK(std::filesystem::path{g_images[0]}.filename() == "patch.png");
+        CHECK(std::filesystem::exists(g_images[0]));
+
+        Flown flown;
+        REQUIRE(flown.power(host));
+        REQUIRE(host.show_page("pilot_mfd_centre", "poster:welcome"));
+        REQUIRE(flown.step(host));
+        Frame const frame{host, 0.0};
+        CHECK(frame.text(1).contains("Welcome aboard"));
+
+        wire::DisplayFrame const&       drawn = frame.displays[1];
+        span<wire::DrawCommand const> const commands{drawn.commands, static_cast<size_t>(drawn.command_count)};
+        CHECK(commands[0].kind == wire::DrawKind::Rectangle);
+        CHECK(commands[0].colour != commands[0].colour_to);
+        CHECK(commands[1].kind == wire::DrawKind::Image);
+        CHECK(commands[1].image == 0);
+        // As wide as it is high, as the file is.
+        CHECK(commands[1].x1 - commands[1].x0 == commands[1].y1 - commands[1].y0);
+
+        // One round the list, and one that takes it away again, before the tabs.
+        vector<f32> clips;
+        for (wire::DrawCommand const& command : commands)
+        {
+            if (command.kind == wire::DrawKind::Clip)
+            {
+                clips.push_back(command.y1);
+            }
+        }
+        REQUIRE(clips.size() == 2);
+        CHECK(clips[0] < 460.0f);
+        CHECK(clips[1] > 512.0f);
+
         CHECK(g_fault.empty());
         CHECK(host.shutdown());
     }

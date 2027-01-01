@@ -5,8 +5,8 @@
 <Project>
     <PropertyGroup>
         <EnckeModSet>test-mods/good</EnckeModSet>
-        <!-- These change the game, so they go where the game is: managed/build.proj. -->
-        <EnckeModSet Condition="Exists('$(MSBuildProjectDirectory)/patches')">test-mods/game</EnckeModSet>
+        <!-- These depend on the game, so they go where the game is: managed/build.proj. -->
+        <EnckeModSet Condition="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/mod.json').Contains('&quot;base&quot;'))">test-mods/game</EnckeModSet>
     </PropertyGroup>
     <Import Project="../../../managed/Encke.Mod.props" />
 </Project>

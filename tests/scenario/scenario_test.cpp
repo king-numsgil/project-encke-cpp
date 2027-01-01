@@ -245,6 +245,8 @@ namespace encke::scenario
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "collision_lod": 0 }] })", "test"));
         CHECK(parse(R"({ "settings": { "collision_lod": 0 } })", "test"));
         CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "game": "field" }] })", "test"));
+        CHECK_FALSE(parse(R"({ "steps": [{ "op": "set", "mods": "game" }] })", "test"));
+        CHECK(parse(R"({ "settings": { "mods": "game" } })", "test"));
 
         optional<Scenario> const other = parse(R"({ "settings": { "game": "field_vera_rubin" } })", "test");
         REQUIRE(other);

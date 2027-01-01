@@ -16,6 +16,10 @@ namespace encke
     bool load_pixels(string const& path, Pixels& pixels);
     bool decode_pixels(span<byte const> encoded, char const* what, Pixels& pixels);
 
+    // Multiplies sRGB colours by their alpha, in linear light, so that filtering
+    // and mips do not draw the unseen colour of a clear texel into an edge.
+    void premultiply_alpha(Pixels& pixels);
+
     // Writes `pixels` as they are, no colour conversion. Logs and returns
     // false on failure.
     bool save_png(string const& path, Pixels const& pixels);

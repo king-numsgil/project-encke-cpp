@@ -22,7 +22,7 @@ namespace encke::instruments
                               frames_in_flight);
     }
 
-    void Instruments::paint(Scene const& scene, Pages const& pages)
+    void Instruments::paint(Scene const& scene, Pages const& pages, span<u32 const> images)
     {
         painter_.clear();
         dome_hud(painter_, kDome, pages.readings());
@@ -30,7 +30,7 @@ namespace encke::instruments
         span<mods::wire::DisplayFrame const> const frames = pages.frames();
         for (size_t index = 0; index < frames.size(); ++index)
         {
-            paint_page(painter_, scene.displays[index].region, frames[index]);
+            paint_page(painter_, scene.displays[index].region, frames[index], images);
         }
     }
 

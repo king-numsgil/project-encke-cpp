@@ -9,6 +9,15 @@
 
 namespace encke::paint
 {
+    namespace
+    {
+        // What a corner can have of a radius, in a rectangle `half` to each side.
+        f32 fitting(f32 radius, f32vec2 const& half)
+        {
+            return std::clamp(radius, 0.0f, std::min(half.x, half.y));
+        }
+    }
+
     void Painter::clear()
     {
         shapes_.clear();
@@ -30,22 +39,58 @@ namespace encke::paint
         ++batches_.back().count;
     }
 
-    void Painter::box(f32vec2 const& from, f32vec2 const& to, u32 colour)
+    void Painter::box(f32vec2 const& from, f32vec2 const& to, u32 colour, f32 radius)
     {
+        f32vec2 const half = 0.5f * glm::abs(to - from);
         add(Shape{.middle  = 0.5f * (from + to),
-                  .half    = 0.5f * glm::abs(to - from),
-                  .numbers = f32vec4{0.0f},
+                  .half    = half,
+                  .numbers = f32vec4{fitting(radius, half), 0.0f, 0.0f, 0.0f},
                   .colour  = colour,
                   .kind    = Kind::Box});
     }
 
-    void Painter::outline(f32vec2 const& from, f32vec2 const& to, f32 line, u32 colour)
+    void Painter::gradient(f32vec2 const& from, f32vec2 const& to, u32 colour, u32 colour_to, f32 angle, f32 radius)
     {
+        f32vec2 const half = 0.5f * glm::abs(to - from);
+        f32vec2 const way{std::sin(glm::radians(angle)), std::cos(glm::radians(angle))};
+
+        // From the middle to the corner furthest along, which is half of it.
+        f32 const reach = glm::dot(glm::abs(way), half);
+        if (!(reach > 0.0f))
+        {
+            return;
+        }
+        add(Shape{.middle    = 0.5f * (from + to),
+                  .half      = half,
+                  .numbers   = f32vec4{fitting(radius, half), way * (0.5f / reach), 0.0f},
+                  .colour    = colour,
+                  .kind      = Kind::Box,
+                  .colour_to = colour_to});
+    }
+
+    void Painter::outline(f32vec2 const& from, f32vec2 const& to, f32 line, u32 colour, f32 radius)
+    {
+        f32vec2 const half = 0.5f * glm::abs(to - from);
         add(Shape{.middle  = 0.5f * (from + to),
-                  .half    = 0.5f * glm::abs(to - from),
-                  .numbers = f32vec4{line, 0.0f, 0.0f, 0.0f},
+                  .half    = half,
+                  .numbers = f32vec4{line, fitting(radius, half), 0.0f, 0.0f},
                   .colour  = colour,
                   .kind    = Kind::Outline});
+    }
+
+    void Painter::image(f32vec2 const& from, f32vec2 const& to, u32 texture, u32 colour, f32 radius)
+    {
+        f32vec2 const half = 0.5f * glm::abs(to - from);
+        if (!(half.x > 0.0f) || !(half.y > 0.0f))
+        {
+            return;
+        }
+        add(Shape{.middle  = 0.5f * (from + to),
+                  .half    = half,
+                  .numbers = f32vec4{fitting(radius, half), 0.0f, 0.0f, 0.0f},
+                  .colour  = colour,
+                  .kind    = Kind::Image,
+                  .image   = texture});
     }
 
     void Painter::line(f32vec2 const& from, f32vec2 const& to, f32 width, u32 colour)

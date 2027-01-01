@@ -43,6 +43,9 @@ namespace encke
         // its mesh has not been taken. Not necessarily resident yet.
         GeometryPool::Range const* mesh_range(MeshHandle handle) const;
 
+        // The bindless handle of a texture that has landed, or kInvalid.
+        u32 sampled(TextureHandle handle) const;
+
         // The bindless handles a material samples: `maps` as
         // gpu::Object::textures, and its second_uv_occlusion, or kNoTexture.
         struct MaterialTextures

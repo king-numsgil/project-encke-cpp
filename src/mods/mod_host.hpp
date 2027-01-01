@@ -80,9 +80,11 @@ namespace encke::mods
         // server, new client halves, which draw the pages of `displays`, those
         // of `ship`, by its id, 0 for none. Both may be called again, for
         // another game. False if a mod threw; fault() has it. `world` may be
-        // null, for tests whose engine never asks for it.
+        // null, for tests whose engine never asks for it, and so may `images`,
+        // which the files of the pictures that pages draw are added to: a
+        // DrawCommand's image is the place in there.
         bool start_sim(string_view scene, World* world) const;
-        bool start_client(u32 ship, span<wire::DisplayInfo const> displays) const;
+        bool start_client(u32 ship, span<wire::DisplayInfo const> displays, vector<string>* images = nullptr) const;
 
         // Which folder the universes are in, before any of the calls below.
         void set_saves(std::filesystem::path const& directory) const;

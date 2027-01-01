@@ -248,9 +248,10 @@ ships' poses from before the first, destroys spawned bodies and rebuilds
 physics from nothing; the octree and the assets stay. A file's captures
 come out the same merged as alone. `scenarios\run.ps1 [names]` runs every
 non-interactive scenario that way, then compare.ps1; `-Separate` runs one
-process per file. Files whose `scene`, `srgb_ui` or `collision_lod` differ
-cannot share a process (`run.ps1` splits by scene itself), and an
-`interactive` one must come last. A file's `game` setting names another of the
+process per file. Files whose `scene`, `mods`, `srgb_ui` or `collision_lod` differ
+cannot share a process (`run.ps1` splits by scene and mods itself), and an
+`interactive` one must come last. `"mods": "game"` loads the guides' examples beside the
+game, to capture one (`poster.json`). A file's `game` setting names another of the
 game mod's scenes to put in the field or in space, and may differ between files.
 
 - **Verify visible changes with a scenario, not by eye.** Run the covering

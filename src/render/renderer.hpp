@@ -157,6 +157,10 @@ namespace encke
         // Read by draw(), so it must outlive it.
         void set_instruments(Overlay* instruments) { instruments_ = instruments; }
 
+        // The bindless handle of a texture asset, for them to draw, or
+        // BindlessSet::kInvalid until it has landed.
+        u32 sampled(TextureHandle handle) const { return streamer_.sampled(handle); }
+
         // Temporal antialiasing. Turning it on starts from an empty history.
         void set_taa(bool on)
         {

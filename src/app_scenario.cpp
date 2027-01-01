@@ -132,6 +132,7 @@ namespace encke
             .helm          = false,
             .scene         = nullopt,
             .game          = nullopt,
+            .mods          = nullopt,
             .srgb_ui       = nullopt,
             .collision_lod = nullopt,
         };

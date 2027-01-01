@@ -16,6 +16,7 @@
         <Project Path="../docs/modding/examples/horn/Horn.csproj" />
         <Project Path="../docs/modding/examples/moonlet/Moonlet.csproj" />
         <Project Path="../docs/modding/examples/polite/Polite.csproj" />
+        <Project Path="../docs/modding/examples/poster/Poster.csproj" />
         <Project Path="../docs/modding/examples/prograde/Prograde.csproj" />
         <Project Path="../docs/modding/examples/reactor/Reactor.csproj" />
     </Folder>

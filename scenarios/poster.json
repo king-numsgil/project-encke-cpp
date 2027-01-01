@@ -1,0 +1,24 @@
+// What pages that are no instruments are drawn with: gradients, round corners, a
+// picture and a clip, on the guide's example page, docs/modding/examples/poster, on a
+// wide display and a narrow one. "mods" has the examples loaded beside the game.
+{
+    "settings": { "scene": "space", "mods": "game", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "page", "display": "pilot_mfd_centre", "page": "poster:welcome" },
+        { "op": "page", "display": "pilot_mfd_right", "page": "poster:welcome" },
+        { "op": "settle" },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "capture", "file": "wide.png" },
+        { "op": "look", "left": -18, "up": -30 },
+        { "op": "capture", "file": "narrow.png" }
+    ]
+}

@@ -48,6 +48,7 @@ public sealed unsafe class DisplayCanvas
     private int _commandCount;
     private int _textLength;
     private Colour _back;
+    private Edges _clip = Edges.Whole;
 
     // What can be touched, those drawn later over those before.
     private readonly List<TouchArea> _touch = [];
@@ -79,7 +80,8 @@ public sealed unsafe class DisplayCanvas
 
     /// <summary>
     /// Removes everything drawn so far, with what could be touched, and fills
-    /// the display with <paramref name="colour"/>. It is black without.
+    /// the display with <paramref name="colour"/>, all of it, whatever the
+    /// <see cref="Clip"/>. It is black without.
     /// </summary>
     /// <param name="colour">The colour of an empty display.</param>
     public void Clear(Colour colour)
@@ -88,6 +90,38 @@ public sealed unsafe class DisplayCanvas
         _textLength = 0;
         _touch.Clear();
         _back = colour;
+        if (_clip != Edges.Whole)
+        {
+            AddClip();
+        }
+    }
+
+    /// <summary>
+    /// Limits what follows to a rectangle: what reaches out of it is cut off, and can be
+    /// touched only inside. It holds until what this returns is disposed of, so write
+    /// <c>using (canvas.Clip(...)) { }</c> and draw between the braces.
+    /// </summary>
+    /// <remarks>One inside another leaves what both have in common. Its edges are on the display's pixels, and not rounded.</remarks>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How far it reaches to the right.</param>
+    /// <param name="height">How far it reaches down.</param>
+    /// <returns>What to dispose of to end it.</returns>
+    public DisplayClip Clip(float x, float y, float width, float height)
+    {
+        Edges before = _clip;
+        SetClip(before.With(Box(x, y, width, height)));
+        return new DisplayClip(this, before);
+    }
+
+    /// <summary>Limits what follows to this, whatever it was before.</summary>
+    internal void SetClip(in Edges clip)
+    {
+        if (clip != _clip)
+        {
+            _clip = clip;
+            AddClip();
+        }
     }
 
     /// <summary>
@@ -133,8 +167,17 @@ public sealed unsafe class DisplayCanvas
         return null;
     }
 
-    private bool AddTouch(in TouchArea area)
+    private bool AddTouch(TouchArea area)
     {
+        if (_clip != Edges.Whole)
+        {
+            Edges seen = _clip.With(new Edges(area.X, area.Y, area.X + area.Width, area.Y + area.Height));
+            if (seen.IsEmpty)
+            {
+                return false;
+            }
+            area = area with { X = seen.Left, Y = seen.Top, Width = seen.Right - seen.Left, Height = seen.Bottom - seen.Top };
+        }
         _touch.Add(area);
         return Pointer is { } at && area.Has(at.X, at.Y);
     }
@@ -154,9 +197,44 @@ public sealed unsafe class DisplayCanvas
     /// <param name="y">Its top edge.</param>
     /// <param name="width">How far it reaches to the right.</param>
     /// <param name="height">How far it reaches down.</param>
-    /// <param name="colour">Its colour.</param>
-    public void Rectangle(float x, float y, float width, float height, Colour colour) =>
-        AddBox(DrawKind.Rectangle, x, y, width, height, 0, colour);
+    /// <param name="fill">Its colour, or a <see cref="Gradient"/>.</param>
+    /// <param name="radius">Of its corners. 0 is square, and half its shorter side, or more, makes round ends.</param>
+    public void Rectangle(float x, float y, float width, float height, Fill fill, float radius = 0) =>
+        AddBox(x, y, width, height, new DrawCommand
+        {
+            Kind = DrawKind.Rectangle,
+            Colour = fill.From.Packed,
+            ColourTo = fill.To.Packed,
+            From = fill.Angle,
+            Radius = radius,
+        });
+
+    /// <summary>
+    /// Draws a picture, stretched over a rectangle. Nothing while it is still loading. To keep its
+    /// proportions, work one side out from its <see cref="DisplayImage.Width"/> and
+    /// <see cref="DisplayImage.Height"/>.
+    /// </summary>
+    /// <param name="x">Its left edge.</param>
+    /// <param name="y">Its top edge.</param>
+    /// <param name="width">How far it reaches to the right.</param>
+    /// <param name="height">How far it reaches down.</param>
+    /// <param name="image">The picture, from <see cref="Displays.LoadImage"/>.</param>
+    /// <param name="radius">Of its corners, as for <see cref="Rectangle"/>.</param>
+    /// <param name="tint">
+    /// A colour to multiply it with, which makes a white picture that colour, and whose opacity
+    /// fades it. Without, it is as it was painted.
+    /// </param>
+    public void Image(float x, float y, float width, float height, DisplayImage image, float radius = 0, Colour? tint = null)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        AddBox(x, y, width, height, new DrawCommand
+        {
+            Kind = DrawKind.Image,
+            Colour = (tint ?? new Colour(255, 255, 255)).Packed,
+            Radius = radius,
+            Image = image.Number,
+        });
+    }
 
     /// <summary>Draws the edge of a rectangle.</summary>
     /// <param name="x">Its left edge.</param>
@@ -165,8 +243,9 @@ public sealed unsafe class DisplayCanvas
     /// <param name="height">How far it reaches down.</param>
     /// <param name="lineWidth">The width of the edge, all of it inside the rectangle.</param>
     /// <param name="colour">Its colour.</param>
-    public void Outline(float x, float y, float width, float height, float lineWidth, Colour colour) =>
-        AddBox(DrawKind.Outline, x, y, width, height, lineWidth, colour);
+    /// <param name="radius">Of its corners on the outside, as for <see cref="Rectangle"/>: the same for both, and it fits round one.</param>
+    public void Outline(float x, float y, float width, float height, float lineWidth, Colour colour, float radius = 0) =>
+        AddBox(x, y, width, height, new DrawCommand { Kind = DrawKind.Outline, Size = lineWidth, Colour = colour.Packed, Radius = radius });
 
     /// <summary>Draws part of a circle, or all of it from 0 to 360.</summary>
     /// <param name="x">Its centre.</param>
@@ -213,7 +292,11 @@ public sealed unsafe class DisplayCanvas
     }
 
     /// <summary>Empties it for another page.</summary>
-    internal void Begin() => Clear(new Colour(0, 0, 0));
+    internal void Begin()
+    {
+        _clip = Edges.Whole;
+        Clear(new Colour(0, 0, 0));
+    }
 
     /// <summary>What was drawn, for the engine. Valid until the next <see cref="Begin"/>.</summary>
     internal void Finish(DisplayFrame* frame)
@@ -242,17 +325,24 @@ public sealed unsafe class DisplayCanvas
         }
     }
 
-    private void AddBox(DrawKind kind, float x, float y, float width, float height, float size, Colour colour) =>
-        Add(new DrawCommand
+    private static Edges Box(float x, float y, float width, float height) =>
+        new(Math.Min(x, x + width), Math.Min(y, y + height), Math.Max(x, x + width), Math.Max(y, y + height));
+
+    private void AddBox(float x, float y, float width, float height, DrawCommand command)
+    {
+        (command.X0, command.Y0, command.X1, command.Y1) = Box(x, y, width, height);
+        Add(command);
+    }
+
+    // In place of one before it under which nothing was drawn.
+    private void AddClip()
+    {
+        if (_commandCount > 0 && _commands[_commandCount - 1].Kind == DrawKind.Clip)
         {
-            Kind = kind,
-            X0 = Math.Min(x, x + width),
-            Y0 = Math.Min(y, y + height),
-            X1 = Math.Max(x, x + width),
-            Y1 = Math.Max(y, y + height),
-            Size = size,
-            Colour = colour.Packed,
-        });
+            --_commandCount;
+        }
+        Add(new DrawCommand { Kind = DrawKind.Clip, X0 = _clip.Left, Y0 = _clip.Top, X1 = _clip.Right, Y1 = _clip.Bottom });
+    }
 
     internal void AddText(float x, float y, ReadOnlySpan<char> text, float height, Colour colour, TextAlign align)
     {
