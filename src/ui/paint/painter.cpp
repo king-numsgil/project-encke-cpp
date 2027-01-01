@@ -152,11 +152,15 @@ namespace encke::paint
                   .kind    = Kind::Arrow});
     }
 
-    void Painter::text(f32vec2 const& at, f32 height, u32 colour, string_view text)
+    void Painter::text(f32vec2 const& at, f32 height, u32 colour, string_view text, u32 font)
     {
+        if (fonts_ == nullptr)
+        {
+            return;
+        }
         f32vec2 pen = glm::trunc(at);
         each_character(text, [&](u32 character) {
-            Font::Letter const& letter = font_->letter(character, height);
+            Fonts::Letter const& letter = fonts_->letter(character, height, font);
             if (letter.width != 0)
             {
                 f32vec2 const half = 0.5f * f32vec2{static_cast<f32>(letter.width), static_cast<f32>(letter.height)};
@@ -170,8 +174,8 @@ namespace encke::paint
         });
     }
 
-    f32 Painter::text_width(f32 height, string_view text) const
+    f32 Painter::text_width(f32 height, string_view text, u32 font) const
     {
-        return font_->width(text, height);
+        return fonts_ == nullptr ? 0.0f : fonts_->width(text, height, font);
     }
 }

@@ -121,7 +121,7 @@ Angles are degrees clockwise from straight up, as on a clock.
 | `Rectangle(x, y, width, height, fill, radius)` | a rectangle filled with a colour or a gradient; a negative width reaches left |
 | `Outline(x, y, width, height, lineWidth, colour, radius)` | a rectangle's edge, inside it |
 | `Arc(x, y, radius, from, to, lineWidth, colour)` | part of a circle about x, y |
-| `Text(x, y, text, height, colour, align)` | one line of text, its top at y |
+| `Text(x, y, text, height, colour, align, font)` | one line of text, its top at y |
 | `Image(x, y, width, height, image, radius, tint)` | a picture, stretched over the rectangle |
 | `Clip(x, y, width, height)` | nothing: limits what follows to the rectangle |
 
@@ -130,8 +130,11 @@ Angles are degrees clockwise from straight up, as on a clock.
 `Touch` makes part of a page something to press: see [Switches](switches.md).
 
 Later calls cover earlier ones. Colours are the usual 0 to 255, as in a paint
-program, with an optional opacity. There is one font, with the characters of a US
-keyboard.
+program, with an optional opacity. The displays' own font has the characters of a US
+keyboard, all as wide. `TextWidth` says how wide a text comes out.
+
+To write in another font, and to have rows, wrapped text, buttons and lists placed for you, go on
+to [Pages that lay themselves out](layout.md).
 
 ## Pictures, gradients and clips
 

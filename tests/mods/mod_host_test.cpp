@@ -113,6 +113,21 @@ namespace encke::mods
             return static_cast<i32>(g_images.size()) - 1;
         }
 
+        // The fonts opened since the last game began, from 1, and letters half as
+        // wide as their line is high.
+        vector<string> g_fonts;
+
+        i32 record_font(char const* file, i32 length) noexcept
+        {
+            g_fonts.emplace_back(file, static_cast<size_t>(length));
+            return static_cast<i32>(g_fonts.size());
+        }
+
+        f32 half_step(i32, u32) noexcept
+        {
+            return 0.5f;
+        }
+
         constexpr wire::EngineApi kRecorder{
             .log       = record,
             .fault     = record_fault,
@@ -121,18 +136,20 @@ namespace encke::mods
             .add_ship  = record_ship,
             .on_ground = flat_ground,
             .add_image = record_image,
+            .add_font  = record_font,
+            .font_step = half_step,
         };
 
         // Displays at the pilot's seat and one at the copilot's, and the
         // pilot's armrests and both control panels.
         constexpr array<wire::DisplayInfo, 7> kDisplays{{
-            {.name = "pilot_mfd_left", .name_length = 14, .width = 486.0f, .height = 512.0f},
-            {.name = "pilot_mfd_centre", .name_length = 16, .width = 768.0f, .height = 512.0f},
-            {.name = "copilot_mfd_left", .name_length = 16, .width = 486.0f, .height = 512.0f},
-            {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f},
-            {.name = "pilot_control_left", .name_length = 18, .width = 717.0f, .height = 512.0f},
-            {.name = "pilot_control_right", .name_length = 19, .width = 717.0f, .height = 512.0f},
-            {.name = "pilot_armrest_right", .name_length = 19, .width = 654.0f, .height = 512.0f},
+            {.name = "pilot_mfd_left", .name_length = 14, .width = 486.0f, .height = 512.0f, .scale = 1.0f},
+            {.name = "pilot_mfd_centre", .name_length = 16, .width = 768.0f, .height = 512.0f, .scale = 1.0f},
+            {.name = "copilot_mfd_left", .name_length = 16, .width = 486.0f, .height = 512.0f, .scale = 1.0f},
+            {.name = "pilot_armrest_left", .name_length = 18, .width = 654.0f, .height = 512.0f, .scale = 0.5f},
+            {.name = "pilot_control_left", .name_length = 18, .width = 717.0f, .height = 512.0f, .scale = 0.5f},
+            {.name = "pilot_control_right", .name_length = 19, .width = 717.0f, .height = 512.0f, .scale = 0.5f},
+            {.name = "pilot_armrest_right", .name_length = 19, .width = 654.0f, .height = 512.0f, .scale = 0.5f},
         }};
 
         constexpr wire::ShipData ship_at(f64 speed)
@@ -211,11 +228,13 @@ namespace encke::mods
             i32     pointed = -1;
             f32vec2 at{0.0f};
             u32     presses = 0;
+            f32     scroll  = 0.0f;
 
             static bool begin(ModHost const& host, string_view scene = "space")
             {
                 g_ships.clear();
                 g_images.clear();
+                g_fonts.clear();
                 g_stars  = 0;
                 g_bodies = 0;
                 array<wire::ActionName, kActions.size()> names{};
@@ -245,6 +264,7 @@ namespace encke::mods
                     .pointed_x    = at.x,
                     .pointed_y    = at.y,
                     .presses      = presses,
+                    .scroll       = scroll,
                 });
             }
 
@@ -375,15 +395,15 @@ namespace encke::mods
         CHECK(first.displays[0].commands[0].colour >> 24 == 255);
         CHECK(first.text(2).contains("FLIGHT"));
 
-        // Four presses in one frame, from the gauge: past the moonlet's page
-        // and the poster's, round to the first, which is the game's flight page,
-        // and on to its orbit page. Not before the step that hears of them, and
-        // on that display alone.
+        // Five presses in one frame, from the gauge: past the lounge's page, the
+        // moonlet's and the poster's, round to the first, which is the game's
+        // flight page, and on to its orbit page. Not before the step that hears of
+        // them, and on that display alone.
         flown.action("next_page_left").fired = 1;
-        REQUIRE(flown.input(host));
-        REQUIRE(flown.input(host));
-        REQUIRE(flown.input(host));
-        REQUIRE(flown.input(host));
+        for (int press = 0; press < 5; ++press)
+        {
+            REQUIRE(flown.input(host));
+        }
         CHECK(Frame{host, 12.5}.text(0).contains("12.5m/s"));
         REQUIRE(flown.step(host));
         Frame const stepped{host, 12.5};
@@ -452,6 +472,47 @@ namespace encke::mods
         REQUIRE(clips.size() == 2);
         CHECK(clips[0] < 460.0f);
         CHECK(clips[1] > 512.0f);
+
+        CHECK(g_fault.empty());
+        CHECK(host.shutdown());
+    }
+
+    TEST_CASE("the guide's lounge writes in the game's fonts, and its list scrolls", "[mods]")
+    {
+        ModHost host;
+        REQUIRE(start(host, "game"));
+        REQUIRE(Flown::begin(host));
+        REQUIRE(g_fonts.size() == 2);
+        CHECK(std::filesystem::path{g_fonts[0]}.filename() == "Sora-Regular.ttf");
+        CHECK(std::filesystem::exists(g_fonts[1]));
+
+        Flown flown;
+        REQUIRE(flown.power(host));
+        REQUIRE(host.show_page("pilot_mfd_centre", "lounge:wall"));
+        REQUIRE(flown.step(host));
+
+        // The first notice, by the font and the height that only its cards' headings have.
+        auto const first = [&] {
+            Frame const              frame{host, 0.0};
+            wire::DisplayFrame const drawn = frame.displays[1];
+            for (wire::DrawCommand const& command : span{drawn.commands, static_cast<size_t>(drawn.command_count)})
+            {
+                if (command.kind == wire::DrawKind::Text && command.font == 2 && command.size == 22.0f)
+                {
+                    return command.y0;
+                }
+            }
+            return -1.0f;
+        };
+        f32 const top = first();
+        CHECK(top > 0.0f);
+        flown.pointed = 1;
+        flown.at      = f32vec2{200.0f, 400.0f};
+        flown.scroll  = -0.5f;
+        REQUIRE(flown.input(host));
+        CHECK(first() == top);
+        REQUIRE(flown.step(host));
+        CHECK(first() == top - 32.0f);
 
         CHECK(g_fault.empty());
         CHECK(host.shutdown());

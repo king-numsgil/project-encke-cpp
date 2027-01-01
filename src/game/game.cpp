@@ -38,15 +38,37 @@ namespace encke
 
     Game::Game() : terrain{octree_settings()} {}
 
+    Game::~Game()
+    {
+        mods::ModHost::set_fonts(nullptr);
+    }
+
+    i32 Game::ModFonts::add(string_view file)
+    {
+        std::u8string const path{reinterpret_cast<char8_t const*>(file.data()), file.size()};
+        optional<u32> const number = fonts_.add(std::filesystem::path{path}, paint::Fonts::Fit{});
+        return number.has_value() ? static_cast<i32>(*number) : -1;
+    }
+
+    f32 Game::ModFonts::step(i32 font, u32 character)
+    {
+        return font < 0 ? 0.0f : fonts_.step(character, static_cast<u32>(font));
+    }
+
     void Game::attach(mods::ModHost& mods, function<void()> on_fault)
     {
         mods_     = &mods;
         on_fault_ = std::move(on_fault);
     }
 
-    void Game::init(Setup const& setup)
+    bool Game::init(Setup const& setup)
     {
         setup_ = setup;
+        if (!fonts.init(asset_directory() / "fonts" / "ProggyForever-Regular.ttf"))
+        {
+            return false;
+        }
+        mods::ModHost::set_fonts(&mod_fonts_);
 
         assets.set_textures(setup.drawn);
         assets.start();
@@ -66,6 +88,7 @@ namespace encke
         physics.set_flight([this](span<physics::ShipStep> ships, u64 step, f64 seconds) {
             step_ships(ships, step, seconds);
         });
+        return true;
     }
 
     void Game::stop()
@@ -203,6 +226,7 @@ namespace encke
                 .pointed_x    = on.x,
                 .pointed_y    = on.y,
                 .presses      = player.presses,
+                .scroll       = player.scroll,
             }))
         {
             stop();

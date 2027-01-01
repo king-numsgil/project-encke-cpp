@@ -1,0 +1,10 @@
+{
+    "id": "lounge",
+    "name": "A screen for the lounge",
+    "version": "1.0.0",
+    "encke": "0.1.0",
+    "assembly": "Lounge.dll",
+    "dependencies": {
+        "base": "0.1.0"
+    }
+}

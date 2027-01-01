@@ -22,14 +22,15 @@ internal sealed class RegisteredPage(string modId, string name, IDisplayPage pag
 /// <param name="width">Of its canvas.</param>
 /// <param name="height">Of the whole of it, tabs included.</param>
 /// <param name="state">The simulation's end of it, or null if the ship has no such display, which stays blank.</param>
-internal sealed class DisplayState(string name, float width, float height, ShipDisplay? state)
+/// <param name="scale">How many texels it has to a unit.</param>
+internal sealed class DisplayState(string name, float width, float height, ShipDisplay? state, float scale = 1)
 {
     public string Name { get; } = name;
     public bool IsPanel { get; } = state is null or { IsPanel: true };
 
     /// <summary>A display always, and a panel that has several pages.</summary>
     public bool HasTabs { get; } = state is { HasTabs: true };
-    public DisplayCanvas Canvas { get; } = new(width, state is { HasTabs: true } ? height - DisplayTabs.Height : height, state?.Knobs);
+    public DisplayCanvas Canvas { get; } = new(width, state is { HasTabs: true } ? height - DisplayTabs.Height : height, state, scale);
     public string? Page => state?.Page;
 
     /// <summary>The pages a panel has tabs for, by their full names.</summary>
@@ -58,11 +59,13 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
     private readonly CommandQueue _commands = commands;
     private readonly CommandSender<ShowPage> _show = ShipDisplays.Sender(commands);
     private readonly CommandSender<TurnKnob> _turn = ShipKnobs.Sender(commands);
+    private readonly CommandSender<ScrollList> _scroll = ShipDisplays.Scroller(commands);
     private bool _sealed;
 
     // What was asked for and is not there yet: a second press before the next
     // step goes on from the first, not from what the display still shows.
     private readonly List<(ShipId Ship, int Display, int Page)> _asked = [];
+    private readonly List<(int Display, string List, float To)> _scrolled = [];
     private ulong _askedAt;
 
     public DisplayState[] Displays { get; } = [.. displays];
@@ -213,8 +216,13 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
 
     private List<int> Places(IReadOnlyList<string> pages) => [.. pages.Select(Find).Where(p => p >= 0)];
 
-    /// <summary>Points at a display, or at none for -1, and presses what is there, as it was last drawn.</summary>
-    public void Point(int display, float x, float y, bool press)
+    /// <summary>Points at a display, or at none for -1, and scrolls and presses what is there, as it was last drawn.</summary>
+    /// <param name="display">Its place among <see cref="Displays"/>.</param>
+    /// <param name="x">Where on it.</param>
+    /// <param name="y">Where on it.</param>
+    /// <param name="press">Whether to press there.</param>
+    /// <param name="notches">How far to scroll there, in notches of a wheel, up for more than 0.</param>
+    public void Point(int display, float x, float y, bool press, float notches = 0)
     {
         foreach (DisplayState other in Displays)
         {
@@ -226,6 +234,10 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         }
         DisplayState state = Displays[display];
         state.Canvas.Pointer = (x, y);
+        if (notches != 0 && state.Canvas.ScrollAt(x, y) is { } list)
+        {
+            Scroll(state, in list, -notches * DisplayLayout.Notch);
+        }
         if (!press || state.Canvas.At(x, y) is not { } area)
         {
             return;
@@ -233,6 +245,11 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         if (area.Knob is { } knob)
         {
             _turn.Send(new TurnKnob(drawn, knob.Place, area.Index));
+        }
+        else if (area.Scroll >= 0)
+        {
+            ScrollArea bar = state.Canvas.ScrollAt(area.Scroll);
+            Scroll(state, in bar, area.Index * bar.Step);
         }
         else if (ships.Find(drawn, state.Name) is var at and >= 0)
         {
@@ -242,6 +259,29 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
 
     /// <summary>Asks for a knob to be turned.</summary>
     public void Turn(ShipId ship, Knob knob, int position) => _turn.Send(new TurnKnob(ship, knob.Place, position));
+
+    // From where it is, or is about to be.
+    private void Scroll(DisplayState state, in ScrollArea list, float by)
+    {
+        int at = ships.Find(drawn, state.Name);
+        if (at < 0 || state.Page is not { } page)
+        {
+            return;
+        }
+        ForgetWhatArrived();
+        float from = ships.Of(drawn)[at].ScrollOf(page, list.List);
+        foreach ((int display, string name, float asked) in _scrolled)
+        {
+            from = display == at && name == list.List ? asked : from;
+        }
+        from = Math.Clamp(from, 0, list.Most);
+        float to = Math.Clamp(from + by, 0, list.Most);
+        if (to != from)
+        {
+            _scrolled.Add((at, list.List, to));
+            _scroll.Send(ShipDisplays.Ask(drawn, at, page, list.List, to));
+        }
+    }
 
     private void Ask(ShipId ship, int display, int page)
     {
@@ -269,6 +309,7 @@ internal sealed partial class DisplayBoard(IEnumerable<DisplayState> displays, S
         if (_askedAt != _commands.Deliveries)
         {
             _asked.Clear();
+            _scrolled.Clear();
             _askedAt = _commands.Deliveries;
         }
     }

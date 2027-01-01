@@ -44,7 +44,7 @@ internal sealed unsafe class ClientSession
         {
             string name = Encoding.UTF8.GetString(displays[i].Name, displays[i].NameLength);
             int place = sim.Bus.Client.Displays.Find(ship, name);
-            states.Add(new DisplayState(name, displays[i].Width, displays[i].Height, place < 0 ? null : sim.Bus.Client.Displays.Of(ship)[place]));
+            states.Add(new DisplayState(name, displays[i].Width, displays[i].Height, place < 0 ? null : sim.Bus.Client.Displays.Of(ship)[place], displays[i].Scale));
         }
 
         var board = new DisplayBoard(states, ship, sim.Bus.Client.Displays, commands);
@@ -109,7 +109,7 @@ internal sealed unsafe class ClientSession
         _actions.Take(input->Actions, input->ActionCount);
         var player = new PlayerInput(new PlayerId(input->Player), new ShipId(input->Ship), input->InSeat);
         _commands.LocalPlayer = player.Player;
-        _board.Point(input->Pointed, input->PointedX, input->PointedY, input->Presses > 0);
+        _board.Point(input->Pointed, input->PointedX, input->PointedY, input->Presses > 0, input->Scroll);
         foreach ((ModContext mod, IClientMod instance) in _halves)
         {
             try

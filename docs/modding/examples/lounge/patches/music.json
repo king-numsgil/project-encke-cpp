@@ -1,0 +1,11 @@
+// What plays in the lounge: a knob for the Vera Rubin, which the page has buttons for.
+{
+    "target": "base:ships/vera_rubin.json",
+    "changes": [
+        {
+            "op": "add",
+            "path": "/knobs/lounge_music",
+            "value": { "label": "Music", "positions": ["Off", "Jazz", "Whales"], "start": "Off" }
+        }
+    ]
+}

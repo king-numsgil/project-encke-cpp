@@ -14,7 +14,7 @@ namespace encke
 
 namespace encke::paint
 {
-    class Font;
+    class Fonts;
     class Painter;
 
     // Draws a Painter's shapes: one instanced draw a batch, and the whole of
@@ -38,8 +38,8 @@ namespace encke::paint
         void shutdown();
 
         // Outside any rendering scope: uploads the shapes into `slot`, whose
-        // last frame has retired, and the font's new letters.
-        void prepare(Painter const& painter, Font& font, VkCommandBuffer command, u32 slot);
+        // last frame has retired, and the fonts' new letters.
+        void prepare(Painter const& painter, Fonts& fonts, VkCommandBuffer command, u32 slot);
 
         // Inside the rendering scope: draws what was last prepared.
         void record(Painter const& painter, VkCommandBuffer command);
@@ -52,7 +52,7 @@ namespace encke::paint
             bool   ready = false;
         };
 
-        bool upload(Font& font, VkCommandBuffer command, Slot& slot);
+        bool upload(Fonts& fonts, VkCommandBuffer command, Slot& slot);
 
         VulkanAllocator const* allocator_ = nullptr;
         VulkanDevice const*    device_    = nullptr;

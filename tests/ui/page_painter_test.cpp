@@ -44,7 +44,7 @@ namespace encke::instruments
         class Painter
         {
         public:
-            Painter() { REQUIRE(font_.init(asset_directory() / "fonts" / "ProggyForever-Regular.ttf")); }
+            Painter() { REQUIRE(fonts_.init(asset_directory() / "fonts" / "ProggyForever-Regular.ttf")); }
 
             void paint(Region const& region, span<DrawCommand const> commands, char const* text = "",
                        span<u32 const> images = {})
@@ -87,10 +87,10 @@ namespace encke::instruments
             }
 
         private:
-            paint::Font font_;
+            paint::Fonts fonts_;
 
         public:
-            paint::Painter painter{font_};
+            paint::Painter painter{fonts_};
         };
 
         // Twice a page's units, away from the corner.

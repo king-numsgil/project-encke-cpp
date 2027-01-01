@@ -138,6 +138,8 @@ whatever there is of ships, commands and displays.
   the engine draws. Pages are registered during that call and fixed after it, so
   stepping through them goes the same way on every run. Then every ship's displays
   are checked: one that starts with a page no mod has stops the game.
+- Fonts are opened during that call, through `EngineApi.add_font`, by the `mods::Fonts` that
+  `ModHost::set_fonts` was given, which `Game` has. They outlive the game that asked for them.
 - Pictures for pages are named during that call too, through `EngineApi.add_image`, and the
   engine loads them (`docs/instruments.md`). Another game starts its own list, over the
   textures that are loaded already.

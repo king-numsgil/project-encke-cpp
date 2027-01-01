@@ -431,7 +431,7 @@ public sealed class ShipbuildingTests : IDisposable
             new(default, radius, gravity, new Vec3(1, 1, 1), 1, 0, 64, null, orbit);
         var place = new Vec3(1.0 / 3, 7e6, 0.1);
 
-        var ship = new ShipDocument(2, "base", 1, true, "base:earth", place, Quat.Identity, default, default, [], [], [], []);
+        var ship = new ShipDocument(2, "base", 1, true, "base:earth", place, Quat.Identity, default, default, [], [], [], [], []);
         var save = new SaveDocument(SaveJson.Format, "test", DateTime.UtcNow, "space", 9, 1e6, [], 6, [ship], []);
         ShipState Loaded(string body)
         {

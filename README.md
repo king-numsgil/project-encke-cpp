@@ -302,7 +302,9 @@ its own licence, listed in `assets/textures/CREDITS.md` and
 [ambientCG](https://ambientcg.com/). The DamagedHelmet, from the Khronos glTF
 sample models, is **CC-BY-NC-4.0**, so it must not be used commercially. The displays'
 font, [ProggyForever](https://github.com/ocornut/proggyforever), is MIT; its licence is beside
-it in `assets/fonts/`.
+it in `assets/fonts/`. [Sora](https://github.com/sora-xor/sora-font), the ship's own typeface, in
+`mods/base/fonts/`, is under the SIL Open Font License, which is beside it. The files there have its
+Latin letters alone.
 
 The forked ImGui Vulkan backend in `src/ui/imgui_vulkan.*` keeps ImGui's MIT
 notice. Dependencies keep their own licences, and since they link statically, a

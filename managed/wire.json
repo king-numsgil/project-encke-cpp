@@ -76,7 +76,8 @@
                 { "name": "name", "type": "utf8 const*", "doc": "Its ShipDisplay's, such as pilot_mfd_centre. Not terminated; read during the call." },
                 { "name": "name_length", "type": "i32", "doc": "In bytes." },
                 { "name": "width", "type": "f32", "doc": "In a display's units, of which it is 512 high whatever its resolution." },
-                { "name": "height", "type": "f32", "doc": "In the same units: 512." }
+                { "name": "height", "type": "f32", "doc": "In the same units: 512." },
+                { "name": "scale", "type": "f32", "doc": "Texels to a unit, for how wide its text comes out." }
             ]
         },
         {
@@ -432,7 +433,8 @@
                 { "name": "pointed", "type": "i32", "doc": "The display they point at, by its place among client_start's, or -1." },
                 { "name": "pointed_x", "type": "f32", "doc": "Where on it, in its units." },
                 { "name": "pointed_y", "type": "f32", "doc": "See pointed_x." },
-                { "name": "presses", "type": "u32", "doc": "How often they pressed there since the last frame." }
+                { "name": "presses", "type": "u32", "doc": "How often they pressed there since the last frame." },
+                { "name": "scroll", "type": "f32", "doc": "How far they scrolled there since the last frame, in notches of a wheel, + up." }
             ]
         },
         {
@@ -453,7 +455,8 @@
                 { "name": "text_length", "type": "i32", "doc": "In bytes." },
                 { "name": "colour_to", "type": "u32", "doc": "Where a rectangle's gradient ends, colour being where it starts. The same as colour for a plain one." },
                 { "name": "radius", "type": "f32", "doc": "Of the corners of a rectangle, an outline or an image." },
-                { "name": "image", "type": "i32", "doc": "Which picture, as add_image numbered it." }
+                { "name": "image", "type": "i32", "doc": "Which picture, as add_image numbered it." },
+                { "name": "font", "type": "i32", "doc": "What text is written in, as add_font numbered it, or 0 for the displays' own." }
             ]
         },
         {
@@ -550,6 +553,24 @@
                     "parameters": [
                         { "name": "file", "type": "utf8 const*" },
                         { "name": "length", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "add_font",
+                    "doc": "Opens a TrueType or OpenType font for pages to write in. Returns its number, from 1 and the same for the same file, or -1 if it does not open, which is logged.",
+                    "returns": "i32",
+                    "parameters": [
+                        { "name": "file", "type": "utf8 const*" },
+                        { "name": "length", "type": "i32" }
+                    ]
+                },
+                {
+                    "name": "font_step",
+                    "doc": "How far a character moves the pen, over the height of the line, before it is rounded to whole texels. 0 for a font that is not there.",
+                    "returns": "f32",
+                    "parameters": [
+                        { "name": "font", "type": "i32" },
+                        { "name": "character", "type": "u32" }
                     ]
                 }
             ]

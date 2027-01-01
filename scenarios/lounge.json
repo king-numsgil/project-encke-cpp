@@ -1,0 +1,28 @@
+// A page that lays itself out, in the game's own typeface, on the guide's example,
+// docs/modding/examples/lounge: the same page on a wide display and a narrow one, a button
+// that is on, and its list scrolled down by the wheel, on the one display alone.
+{
+    "settings": { "scene": "space", "mods": "game", "movement": "seat", "stats": false, "frame_limit": false },
+    "steps": [
+        { "op": "settle" },
+        { "op": "knob", "knob": "battery", "to": "ON" },
+        { "op": "knob", "knob": "bank_1", "to": "COOL" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "bank_1", "to": "A" },
+        { "op": "knob", "knob": "avionics_1", "to": "A" },
+        { "op": "wait", "frames": 780 },
+        { "op": "knob", "knob": "pilot_mfd_power", "to": "ON" },
+        { "op": "knob", "knob": "lounge_music", "to": "Jazz" },
+        { "op": "page", "display": "pilot_mfd_centre", "page": "lounge:wall" },
+        { "op": "page", "display": "pilot_mfd_right", "page": "lounge:wall" },
+        { "op": "settle" },
+        { "op": "look", "left": 0, "up": -30 },
+        { "op": "action", "action": "zoom", "frames": 20, "hold": true },
+        { "op": "capture", "file": "wide.png" },
+        { "op": "action", "action": "scroll", "value": [-1, 0, 0],"frames": 4 },
+        { "op": "wait", "frames": 3 },
+        { "op": "capture", "file": "scrolled.png" },
+        { "op": "look", "left": -18, "up": -30 },
+        { "op": "capture", "file": "narrow.png" }
+    ]
+}

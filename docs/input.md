@@ -201,8 +201,8 @@ never devices; everything an action is bound to is data.
   always on; `debug` (the other F-keys, T, 1 to 6), off under a scenario;
   `on_foot` and `jetpack`, while the mouse is held; in the pilot's seat,
   `seat`, the pilot's head, while it is held, and `ship`, the ship's
-  controls, held or not, with the left button's `press` among them, which must work
-  with the cursor free (`docs/instruments.md`). An action bound in both, as `look` may be, takes
+  controls, held or not, with the left button's `press` and the wheel's `scroll` among them,
+  which must work with the cursor free (`docs/instruments.md`). An action bound in both, as `look` may be, takes
   the sum. Contexts change for the
   next frame's update.
 - **Focus**: losing it releases every button, key and hat (SDL drops

@@ -59,6 +59,23 @@ internal static unsafe class Engine
         }
     }
 
+    /// <summary>Opens a font, and says which number it goes by, or -1 if it does not open.</summary>
+    public static int AddFont(string file)
+    {
+        if (s_api.AddFont == null)
+        {
+            return 0;
+        }
+        byte[] text = Encoding.UTF8.GetBytes(file);
+        fixed (byte* start = text)
+        {
+            return s_api.AddFont(start, text.Length);
+        }
+    }
+
+    /// <summary>How far a character moves the pen, over the height of its line. Without an engine, half of it.</summary>
+    public static float FontStep(int font, uint character) => s_api.FontStep != null ? s_api.FontStep(font, character) : 0.5f;
+
     /// <summary>
     /// Logs why the game is about to stop, whole, and hands it to the engine
     /// for the crash report.

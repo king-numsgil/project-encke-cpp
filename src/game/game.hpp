@@ -1,7 +1,7 @@
 #pragma once
 
 #include "assets/asset_manager.hpp"
-#include "mods/wire.generated.hpp"
+#include "mods/mod_host.hpp"
 #include "physics/physics_world.hpp"
 #include "platform/worker_pool.hpp"
 #include "render/pointing.hpp"
@@ -9,6 +9,7 @@
 #include "render/scene_kind.hpp"
 #include "terrain/octree.hpp"
 #include "ui/instruments/pages.hpp"
+#include "ui/paint/font.hpp"
 
 namespace encke
 {
@@ -16,12 +17,6 @@ namespace encke
     {
         class InputSystem;
         struct InputMap;
-    }
-
-    namespace mods
-    {
-        class ModHost;
-        enum class SaveResult;
     }
 
     // The game without a window: the scene, its assets, the ground, the
@@ -61,6 +56,7 @@ namespace encke
 
         // Only after config::load(), from which the terrain is made.
         Game();
+        ~Game();
 
         Game(Game const&)            = delete;
         Game& operator=(Game const&) = delete;
@@ -73,8 +69,9 @@ namespace encke
         // ModHost::fault() has the exception.
         void attach(mods::ModHost& mods, function<void()> on_fault);
 
-        // Builds the scene and starts the threads. Then start().
-        void init(Setup const& setup);
+        // Builds the scene and starts the threads. Then start(). False, with a
+        // line in the log, without the displays' font.
+        bool init(Setup const& setup);
 
         // Whether that has happened. Nothing moves the ships any more, and the
         // run is to end.
@@ -106,8 +103,9 @@ namespace encke
         struct Player
         {
             bool              in_seat = false;
-            optional<Pointed> pointed;       // a display of theirs, and where
-            u32               presses = 0;   // of it
+            optional<Pointed> pointed;          // a display of theirs, and where
+            u32               presses = 0;      // of it
+            f32               scroll  = 0.0f;   // over it, wheel notches, + up
         };
 
         // This frame's actions and that player to the mods' client halves,
@@ -145,6 +143,10 @@ namespace encke
 
         instruments::Pages pages;
 
+        // What the pages write in, and measure by, whether or not they are
+        // painted. A font stays once a game has asked for it.
+        paint::Fonts fonts;
+
         // The pictures that the pages draw, by their numbers there
         // (DrawCommand::image). This game's alone.
         vector<TextureHandle> page_images;
@@ -164,6 +166,20 @@ namespace encke
         // Stops if the scene found a mistake in what the mods gave it
         // (Scene::mistake). Whether it did.
         bool stop_for_mistake();
+
+        // `fonts`, as the mods reach them.
+        class ModFonts final : public mods::Fonts
+        {
+        public:
+            explicit ModFonts(paint::Fonts& fonts) : fonts_{fonts} {}
+
+            i32 add(string_view file) override;
+            f32 step(i32 font, u32 character) override;
+
+        private:
+            paint::Fonts& fonts_;
+        };
+        ModFonts mod_fonts_{fonts};
 
         mods::ModHost*   mods_ = nullptr;
         Setup            setup_;

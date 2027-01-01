@@ -70,7 +70,7 @@ namespace encke::paint
             .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
             .name   = "letters",
         };
-        if (!letters_.init(allocator, device, image, VkExtent2D{Font::kImageSize, Font::kImageSize}))
+        if (!letters_.init(allocator, device, image, VkExtent2D{Fonts::kImageSize, Fonts::kImageSize}))
         {
             return false;
         }
@@ -134,9 +134,9 @@ namespace encke::paint
         return push_.ui_texture != BindlessSet::kInvalid;
     }
 
-    bool PaintVulkan::upload(Font& font, VkCommandBuffer command, Slot& slot)
+    bool PaintVulkan::upload(Fonts& fonts, VkCommandBuffer command, Slot& slot)
     {
-        Font::Area const area = font.take_changed();
+        Fonts::Area const area = fonts.take_changed();
         if (area.width == 0)
         {
             return filled_;
@@ -146,10 +146,10 @@ namespace encke::paint
             return false;
         }
         auto* const     to   = static_cast<u8*>(slot.letters.mapped());
-        u8 const* const from = font.image().data() + size_t{area.y} * Font::kImageSize + area.x;
+        u8 const* const from = fonts.image().data() + size_t{area.y} * Fonts::kImageSize + area.x;
         for (size_t row = 0; row < area.height; ++row)
         {
-            std::memcpy(to + row * area.width, from + row * Font::kImageSize, area.width);
+            std::memcpy(to + row * area.width, from + row * Fonts::kImageSize, area.width);
         }
 
         // The frame before may still read the image: the first scope reaches
@@ -182,11 +182,11 @@ namespace encke::paint
         return true;
     }
 
-    void PaintVulkan::prepare(Painter const& painter, Font& font, VkCommandBuffer command, u32 slot_index)
+    void PaintVulkan::prepare(Painter const& painter, Fonts& fonts, VkCommandBuffer command, u32 slot_index)
     {
         slot_      = slot_index;
         Slot& slot = *slots_[slot_index];
-        slot.ready = upload(font, command, slot);
+        slot.ready = upload(fonts, command, slot);
 
         span<Shape const> const shapes = painter.shapes();
         slot.ready = slot.ready && !shapes.empty() &&

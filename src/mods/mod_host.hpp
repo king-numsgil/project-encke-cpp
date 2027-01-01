@@ -33,6 +33,17 @@ namespace encke::mods
         virtual bool on_ground(wire::GroundPose& pose) = 0;
     };
 
+    // What the mods write with and measure text by, as EngineApi's add_font and
+    // font_step.
+    class Fonts
+    {
+    public:
+        virtual ~Fonts() = default;
+
+        virtual i32 add(string_view file)           = 0;
+        virtual f32 step(i32 font, u32 character) = 0;
+    };
+
     // One file of a universe that was saved, as SaveInfo.
     struct Save
     {
@@ -85,6 +96,10 @@ namespace encke::mods
         // DrawCommand's image is the place in there.
         bool start_sim(string_view scene, World* world) const;
         bool start_client(u32 ship, span<wire::DisplayInfo const> displays, vector<string>* images = nullptr) const;
+
+        // Where fonts come from, from before start_client() until the last
+        // draw_client(), and null from when they are gone.
+        static void set_fonts(Fonts* fonts);
 
         // Which folder the universes are in, before any of the calls below.
         void set_saves(std::filesystem::path const& directory) const;

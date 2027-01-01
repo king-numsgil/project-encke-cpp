@@ -7,7 +7,7 @@
 namespace encke::mods::wire
 {
     // A hash of everything below but its comments: two builds with the same one agree on it all.
-    inline constexpr u64 kVersion = 0x4b2e17dacb0b63eb;
+    inline constexpr u64 kVersion = 0x9ac294cc0be55489;
 
     struct BootstrapArguments;
     struct DisplayInfo;
@@ -125,12 +125,15 @@ namespace encke::mods::wire
         f32 width;
         // In the same units: 512.
         f32 height;
+        // Texels to a unit, for how wide its text comes out.
+        f32 scale;
     };
     static_assert(sizeof(DisplayInfo) == 24);
     static_assert(offsetof(DisplayInfo, name) == 0);
     static_assert(offsetof(DisplayInfo, name_length) == 8);
     static_assert(offsetof(DisplayInfo, width) == 12);
     static_assert(offsetof(DisplayInfo, height) == 16);
+    static_assert(offsetof(DisplayInfo, scale) == 20);
 
     // A star to put in the world: light, and nothing drawn.
     struct StarSpawn
@@ -939,8 +942,10 @@ namespace encke::mods::wire
         f32 pointed_y;
         // How often they pressed there since the last frame.
         u32 presses;
+        // How far they scrolled there since the last frame, in notches of a wheel, + up.
+        f32 scroll;
     };
-    static_assert(sizeof(ClientInput) == 40);
+    static_assert(sizeof(ClientInput) == 48);
     static_assert(offsetof(ClientInput, actions) == 0);
     static_assert(offsetof(ClientInput, action_count) == 8);
     static_assert(offsetof(ClientInput, player) == 12);
@@ -950,6 +955,7 @@ namespace encke::mods::wire
     static_assert(offsetof(ClientInput, pointed_x) == 28);
     static_assert(offsetof(ClientInput, pointed_y) == 32);
     static_assert(offsetof(ClientInput, presses) == 36);
+    static_assert(offsetof(ClientInput, scroll) == 40);
 
     // One shape or line of text on a display. Lengths and positions are in the display's units, x
     // to the right and y down from its top left.
@@ -986,8 +992,10 @@ namespace encke::mods::wire
         f32 radius;
         // Which picture, as add_image numbered it.
         i32 image;
+        // What text is written in, as add_font numbered it, or 0 for the displays' own.
+        i32 font;
     };
-    static_assert(sizeof(DrawCommand) == 60);
+    static_assert(sizeof(DrawCommand) == 64);
     static_assert(offsetof(DrawCommand, kind) == 0);
     static_assert(offsetof(DrawCommand, colour) == 4);
     static_assert(offsetof(DrawCommand, x0) == 8);
@@ -1003,6 +1011,7 @@ namespace encke::mods::wire
     static_assert(offsetof(DrawCommand, colour_to) == 48);
     static_assert(offsetof(DrawCommand, radius) == 52);
     static_assert(offsetof(DrawCommand, image) == 56);
+    static_assert(offsetof(DrawCommand, font) == 60);
 
     // What to draw on a display for one frame, filled in by .NET.
     struct DisplayFrame
@@ -1095,8 +1104,14 @@ namespace encke::mods::wire
         // Has a picture loaded for pages to draw, a PNG or JPG that is there. Only during
         // client_start. Returns its number for DrawCommand, from 0 in each game.
         i32 (*add_image)(char const* file, i32 length) noexcept;
+        // Opens a TrueType or OpenType font for pages to write in. Returns its number, from 1 and
+        // the same for the same file, or -1 if it does not open, which is logged.
+        i32 (*add_font)(char const* file, i32 length) noexcept;
+        // How far a character moves the pen, over the height of the line, before it is rounded to
+        // whole texels. 0 for a font that is not there.
+        f32 (*font_step)(i32 font, u32 character) noexcept;
     };
-    static_assert(sizeof(EngineApi) == 56);
+    static_assert(sizeof(EngineApi) == 72);
     static_assert(offsetof(EngineApi, log) == 0);
     static_assert(offsetof(EngineApi, fault) == 8);
     static_assert(offsetof(EngineApi, add_star) == 16);
@@ -1104,6 +1119,8 @@ namespace encke::mods::wire
     static_assert(offsetof(EngineApi, add_ship) == 32);
     static_assert(offsetof(EngineApi, on_ground) == 40);
     static_assert(offsetof(EngineApi, add_image) == 48);
+    static_assert(offsetof(EngineApi, add_font) == 56);
+    static_assert(offsetof(EngineApi, font_step) == 64);
 
     // What the engine may call in .NET, from the main thread.
     struct ManagedApi

@@ -34,8 +34,8 @@ namespace encke
     {
     public:
         // In the game's space scene, or another of mods/base/scenes that is in
-        // space.
-        explicit PlayedGame(optional<string> const& scene = nullopt);
+        // space, and with the guides' examples beside the game or without.
+        explicit PlayedGame(optional<string> const& scene = nullopt, bool examples = false);
         ~PlayedGame();
 
         PlayedGame(PlayedGame const&)            = delete;
@@ -59,6 +59,9 @@ namespace encke
         // The pilot looks there, degrees left and up of straight ahead, and
         // presses what is in the middle of their view.
         void touch(f64 left, f64 up);
+
+        // Looks there and turns the wheel, in notches, + up.
+        void scroll(f64 left, f64 up, f32 notches);
 
         void show(string_view display, string_view page);
 

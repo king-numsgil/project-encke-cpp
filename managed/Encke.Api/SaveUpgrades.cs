@@ -85,4 +85,17 @@ internal static class SaveUpgrades
             ship.Remove("near");
         }
     }
+
+    /// <summary>From 3 to 4. Pages had no lists to scroll, so every one is at its top.</summary>
+    /// <param name="save">The file.</param>
+    public static void WithLists(JsonObject save)
+    {
+        foreach (JsonNode? node in save["ships"] as JsonArray ?? [])
+        {
+            if (node is JsonObject ship)
+            {
+                ship["scrolls"] = new JsonObject();
+            }
+        }
+    }
 }

@@ -2,7 +2,6 @@
 
 #include "ui/instruments/instruments.hpp"
 
-#include "platform/paths.hpp"
 #include "render/scene.hpp"
 #include "ui/instruments/dome_hud.hpp"
 #include "ui/instruments/page_painter.hpp"
@@ -15,10 +14,11 @@ namespace encke::instruments
     }
 
     bool Instruments::init(VulkanAllocator const& allocator, VulkanDevice const& device, BindlessSet& bindless,
-                           u32 frames_in_flight)
+                           paint::Fonts& fonts, u32 frames_in_flight)
     {
-        return font_.init(asset_directory() / "fonts" / "ProggyForever-Regular.ttf") &&
-               renderer_.init(allocator, device, bindless, kAtlasFormat, VkExtent2D{kAtlasWidth, kAtlasHeight},
+        fonts_   = &fonts;
+        painter_ = paint::Painter{fonts};
+        return renderer_.init(allocator, device, bindless, kAtlasFormat, VkExtent2D{kAtlasWidth, kAtlasHeight},
                               frames_in_flight);
     }
 
@@ -36,7 +36,7 @@ namespace encke::instruments
 
     void Instruments::prepare(VkCommandBuffer command, u32 slot)
     {
-        renderer_.prepare(painter_, font_, command, slot);
+        renderer_.prepare(painter_, *fonts_, command, slot);
     }
 
     void Instruments::record(VkCommandBuffer command)
@@ -48,6 +48,5 @@ namespace encke::instruments
     {
         renderer_.shutdown();
         painter_.clear();
-        font_.shutdown();
     }
 }

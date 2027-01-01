@@ -39,12 +39,13 @@ namespace encke::instruments
 
         void paint_text(paint::Painter& painter, f32vec2 at, f32 height, DrawCommand const& command, string_view text)
         {
+            u32 const font = static_cast<u32>(std::max(command.font, 0));
             if (command.align != TextAlign::Left)
             {
-                f32 const width = painter.text_width(height, text);
+                f32 const width = painter.text_width(height, text, font);
                 at.x -= command.align == TextAlign::Right ? width : 0.5f * width;
             }
-            painter.text(at, height, command.colour, text);
+            painter.text(at, height, command.colour, text, font);
         }
     }
 

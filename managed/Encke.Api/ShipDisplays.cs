@@ -70,9 +70,66 @@ internal sealed class ShipDisplay(
             changes?.Add(new ShipUpdate(ship, UpdateKind.Page, place, Page: page));
         }
     }
+
+    /// <summary>
+    /// How many lists it remembers the places of. Names come by commands, and anybody could
+    /// make up more.
+    /// </summary>
+    public const int MostScrolls = 32;
+
+    // The one that was scrolled last is last.
+    private readonly List<ListScroll> _scrolls = [];
+
+    /// <summary>Where the lists are that have been scrolled, on every page of it. The others are at their top.</summary>
+    public IReadOnlyList<ListScroll> Scrolls => _scrolls;
+
+    /// <summary>How far down a list is, in the display's units.</summary>
+    public float ScrollOf(string? page, string list) => Find(page, list) is var at and >= 0 ? _scrolls[at].To : 0;
+
+    /// <summary>Scrolls a list, which need not be there: only a page being drawn knows its lists.</summary>
+    public void Scroll(string page, string list, float to)
+    {
+        int at = Find(page, list);
+        if (at >= 0 ? _scrolls[at].To == to : to == 0)
+        {
+            return;
+        }
+        if (at >= 0)
+        {
+            _scrolls.RemoveAt(at);
+        }
+        if (to != 0)
+        {
+            if (_scrolls.Count == MostScrolls)
+            {
+                _scrolls.RemoveAt(0);
+            }
+            _scrolls.Add(new ListScroll(page, list, to));
+        }
+        changes?.Add(new ShipUpdate(ship, UpdateKind.Scroll, place, to, page, list));
+    }
+
+    // A loop, since a lambda would be garbage every frame.
+    private int Find(string? page, string list)
+    {
+        for (int i = 0; i < _scrolls.Count; ++i)
+        {
+            if (_scrolls[i].Page == page && _scrolls[i].List == list)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
 }
 
-/// <summary>A page's full name inside a command, which can hold no string.</summary>
+/// <summary>How far a list on a page of a display has been scrolled.</summary>
+/// <param name="Page">The page's full name.</param>
+/// <param name="List">The list's name on it.</param>
+/// <param name="To">How far down, in the display's units.</param>
+internal readonly record struct ListScroll(string Page, string List, float To);
+
+/// <summary>A page's full name, or a list's, inside a command, which can hold no string.</summary>
 [InlineArray(MostBytes)]
 internal struct PageNameBytes
 {
@@ -90,6 +147,18 @@ internal struct ShowPage
     public PageNameBytes Name;
 }
 
+/// <summary>To scroll a list on the page that a display shows.</summary>
+internal struct ScrollList
+{
+    public ShipId Ship;
+    public int Display;
+    public int PageLength;
+    public int ListLength;
+    public PageNameBytes Page;
+    public PageNameBytes List;
+    public float To;
+}
+
 /// <summary>
 /// The displays of every ship and what they show, at one end of the
 /// <see cref="ShipBus"/>. The simulation decides it, so everyone aboard sees the same
@@ -101,6 +170,7 @@ internal sealed class ShipDisplays(List<ShipUpdate>? changes = null)
     // The engine's own id, which no mod can have.
     private const string Owner = "encke";
     private const string Command = "show_page";
+    private const string ScrollCommand = "scroll_list";
 
     private readonly SortedDictionary<ShipId, ShipDisplay[]> _ships =
         new(Comparer<ShipId>.Create((a, b) => a.Value.CompareTo(b.Value)));
@@ -141,11 +211,18 @@ internal sealed class ShipDisplays(List<ShipUpdate>? changes = null)
         return -1;
     }
 
-    /// <summary>Takes the command from now on. Before the queue is sealed.</summary>
-    public void Listen(CommandQueue queue) => queue.Add(new CommandChannel<ShowPage>(Owner, Command, Show));
+    /// <summary>Takes the commands from now on. Before the queue is sealed.</summary>
+    public void Listen(CommandQueue queue)
+    {
+        queue.Add(new CommandChannel<ShowPage>(Owner, Command, Show));
+        queue.Add(new CommandChannel<ScrollList>(Owner, ScrollCommand, Scroll));
+    }
 
-    /// <summary>What sends it.</summary>
+    /// <summary>What asks for a page.</summary>
     public static CommandSender<ShowPage> Sender(CommandQueue queue) => new(queue, queue.Find<ShowPage>(Owner, Command));
+
+    /// <summary>What scrolls a list.</summary>
+    public static CommandSender<ScrollList> Scroller(CommandQueue queue) => new(queue, queue.Find<ScrollList>(Owner, ScrollCommand));
 
     /// <summary>The command for a page whose name fits, which <see cref="DisplayBoard.Register"/> sees to.</summary>
     public static ShowPage Ask(ShipId ship, int display, string page)
@@ -166,5 +243,32 @@ internal sealed class ShipDisplays(List<ShipUpdate>? changes = null)
         }
         ReadOnlySpan<byte> name = command.Name;
         displays[command.Display].Show(Encoding.UTF8.GetString(name[..command.Length]));
+    }
+
+    /// <summary>The command for a list whose name fits, which <see cref="DisplayLayout.Scroll"/> sees to.</summary>
+    public static ScrollList Ask(ShipId ship, int display, string page, string list, float to)
+    {
+        var command = new ScrollList { Ship = ship, Display = display, To = to };
+        command.PageLength = Encoding.UTF8.GetBytes(page, command.Page);
+        command.ListLength = Encoding.UTF8.GetBytes(list, command.List);
+        return command;
+    }
+
+    private void Scroll(PlayerId from, in ScrollList command)
+    {
+        ReadOnlySpan<ShipDisplay> displays = Of(command.Ship);
+        if (command.Display < 0 || command.Display >= displays.Length || !(command.To is >= 0 and < float.PositiveInfinity)
+            || command.PageLength is < 1 or > PageNameBytes.MostBytes || command.ListLength is < 1 or > PageNameBytes.MostBytes)
+        {
+            return;
+        }
+        // Another page may have come up since it was sent, and that one has lists of its own.
+        ShipDisplay display = displays[command.Display];
+        ReadOnlySpan<byte> page = command.Page;
+        ReadOnlySpan<byte> list = command.List;
+        if (display.Page is { } shown && Encoding.UTF8.GetString(page[..command.PageLength]) == shown)
+        {
+            display.Scroll(shown, Encoding.UTF8.GetString(list[..command.ListLength]), command.To);
+        }
     }
 }

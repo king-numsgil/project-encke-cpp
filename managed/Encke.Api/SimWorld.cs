@@ -294,6 +294,20 @@ public sealed unsafe class SimWorld
             }
             display.Show(page);
         }
+        foreach ((string name, List<ListScroll> lists) in from.Scrolls)
+        {
+            // A display that is gone has been told of. A page that is may come back with its mod.
+            if (Bus.Sim.Displays.Find(saved.Id, name) is var place and >= 0)
+            {
+                foreach (ListScroll list in lists)
+                {
+                    if (list.To is >= 0 and < float.PositiveInfinity)
+                    {
+                        Bus.Sim.Displays.Of(saved.Id)[place].Scroll(list.Page, list.List, list.To);
+                    }
+                }
+            }
+        }
         if (dropped.Count > 0)
         {
             Engine.Log(LogLevel.Warn, "saves: ", $"{saved.Id} no longer has {string.Join(", ", dropped)}");

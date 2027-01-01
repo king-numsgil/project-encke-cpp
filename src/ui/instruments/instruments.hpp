@@ -22,8 +22,9 @@ namespace encke::instruments
         Instruments(Instruments&&)                 = delete;
         Instruments& operator=(Instruments&&)      = delete;
 
+        // `fonts` need not have any yet, and outlives the last prepare().
         bool init(VulkanAllocator const& allocator, VulkanDevice const& device, BindlessSet& bindless,
-                  u32 frames_in_flight);
+                  paint::Fonts& fonts, u32 frames_in_flight);
 
         // The device must be idle.
         void shutdown();
@@ -37,8 +38,8 @@ namespace encke::instruments
         void record(VkCommandBuffer command) override;
 
     private:
-        paint::Font        font_;
-        paint::Painter     painter_{font_};
+        paint::Fonts*      fonts_ = nullptr;
+        paint::Painter     painter_;
         paint::PaintVulkan renderer_;
     };
 }

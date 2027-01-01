@@ -20,6 +20,8 @@ Start here:
 10. [Keeping state in a save](saves.md): what is saved without you, and saving the rest.
 11. [Planets, moons and the way between them](bodies.md): adding a moon, where it is, and
     when a ship gets there.
+12. [Pages that lay themselves out](layout.md): rows, wrapped text, buttons, lists that scroll,
+    and fonts.
 
 The mods these pages build are in [`examples/`](examples/), and are compiled and
 loaded by Encke's own tests.

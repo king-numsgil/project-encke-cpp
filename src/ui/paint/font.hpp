@@ -8,15 +8,15 @@ struct TTF_Font;
 
 namespace encke::paint
 {
-    // A font's letters as coverage, in one image that they are drawn from, each
-    // at each height it is wanted in and put there when first asked for. SDL_ttf
-    // makes them. Nothing here needs a GPU: what changed in the image since it
-    // was last uploaded is in `changed`.
+    // The letters of some fonts as coverage, in one image that they are drawn
+    // from, each at each height it is wanted in and put there when first asked
+    // for. SDL_ttf makes them. Nothing here needs a GPU: what changed in the
+    // image since it was last uploaded is in `changed`.
     //
     // A text's height is its line's, from the top of the tallest letter to the
     // bottom of the lowest, and a letter's step is a whole number of texels, so
     // that every letter lies on texels and is as sharp as it can be.
-    class Font
+    class Fonts
     {
     public:
         // Texels on a side.
@@ -45,23 +45,40 @@ namespace encke::paint
             u32 height = 0;
         };
 
-        Font() = default;
-        ~Font();
+        // How a font's letters are fitted to their line, for one whose own
+        // measures look wrong: this much larger, and lower by this much of it.
+        struct Fit
+        {
+            f32 larger = 1.0f;
+            f32 lower  = 0.0f;
+        };
 
-        Font(Font const&)            = delete;
-        Font& operator=(Font const&) = delete;
-        Font(Font&&)                 = delete;
-        Font& operator=(Font&&)      = delete;
+        Fonts() = default;
+        ~Fonts();
 
-        // False, with a line in the log, if there is no such font.
-        bool init(std::filesystem::path const& file);
+        Fonts(Fonts const&)            = delete;
+        Fonts& operator=(Fonts const&) = delete;
+        Fonts(Fonts&&)                 = delete;
+        Fonts& operator=(Fonts&&)      = delete;
+
+        // With the font that is number 0, ProggyForever, which the displays write
+        // in unless told otherwise. False, with a line in the log, without it.
+        bool init(std::filesystem::path const& first);
         void shutdown();
 
-        // A character the font lacks is its question mark. `height` is rounded.
-        Letter const& letter(u32 character, f32 height);
+        // Another, by its number: the one it has already, for a file that was
+        // added before. Nullopt, with a line in the log, if it does not open.
+        optional<u32> add(std::filesystem::path const& file, Fit const& fit);
+
+        // A character the font lacks is its question mark, and a font that is not
+        // there has no letters. `height` is rounded.
+        Letter const& letter(u32 character, f32 height, u32 font = 0);
+
+        // A letter's step over the height of its line, before it is rounded.
+        f32 step(u32 character, u32 font = 0);
 
         // How wide a line of UTF-8 is, texels.
-        f32 width(string_view text, f32 height);
+        f32 width(string_view text, f32 height, u32 font = 0);
 
         // The image, a byte a texel, in rows of kImageSize, and the part of it
         // that is new since the last time this was asked.
@@ -69,25 +86,32 @@ namespace encke::paint
         Area           take_changed();
 
     private:
-        Letter make(u32 character, u32 height);
+        struct Face
+        {
+            std::filesystem::path file;
+            TTF_Font*             font = nullptr;
+
+            // Its own measures, per height of a line: what size it is set at, how
+            // far down the baseline is, and how much further the fit has it.
+            f32 size     = 0.0f;
+            f32 baseline = 0.0f;
+            f32 lower    = 0.0f;
+
+            // Each character's step, as step().
+            std::unordered_map<u32, f32> steps;
+        };
+
+        Letter make(Face& face, u32 character, u32 height);
 
         // Finds room in the image for a letter of its size. False once it is
         // full, and the letter is then empty.
         bool place(Letter& letter);
 
-        TTF_Font*  font_    = nullptr;
-        bool       started_ = false;   // SDL_ttf, which counts its starts
+        bool         started_ = false;   // SDL_ttf, which counts its starts
+        vector<Face> faces_;
 
-        // The font's own measures, per height of a line: what size it is set
-        // at, and how far down the baseline is.
-        f32 size_     = 0.0f;
-        f32 baseline_ = 0.0f;
-
-        // By the height, then the character.
+        // By the font, the height, then the character.
         std::unordered_map<u64, Letter> letters_;
-
-        // Each character's step at the size it was measured at, over that size.
-        std::unordered_map<u32, f32> steps_;
 
         vector<u8> image_;
         u32        shelf_x_      = 0;

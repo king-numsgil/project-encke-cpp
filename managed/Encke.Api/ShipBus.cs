@@ -6,15 +6,17 @@ internal enum UpdateKind
     Knob,
     Gauge,
     Page,
+    Scroll,
 }
 
 /// <summary>Something on a ship that changed.</summary>
 /// <param name="Ship">Whose.</param>
 /// <param name="Kind">What <paramref name="Place"/> counts.</param>
 /// <param name="Place">Which, in the order of the ship's plan.</param>
-/// <param name="Value">A knob's position by its place, or a gauge's value.</param>
-/// <param name="Page">The full name of the page a display shows.</param>
-internal readonly record struct ShipUpdate(ShipId Ship, UpdateKind Kind, int Place, double Value = 0, string? Page = null);
+/// <param name="Value">A knob's position by its place, a gauge's value, or how far a list has scrolled.</param>
+/// <param name="Page">The full name of the page a display shows, or that the list is on.</param>
+/// <param name="List">The list's name.</param>
+internal readonly record struct ShipUpdate(ShipId Ship, UpdateKind Kind, int Place, double Value = 0, string? Page = null, string? List = null);
 
 /// <summary>
 /// One end's copy of what is on the bus: every ship's knobs, gauges and displays.
@@ -109,6 +111,9 @@ internal sealed class ShipBus
                     break;
                 case UpdateKind.Page:
                     Client.Displays.Of(update.Ship)[update.Place].Show(update.Page);
+                    break;
+                case UpdateKind.Scroll:
+                    Client.Displays.Of(update.Ship)[update.Place].Scroll(update.Page!, update.List!, (float)update.Value);
                     break;
             }
         }

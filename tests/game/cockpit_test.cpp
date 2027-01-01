@@ -40,6 +40,37 @@ namespace encke
         CHECK(play.says("pilot_mfd_centre", "PERIOD"));
     }
 
+    TEST_CASE("a page that lays itself out is worked by the wheel and by hand, and saved as it stands", "[game][cockpit][saves]")
+    {
+        // The guide's lounge, whose list has more in it than the display shows.
+        PlayedGame            play{nullopt, true};
+        constexpr string_view kDisplay = "pilot_mfd_centre";
+        play.power();
+        play.show(kDisplay, "lounge:wall");
+        CHECK(play.says(kDisplay, "Galley"));
+        CHECK_FALSE(play.says(kDisplay, "Observatory"));
+
+        // Only the list takes the wheel.
+        string const top = play.text(kDisplay);
+        play.scroll(0.0, -15.0, -20.0f);
+        CHECK(play.says(kDisplay, "Galley"));
+        play.scroll(3.0, -30.0, -20.0f);
+        CHECK(play.says(kDisplay, "Observatory"));
+        CHECK_FALSE(play.says(kDisplay, "Galley"));
+
+        // It is part of the ship, and there again after another page and a save.
+        play.show(kDisplay, "base:flight");
+        play.show(kDisplay, "lounge:wall");
+        CHECK(play.says(kDisplay, "Observatory"));
+        play.save();
+        play.scroll(3.0, -30.0, 20.0f);
+        CHECK(play.says(kDisplay, "Galley"));
+        play.load();
+        play.frames(3);
+        CHECK(play.says(kDisplay, "Observatory"));
+        CHECK_FALSE(play.says(kDisplay, "Galley"));
+    }
+
     TEST_CASE("the power is started from its panel", "[game][cockpit]")
     {
         PlayedGame            play;

@@ -10,7 +10,7 @@ Everything on a ship talks through one bus, by decision: aboard, it is one. `Shi
 Encke.Api has two ends, and each has a copy of every ship's knobs, gauges and
 displays (`ShipSignals`).
 
-- **Panels push changes**: `encke:turn_knob` and `encke:show_page`, commands that arrive
+- **Panels push changes**: `encke:turn_knob`, `encke:show_page` and `encke:scroll_list`, commands that arrive
   before the next step. A touch, a scenario's step and a mod's page all send the same
   ones.
 - **The simulation pushes updates**: a `ShipUpdate` for each knob, gauge or page that

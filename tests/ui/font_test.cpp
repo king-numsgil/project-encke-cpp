@@ -1,5 +1,6 @@
 #include "core/pch.hpp"
 
+#include "mods/mod_host.hpp"
 #include "platform/paths.hpp"
 #include "ui/paint/font.hpp"
 #include "ui/paint/painter.hpp"
@@ -9,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace encke::paint
 {
@@ -16,49 +18,62 @@ namespace encke::paint
     {
         std::filesystem::path const kFile = asset_directory() / "fonts" / "ProggyForever-Regular.ttf";
 
-        u8 texel(Font const& font, Font::Letter const& letter, u32 x, u32 y)
+        // One of the game's, whose letters are not all as wide.
+        std::filesystem::path other_file()
         {
-            return font.image()[size_t{letter.y + y} * Font::kImageSize + letter.x + x];
+            return mods::ModPaths::beside_executable().mods / "base" / "fonts" / "Sora-Regular.ttf";
+        }
+
+        u8 texel(Fonts const& fonts, Fonts::Letter const& letter, u32 x, u32 y)
+        {
+            return fonts.image()[size_t{letter.y + y} * Fonts::kImageSize + letter.x + x];
         }
     }
 
     TEST_CASE("letters are drawn once for each height, and lie within their line", "[font]")
     {
-        Font font;
-        REQUIRE(font.init(kFile));
-        for (f32 const height : {16.0f, 22.19f, 32.0f, 80.0f, 300.0f})
+        Fonts fonts;
+        REQUIRE(fonts.init(kFile));
+        REQUIRE(fonts.add(other_file(), Fonts::Fit{}) == 1u);
+        for (u32 const font : {0u, 1u})
         {
-            CAPTURE(height);
-            Font::Letter const capital = font.letter('H', height);
-            Font::Letter const tail    = font.letter('g', height);
-            CHECK(capital.width > 0);
-            CHECK(capital.left >= 0);
-            CHECK(capital.top >= 0);
-            // The lowest tails hang a little under it, by roundings.
-            CHECK(static_cast<f32>(tail.top) + static_cast<f32>(tail.height) <= height * 1.05f + 2.0f);
-
-            // They stand on one line, and the tail hangs under it.
-            Font::Letter const other = font.letter('E', height);
-            CHECK(capital.top + static_cast<i32>(capital.height) == other.top + static_cast<i32>(other.height));
-            CHECK(tail.top + static_cast<i32>(tail.height) > capital.top + static_cast<i32>(capital.height));
-
-            // Every letter is as wide, in this font.
-            CHECK(font.width("iii", height) == font.width("WWW", height));
-            CHECK(font.width("WWW", height) == 3.0f * static_cast<f32>(capital.step));
-
-            // Something is in it, black and white, and the next asking finds it there.
-            u8 most = 0;
-            for (u32 y = 0; y < capital.height; ++y)
+            for (f32 const height : {16.0f, 22.19f, 32.0f, 80.0f, 300.0f})
             {
-                for (u32 x = 0; x < capital.width; ++x)
+                CAPTURE(font, height);
+                Fonts::Letter const capital = fonts.letter('H', height, font);
+                Fonts::Letter const tail    = fonts.letter('g', height, font);
+                CHECK(capital.width > 0);
+                CHECK(capital.left >= 0);
+                CHECK(capital.top >= 0);
+                // The lowest tails hang a little under it, by roundings.
+                CHECK(static_cast<f32>(tail.top) + static_cast<f32>(tail.height) <= height * 1.05f + 2.0f);
+
+                // They stand on one line, and the tail hangs under it.
+                Fonts::Letter const other = fonts.letter('E', height, font);
+                CHECK(capital.top + static_cast<i32>(capital.height) == other.top + static_cast<i32>(other.height));
+                CHECK(tail.top + static_cast<i32>(tail.height) > capital.top + static_cast<i32>(capital.height));
+
+                // Every letter of the first font is as wide.
+                CHECK((fonts.width("iii", height, font) == fonts.width("WWW", height, font)) == (font == 0));
+                CHECK(fonts.width("HHH", height, font) == 3.0f * static_cast<f32>(capital.step));
+
+                // A step is what step() says, rounded, which C# goes by.
+                CHECK(capital.step == std::lround(fonts.step('H', font) * std::round(height)));
+
+                // Something is in it, black and white, and the next asking finds it there.
+                u8 most = 0;
+                for (u32 y = 0; y < capital.height; ++y)
                 {
-                    most = std::max(most, texel(font, capital, x, y));
+                    for (u32 x = 0; x < capital.width; ++x)
+                    {
+                        most = std::max(most, texel(fonts, capital, x, y));
+                    }
                 }
+                CHECK(most > 200);
+                Fonts::Letter const again = fonts.letter('H', height, font);
+                CHECK(again.x == capital.x);
+                CHECK(again.y == capital.y);
             }
-            CHECK(most > 200);
-            Font::Letter const again = font.letter('H', height);
-            CHECK(again.x == capital.x);
-            CHECK(again.y == capital.y);
         }
     }
 
@@ -67,8 +82,8 @@ namespace encke::paint
         // What ImGui made of the same font, which drew the displays before. 32 is
         // within a hundredth of a texel of the next. From 128 on ImGui no longer
         // keeps to whole texels.
-        Font font;
-        REQUIRE(font.init(kFile));
+        Fonts fonts;
+        REQUIRE(fonts.init(kFile));
         ImGuiContext* const context = ImGui::CreateContext();
         ImGui::SetCurrentContext(context);
         ImGui::GetIO().IniFilename = nullptr;
@@ -79,33 +94,33 @@ namespace encke::paint
         for (f32 height = 8.0f; height < 128.0f; height += 1.0f)
         {
             CAPTURE(height);
-            CHECK(static_cast<f32>(font.letter('0', height).step) ==
+            CHECK(static_cast<f32>(fonts.letter('0', height).step) ==
                   ImGui::GetFont()->GetFontBaked(height)->GetCharAdvance('0'));
         }
         ImGui::EndFrame();
         ImGui::DestroyContext(context);
     }
 
-    TEST_CASE("what is new in the font's image is told once", "[font]")
+    TEST_CASE("what is new in the fonts' image is told once", "[font]")
     {
-        Font font;
-        REQUIRE(font.init(kFile));
-        Font::Area const all = font.take_changed();
-        CHECK(all.width == Font::kImageSize);
-        CHECK(all.height == Font::kImageSize);
-        CHECK(font.take_changed().width == 0);
+        Fonts fonts;
+        REQUIRE(fonts.init(kFile));
+        Fonts::Area const all = fonts.take_changed();
+        CHECK(all.width == Fonts::kImageSize);
+        CHECK(all.height == Fonts::kImageSize);
+        CHECK(fonts.take_changed().width == 0);
 
-        Font::Letter const a    = font.letter('a', 32.0f);
-        Font::Letter const b    = font.letter('b', 48.0f);
-        Font::Area const   both = font.take_changed();
+        Fonts::Letter const a    = fonts.letter('a', 32.0f);
+        Fonts::Letter const b    = fonts.letter('b', 48.0f);
+        Fonts::Area const   both = fonts.take_changed();
         CHECK(both.x == a.x);
         CHECK(both.x + both.width == b.x + b.width);
         CHECK(both.height == std::max(a.height, b.height));
-        font.letter('a', 32.0f);
-        CHECK(font.take_changed().width == 0);
+        fonts.letter('a', 32.0f);
+        CHECK(fonts.take_changed().width == 0);
 
         // A space is nothing to draw, and still takes its room.
-        Font::Letter const space = font.letter(' ', 32.0f);
+        Fonts::Letter const space = fonts.letter(' ', 32.0f);
         CHECK(space.width == 0);
         CHECK(space.step == a.step);
     }
@@ -124,23 +139,24 @@ namespace encke::paint
         CHECK(take("\xff\xc3").size() <= 2);   // broken, and it still ends
 
         // One the font has not is a question mark.
-        Font font;
-        REQUIRE(font.init(kFile));
-        CHECK(font.letter(0x1f680, 32.0f).width == font.letter('?', 32.0f).width);
+        Fonts fonts;
+        REQUIRE(fonts.init(kFile));
+        CHECK(fonts.letter(0x1f680, 32.0f).width == fonts.letter('?', 32.0f).width);
+        CHECK(fonts.step(0x1f680) == fonts.step('?'));
     }
 
     TEST_CASE("a full image leaves letters out and nothing else", "[font]")
     {
-        Font font;
-        REQUIRE(font.init(kFile));
+        Fonts fonts;
+        REQUIRE(fonts.init(kFile));
         u32 left_out = 0;
         for (f32 height = 512.0f; height > 490.0f; height -= 1.0f)
         {
             for (u32 character = 'A'; character <= 'Z'; ++character)
             {
-                Font::Letter const letter = font.letter(character, height);
-                REQUIRE(letter.x + letter.width <= Font::kImageSize);
-                REQUIRE(letter.y + letter.height <= Font::kImageSize);
+                Fonts::Letter const letter = fonts.letter(character, height);
+                REQUIRE(letter.x + letter.width <= Fonts::kImageSize);
+                REQUIRE(letter.y + letter.height <= Fonts::kImageSize);
                 CHECK(letter.step > 0);
                 left_out += letter.width == 0 ? 1 : 0;
             }
@@ -150,16 +166,25 @@ namespace encke::paint
 
     TEST_CASE("no font is an error and not a crash", "[font]")
     {
-        Font font;
-        CHECK_FALSE(font.init(asset_directory() / "fonts" / "nowhere.ttf"));
-        CHECK(font.letter('a', 32.0f).width == 0);
-        CHECK(font.width("abc", 32.0f) == 0.0f);
+        Fonts fonts;
+        CHECK_FALSE(fonts.init(asset_directory() / "fonts" / "nowhere.ttf"));
+        CHECK(fonts.letter('a', 32.0f).width == 0);
+        CHECK(fonts.width("abc", 32.0f) == 0.0f);
+
+        // Nor is one of several that does not open, or that nobody added.
+        REQUIRE(fonts.init(kFile));
+        CHECK_FALSE(fonts.add(asset_directory() / "input" / "default.json", Fonts::Fit{}).has_value());
+        CHECK(fonts.width("abc", 32.0f, 1) == 0.0f);
+        CHECK(fonts.step('a', 1) == 0.0f);
+
+        // The same file is the same font.
+        CHECK(fonts.add(other_file(), Fonts::Fit{}) == 1u);
+        CHECK(fonts.add(other_file(), Fonts::Fit{}) == 1u);
     }
 
     TEST_CASE("what is stretched keeps its place about the middle", "[font]")
     {
-        Font    font;
-        Painter painter{font};
+        Painter painter;
         painter.box(f32vec2{10.0f}, f32vec2{20.0f}, 0);
         painter.stretched(100.0f, 2.0f, [&] {
             painter.box(f32vec2{110.0f, 10.0f}, f32vec2{120.0f, 20.0f}, 0);

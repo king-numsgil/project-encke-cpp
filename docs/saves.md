@@ -19,7 +19,7 @@ last are kept.
 ## What is in a save
 
 - For every ship, whichever mod's, the API writes where she is, how she moves, whose she is,
-  her knobs, her gauges and the page on each display. The gauges are there because systems read each
+  her knobs, her gauges, the page on each display and how far its lists are scrolled. The gauges are there because systems read each
   other's between two ticks, and a mod's module may keep its state in them.
 - Each mod's simulation half writes the rest in `OnSave`, under its own id. The game's
   systems each have a `State` record, with `Save` and `Restore`.
@@ -66,6 +66,9 @@ next `sim_start`, so a file that cannot be loaded leaves the game that runs alon
   is beside it, and the save has the clock that the bodies' orbits go by. The step to it
   (`SaveUpgrades.AboutABody`) goes by where the Earth and the Moon stood still, and starts the clock
   at 0, which has them in those same places.
+- **Format 4** came with lists that scroll (`SaveUpgrades.WithLists`): each ship has `scrolls`, by
+  display, page and list. A place on a page that no mod has any more is kept, in case the mod
+  comes back.
 - **`SaveDocument` and what is in it** are the API's, and `SaveJson.Format` is their number. Raise
   it with any change there, a new section included, and add a step to `SaveJson.Upgrades` that
   makes the last format into the new one. A file goes through every step since its own. An older

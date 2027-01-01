@@ -48,6 +48,7 @@ namespace encke::instruments
                 .name_length = static_cast<i32>(display.name.size()),
                 .width       = static_cast<f32>(display.region.width) / display_scale(display.region),
                 .height      = kDisplayUnits,
+                .scale       = display_scale(display.region),
             });
         }
         return infos;

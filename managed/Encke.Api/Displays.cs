@@ -87,6 +87,31 @@ public sealed class Displays
     }
 
     /// <summary>
+    /// Opens a font for this mod's pages to write in, a TTF or an OTF. During
+    /// <see cref="IClientMod.OnClientStart"/> only.
+    /// </summary>
+    /// <remarks>
+    /// Each weight is a file of its own. See that its licence lets you pass it on, and put the
+    /// licence beside it. The letters of every height that is used are kept in one image for all
+    /// pages and fonts, so settle for a few heights.
+    /// </remarks>
+    /// <param name="file">As for <see cref="ModContext.FindFile"/>, such as <c>fonts/mine.ttf</c>, or the game's <c>base:fonts/Sora-Regular.ttf</c>.</param>
+    /// <returns>The font, to keep for the page.</returns>
+    /// <exception cref="InvalidDataException">There is no such file, or it is no font.</exception>
+    /// <exception cref="InvalidOperationException">The game has begun.</exception>
+    public DisplayFont LoadFont(string file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (_board.IsSealed || _mod is null)
+        {
+            throw new InvalidOperationException("fonts are loaded during OnClientStart only");
+        }
+        return Engine.AddFont(_mod.FindFile(file)) is var number and >= 0
+            ? new DisplayFont(number)
+            : throw new InvalidDataException($"{_modId}: {file}: this is no font that can be read; the log says more");
+    }
+
+    /// <summary>
     /// Asks for a display's next page, in the order they were registered, and
     /// after the last the first again. Like any command it arrives before the
     /// next step.

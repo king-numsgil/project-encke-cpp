@@ -14,6 +14,7 @@
         <Project Path="../docs/modding/examples/gauge/Gauge.csproj" />
         <Project Path="../docs/modding/examples/hello/Hello.csproj" />
         <Project Path="../docs/modding/examples/horn/Horn.csproj" />
+        <Project Path="../docs/modding/examples/lounge/Lounge.csproj" />
         <Project Path="../docs/modding/examples/moonlet/Moonlet.csproj" />
         <Project Path="../docs/modding/examples/polite/Polite.csproj" />
         <Project Path="../docs/modding/examples/poster/Poster.csproj" />

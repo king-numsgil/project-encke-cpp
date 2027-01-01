@@ -25,17 +25,23 @@ namespace encke
         constexpr f64 kAspect = 16.0 / 9.0;
     }
 
-    PlayedGame::PlayedGame(optional<string> const& scene)
+    PlayedGame::PlayedGame(optional<string> const& scene, bool examples)
     {
-        REQUIRE(mods_.start(mods::ModPaths::beside_executable()));
+        mods::ModPaths paths = mods::ModPaths::beside_executable();
+        if (examples)
+        {
+            paths.mods = paths.mods.parent_path() / "test-mods" / "game";
+        }
+        REQUIRE(mods_.start(paths));
         game_.attach(mods_, {});
-        game_.init(Game::Setup{
+        bool const made = game_.init(Game::Setup{
             .scene           = SceneKind::Space,
             .workers         = 1,
             .physics_threads = 0,
             .collision_lod   = config::physics().collision_lod,
             .drawn           = false,
         });
+        REQUIRE(made);
 
         // The bindings that ship, for their actions' names.
         REQUIRE(bindings_.load(asset_directory() / "input" / "default.json", {}));
@@ -99,7 +105,10 @@ namespace encke
         {
             pointed = point_at(registry, ray_through(*eye, registry.get<Camera>(game_.scene.camera), f64vec2{0.5}, kAspect));
         }
-        game_.take_input(input_, Game::Player{.in_seat = true, .pointed = pointed, .presses = presses});
+        game_.take_input(input_, Game::Player{.in_seat = true,
+                                              .pointed = pointed,
+                                              .presses = presses,
+                                              .scroll  = input_.axis1(actions_.scroll)});
         game_.load();
         game_.step(1.0 / kHz, true);
         game_.compose(0.0);
@@ -165,6 +174,16 @@ namespace encke
         frame();
         frame(1);
         frames(static_cast<u32>(Game::kSystemTickSteps));
+    }
+
+    void PlayedGame::scroll(f64 left, f64 up, f32 notches)
+    {
+        seat_.face(glm::radians(left), glm::radians(up));
+        frame();
+        hold("scroll", f32vec3{notches, 0.0f, 0.0f});
+        frame();
+        let_go("scroll");
+        frames(2);
     }
 
     void PlayedGame::show(string_view display, string_view page)

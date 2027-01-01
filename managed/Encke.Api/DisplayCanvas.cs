@@ -18,10 +18,23 @@ public enum TextAlign
     Right = 2,
 }
 
-/// <summary>A rectangle to press: a knob and the position to turn it to, or, without a knob, a page to show.</summary>
-internal readonly record struct TouchArea(float X, float Y, float Width, float Height, Knob? Knob, int Index)
+/// <summary>
+/// A rectangle to press: a knob and the position to turn it to, or, without a knob, a page to
+/// show. With the place of a <see cref="ScrollArea"/>, how many of its heights to scroll it on.
+/// </summary>
+internal readonly record struct TouchArea(float X, float Y, float Width, float Height, Knob? Knob, int Index, int Scroll = -1)
 {
     public bool Has(float x, float y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
+}
+
+/// <summary>A list that has more in it than it shows.</summary>
+/// <param name="Seen">Where it is.</param>
+/// <param name="List">Its name on the page.</param>
+/// <param name="Most">How far down it can go.</param>
+/// <param name="Step">How far a press of its bar takes it.</param>
+internal readonly record struct ScrollArea(Edges Seen, string List, float Most, float Step)
+{
+    public bool Has(float x, float y) => x >= Seen.Left && x < Seen.Right && y >= Seen.Top && y < Seen.Bottom;
 }
 
 /// <summary>
@@ -52,13 +65,26 @@ public sealed unsafe class DisplayCanvas
 
     // What can be touched, those drawn later over those before.
     private readonly List<TouchArea> _touch = [];
+    private readonly List<ScrollArea> _scrolls = [];
 
-    internal DisplayCanvas(float width, float height, IReadOnlyList<Knob>? knobs = null)
+    private readonly ShipDisplay? _state;
+    private DisplayLayout? _layout;
+
+    /// <param name="width">In units.</param>
+    /// <param name="height">In units, without the tabs.</param>
+    /// <param name="state">What the ship knows of the display, if it has it.</param>
+    /// <param name="scale">Texels to a unit.</param>
+    internal DisplayCanvas(float width, float height, ShipDisplay? state = null, float scale = 1)
     {
         Width = width;
         Height = height;
-        Knobs = knobs ?? [];
+        Knobs = state?.Knobs ?? [];
+        Scale = scale;
+        _state = state;
     }
+
+    /// <summary>Texels to a unit.</summary>
+    internal float Scale { get; }
 
     /// <summary>Where the player points on it, or null.</summary>
     internal (float X, float Y)? Pointer { get; set; }
@@ -89,6 +115,7 @@ public sealed unsafe class DisplayCanvas
         _commandCount = 0;
         _textLength = 0;
         _touch.Clear();
+        _scrolls.Clear();
         _back = colour;
         if (_clip != Edges.Whole)
         {
@@ -165,6 +192,59 @@ public sealed unsafe class DisplayCanvas
             }
         }
         return null;
+    }
+
+    /// <summary>Makes a rectangle scroll a list, for the wheel, and returns its place for <see cref="TouchScroll"/>.</summary>
+    internal int AddScroll(in Edges seen, string list, float most, float step)
+    {
+        _scrolls.Add(new ScrollArea(_clip.With(seen), list, most, step));
+        return _scrolls.Count - 1;
+    }
+
+    /// <summary>Makes a rectangle something to press that scrolls a list on by so many of its steps.</summary>
+    internal bool TouchScroll(float x, float y, float width, float height, int scroll, int steps) =>
+        AddTouch(new TouchArea(x, y, width, height, null, steps, scroll));
+
+    /// <summary>One that was added since the page began.</summary>
+    internal ScrollArea ScrollAt(int place) => _scrolls[place];
+
+    /// <summary>The innermost list there that can scroll, or null.</summary>
+    internal ScrollArea? ScrollAt(float x, float y)
+    {
+        for (int i = _scrolls.Count - 1; i >= 0; --i)
+        {
+            if (_scrolls[i].Has(x, y))
+            {
+                return _scrolls[i];
+            }
+        }
+        return null;
+    }
+
+    /// <summary>How far down a list on this page is, which may be further than it can go by now.</summary>
+    internal float ScrollOf(string list) => _state?.ScrollOf(_state.Page, list) ?? 0;
+
+    /// <summary>
+    /// Lays blocks out by themselves: rows, columns, text that wraps, buttons and lists, each
+    /// beside or under the last. Write it as <c>using (DisplayLayout ui = canvas.Layout(style)) { }</c>
+    /// and say between the braces what there is; it is placed and drawn at the closing one,
+    /// over what was drawn before.
+    /// </summary>
+    /// <param name="style">The colours, the font and the measures of its parts. Keep one, and do not make it anew each frame.</param>
+    /// <param name="x">The left edge of its room.</param>
+    /// <param name="y">The top edge.</param>
+    /// <param name="width">How wide that is, or null for all up to the right edge.</param>
+    /// <param name="height">How high that is, or null for all down to the tabs.</param>
+    /// <param name="gap">Between the blocks in it, which go one under another.</param>
+    /// <param name="padding">Between its edges and the blocks.</param>
+    /// <returns>What to add the blocks to. It is good until it is disposed of.</returns>
+    /// <exception cref="InvalidOperationException">Another is open on this canvas.</exception>
+    public DisplayLayout Layout(LayoutStyle style, float x = 0, float y = 0, float? width = null, float? height = null, float gap = 0, Sides padding = default)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        _layout ??= new DisplayLayout(this);
+        _layout.Begin(style, x, y, width ?? Width - x, height ?? Height - y, gap, padding);
+        return _layout;
     }
 
     private bool AddTouch(TouchArea area)
@@ -258,19 +338,27 @@ public sealed unsafe class DisplayCanvas
     public void Arc(float x, float y, float radius, float from, float to, float lineWidth, Colour colour) =>
         Add(new DrawCommand { Kind = DrawKind.Arc, X0 = x, Y0 = y, X1 = radius, From = from, To = to, Size = lineWidth, Colour = colour.Packed });
 
-    /// <summary>Writes one line of text, in the displays' one font.</summary>
+    /// <summary>Writes one line of text.</summary>
     /// <param name="x">Where the part of it named by <paramref name="align"/> goes.</param>
     /// <param name="y">The top of the line.</param>
     /// <param name="text">What to write. Only the characters of a US keyboard are sure to be in the font.</param>
     /// <param name="height">How high the line is, 4 to 512, rounded to a whole number.</param>
     /// <param name="colour">Its colour.</param>
     /// <param name="align">Which part of the line is at <paramref name="x"/>.</param>
+    /// <param name="font">What to write in, from <see cref="Displays.LoadFont"/>, or null for the displays' own.</param>
     /// <exception cref="ArgumentOutOfRangeException">The height is out of its range.</exception>
-    public void Text(float x, float y, string text, float height, Colour colour, TextAlign align = TextAlign.Left)
+    public void Text(float x, float y, string text, float height, Colour colour, TextAlign align = TextAlign.Left, DisplayFont? font = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        AddText(x, y, text, height, colour, align);
+        AddText(x, y, text, height, colour, align, font);
     }
+
+    /// <summary>How wide a line of text comes out on this display, in units. Every letter is as many whole pixels wide, so it differs a little from one display to another.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="height">How high the line is, as for <see cref="Text(float, float, string, float, Colour, TextAlign, DisplayFont?)"/>.</param>
+    /// <param name="font">What it is written in, or null for the displays' own.</param>
+    public float TextWidth(ReadOnlySpan<char> text, float height, DisplayFont? font = null) =>
+        (font ?? DisplayFont.Standard).WidthOf(text, DisplayFont.Texels(height, Scale)) / Scale;
 
     /// <summary>
     /// The same for text put together on the spot, <c>$"{speed:F1} m/s"</c>,
@@ -283,10 +371,12 @@ public sealed unsafe class DisplayCanvas
     /// <param name="height">How high the line is, 4 to 512, rounded to a whole number.</param>
     /// <param name="colour">Its colour.</param>
     /// <param name="align">Which part of the line is at <paramref name="x"/>.</param>
+    /// <param name="font">What to write in, or null for the displays' own.</param>
     /// <exception cref="ArgumentOutOfRangeException">The height is out of its range.</exception>
-    public void Text(float x, float y, ref DefaultInterpolatedStringHandler text, float height, Colour colour, TextAlign align = TextAlign.Left)
+    public void Text(
+        float x, float y, ref DefaultInterpolatedStringHandler text, float height, Colour colour, TextAlign align = TextAlign.Left, DisplayFont? font = null)
     {
-        AddText(x, y, text.Text, height, colour, align);
+        AddText(x, y, text.Text, height, colour, align, font);
         // Hands back the buffer it borrowed.
         text.Clear();
     }
@@ -295,6 +385,7 @@ public sealed unsafe class DisplayCanvas
     internal void Begin()
     {
         _clip = Edges.Whole;
+        _layout?.Abandon();
         Clear(new Colour(0, 0, 0));
     }
 
@@ -344,14 +435,19 @@ public sealed unsafe class DisplayCanvas
         Add(new DrawCommand { Kind = DrawKind.Clip, X0 = _clip.Left, Y0 = _clip.Top, X1 = _clip.Right, Y1 = _clip.Bottom });
     }
 
-    internal void AddText(float x, float y, ReadOnlySpan<char> text, float height, Colour colour, TextAlign align)
+    // Every height has to be drawn into the fonts' image first, so an endless
+    // choice of them would fill it. Written so that NaN fails.
+    internal static void CheckTextHeight(float height)
     {
-        // Every height has to be drawn into the font's image first, so an
-        // endless choice of them would fill it. Written so that NaN fails.
         if (!(height is >= 4 and <= 512))
         {
             throw new ArgumentOutOfRangeException(nameof(height), height, "text is 4 to 512 units high");
         }
+    }
+
+    internal void AddText(float x, float y, ReadOnlySpan<char> text, float height, Colour colour, TextAlign align, DisplayFont? font = null)
+    {
+        CheckTextHeight(height);
 
         int most = Encoding.UTF8.GetMaxByteCount(text.Length);
         if (_textLength + most > _text.Length)
@@ -371,6 +467,7 @@ public sealed unsafe class DisplayCanvas
             Align = (Wire.TextAlign)align,
             TextStart = _textLength,
             TextLength = length,
+            Font = (font ?? DisplayFont.Standard).Number,
         });
         _textLength += length;
     }

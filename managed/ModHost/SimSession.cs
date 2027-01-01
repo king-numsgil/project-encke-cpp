@@ -100,12 +100,17 @@ internal sealed unsafe class SimSession
                 gauges.Add(gauge.Name, gauge.Value);
             }
             var pages = new Dictionary<string, string?>();
+            var scrolls = new Dictionary<string, List<ListScroll>>();
             foreach (ShipDisplay display in Bus.Sim.Displays.Of(placed.Id))
             {
                 pages.Add(display.Name, display.Page);
+                if (display.Scrolls.Count > 0)
+                {
+                    scrolls.Add(display.Name, [.. display.Scrolls]);
+                }
             }
             ships.Add(new ShipDocument(placed.Id.Value, placed.Mod, state.Owner.Value, placed.Flown, state.Around?.FullName,
-                state.Pose.Position, state.Pose.Rotation, state.Velocity, state.Spin, knobs, gauges, pages, []));
+                state.Pose.Position, state.Pose.Rotation, state.Velocity, state.Spin, knobs, gauges, pages, scrolls, []));
         }
         var document = new SaveDocument(SaveJson.Format, name, DateTime.UtcNow, _world.Scene, _before + now->Number, _world.ClockBefore + now->Clock,
             _mods.Found.ToDictionary(m => m.Id, m => m.Manifest.Version.ToString()), _world.LastShip, ships, []);

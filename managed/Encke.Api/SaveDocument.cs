@@ -33,10 +33,11 @@ internal sealed record SaveDocument(
 /// <param name="Knobs">The position of each, by their names.</param>
 /// <param name="Gauges">What each reads.</param>
 /// <param name="Pages">The page on each display, by their names. Null is blank.</param>
+/// <param name="Scrolls">Where the lists are that were scrolled, by the display's name. Only displays that have some.</param>
 /// <param name="State">What each mod wrote of it, by the mod's id.</param>
 internal sealed record ShipDocument(
     uint Id, string Mod, uint Owner, bool Flown, string? Around, Vec3 Position, Quat Rotation, Vec3 Velocity, Vec3 Spin, Dictionary<string, string> Knobs,
-    Dictionary<string, double> Gauges, Dictionary<string, string?> Pages, Dictionary<string, JsonObject> State);
+    Dictionary<string, double> Gauges, Dictionary<string, string?> Pages, Dictionary<string, List<ListScroll>> Scrolls, Dictionary<string, JsonObject> State);
 
 /// <summary>How saves are written and read, and how what is in one is made to fit a game that has changed since.</summary>
 internal static class SaveJson
@@ -45,7 +46,7 @@ internal static class SaveJson
     /// What <see cref="SaveDocument"/> looks like. Raise it with any change there, and add to
     /// <see cref="Upgrades"/>. A higher number than this is not read.
     /// </summary>
-    public const int Format = 3;
+    public const int Format = 4;
 
     /// <summary>For the file and for what mods put in it. Numbers read back as the same bits.</summary>
     public static JsonSerializerOptions Options { get; } = new()
@@ -61,9 +62,9 @@ internal static class SaveJson
 
     /// <summary>
     /// What makes a file of one format into the next: the first from 1 to 2, the second from 2
-    /// to 3. One is added with every change of <see cref="Format"/>, and none ever goes.
+    /// to 3, and so on. One is added with every change of <see cref="Format"/>, and none ever goes.
     /// </summary>
-    public static IReadOnlyList<Action<JsonObject>> Upgrades { get; } = [SaveUpgrades.IntoOrbit, SaveUpgrades.AboutABody];
+    public static IReadOnlyList<Action<JsonObject>> Upgrades { get; } = [SaveUpgrades.IntoOrbit, SaveUpgrades.AboutABody, SaveUpgrades.WithLists];
 
     /// <summary>Brings a file up to the format after the last step.</summary>
     /// <param name="save">The file, changed in place.</param>

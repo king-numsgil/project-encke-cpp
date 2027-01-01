@@ -119,7 +119,7 @@ public class SaveJsonTests
 
     private static SaveDocument Empty() => new(
         SaveJson.Format, "test", DateTime.UtcNow, "space", 0, 0, [], 3,
-        [new ShipDocument(3, "base", 0, true, null, default, Quat.Identity, default, default, [], [], [], [])], []);
+        [new ShipDocument(3, "base", 0, true, null, default, Quat.Identity, default, default, [], [], [], [], [])], []);
 
     private static SavedGame For(string mod, SaveDocument document) => new(mod, new ModLog(mod), document);
 
@@ -272,6 +272,15 @@ public class SaveJsonTests
         Assert.Equal((null, new Vec3(7, 8, 9)), Ship(3));
         Assert.All(save["ships"]!.AsArray(), ship => Assert.False(ship!.AsObject().ContainsKey("near")));
         Assert.Equal((0.0, 3), ((double)save["clock"]!, (int)save["format"]!));
+    }
+
+    [Fact]
+    public void AShipWithoutListsHasThemAtTheirTop()
+    {
+        var save = (JsonObject)JsonNode.Parse("""{ "format": 3, "ships": [{ "id": 1 }, { "id": 2 }] }""")!;
+        SaveJson.Upgrade(save, 3, SaveJson.Upgrades);
+        Assert.All(save["ships"]!.AsArray(), ship => Assert.Empty(ship!["scrolls"]!.AsObject()));
+        Assert.Equal(4, (int)save["format"]!);
     }
 
     [Fact]

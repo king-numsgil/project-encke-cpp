@@ -98,7 +98,7 @@ namespace encke
         {
             return false;
         }
-        if (!instruments_.init(allocator_, device_, renderer_.bindless(), config::kFramesInFlight))
+        if (!instruments_.init(allocator_, device_, renderer_.bindless(), game_.fonts, config::kFramesInFlight))
         {
             return false;
         }
@@ -127,7 +127,7 @@ namespace encke
 
         scene_kind_ = runner_.empty() ? options.scene : runner_.startup().scene.value_or(SceneKind::Field);
         u32 const usual_lod = config::physics().collision_lod;
-        game_.init(Game::Setup{
+        bool const made = game_.init(Game::Setup{
             .scene = scene_kind_,
             // One core left for this thread and the driver's.
             .workers = std::max(cpu.physical_cores, 2u) - 1,
@@ -141,6 +141,10 @@ namespace encke
             .collision_lod   = runner_.empty() ? usual_lod : runner_.startup().collision_lod.value_or(usual_lod),
             .drawn           = true,
         });
+        if (!made)
+        {
+            return false;
+        }
 
         // The mods put the rest in the scene, the ship to sit in included.
         if (!game_.start(runner_.empty() ? nullopt : runner_.startup().game))
@@ -367,6 +371,7 @@ namespace encke
                                          .in_seat = movement_ == Movement::Seat || (scripted && keep_helm_),
                                          .pointed = pointed_at(),
                                          .presses = input_.fired(actions_.press),
+                                         .scroll  = input_.axis1(actions_.scroll),
                                      });
             enable_contexts(runner_.running());
             game_.load();

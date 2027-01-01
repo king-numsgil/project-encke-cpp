@@ -4,7 +4,7 @@
 
 namespace encke::paint
 {
-    class Font;
+    class Fonts;
 
     // sRGB, red in the lowest byte, as the wire has it.
     constexpr u32 rgba(u32 red, u32 green, u32 blue, u32 alpha = 255)
@@ -56,7 +56,9 @@ namespace encke::paint
     class Painter
     {
     public:
-        explicit Painter(Font& font) : font_{&font} {}
+        // One without fonts writes nothing.
+        Painter() = default;
+        explicit Painter(Fonts& fonts) : fonts_{&fonts} {}
 
         void clear();
 
@@ -88,8 +90,9 @@ namespace encke::paint
         void arrow(f32vec2 const& foot, f32vec2 const& tip, f32 half, u32 colour);
 
         // One line of UTF-8, `height` high, its top left at the texel `at` is in.
-        void text(f32vec2 const& at, f32 height, u32 colour, string_view text);
-        f32  text_width(f32 height, string_view text) const;
+        // `font` is its number among the fonts.
+        void text(f32vec2 const& at, f32 height, u32 colour, string_view text, u32 font = 0);
+        f32  text_width(f32 height, string_view text, u32 font = 0) const;
 
         // What `draw` draws, `by` times as wide about the column `x`.
         template<typename Draw>
@@ -112,7 +115,7 @@ namespace encke::paint
     private:
         void add(Shape const& shape);
 
-        Font*         font_;
+        Fonts*        fonts_ = nullptr;
         vector<Shape> shapes_;
         vector<Batch> batches_;
     };

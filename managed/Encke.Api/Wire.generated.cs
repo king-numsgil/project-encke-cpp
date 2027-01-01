@@ -152,6 +152,10 @@ internal unsafe struct DisplayInfo
     /// In the same units: 512.
     /// </summary>
     public float Height;
+    /// <summary>
+    /// Texels to a unit, for how wide its text comes out.
+    /// </summary>
+    public float Scale;
 }
 
 /// <summary>
@@ -1235,6 +1239,10 @@ internal unsafe struct ClientInput
     /// How often they pressed there since the last frame.
     /// </summary>
     public uint Presses;
+    /// <summary>
+    /// How far they scrolled there since the last frame, in notches of a wheel, + up.
+    /// </summary>
+    public float Scroll;
 }
 
 /// <summary>
@@ -1305,6 +1313,10 @@ internal unsafe struct DrawCommand
     /// Which picture, as add_image numbered it.
     /// </summary>
     public int Image;
+    /// <summary>
+    /// What text is written in, as add_font numbered it, or 0 for the displays' own.
+    /// </summary>
+    public int Font;
 }
 
 /// <summary>
@@ -1437,6 +1449,16 @@ internal unsafe struct EngineApi
     /// during client_start. Returns its number for DrawCommand, from 0 in each game.
     /// </summary>
     public delegate* unmanaged<byte*, int, int> AddImage;
+    /// <summary>
+    /// (file, length) Opens a TrueType or OpenType font for pages to write in. Returns its number,
+    /// from 1 and the same for the same file, or -1 if it does not open, which is logged.
+    /// </summary>
+    public delegate* unmanaged<byte*, int, int> AddFont;
+    /// <summary>
+    /// (font, character) How far a character moves the pen, over the height of the line, before it
+    /// is rounded to whole texels. 0 for a font that is not there.
+    /// </summary>
+    public delegate* unmanaged<int, uint, float> FontStep;
 }
 
 /// <summary>
@@ -1542,7 +1564,7 @@ internal static unsafe class WireLayout
     /// <summary>
     /// A hash of everything in wire.json but its comments.
     /// </summary>
-    public const ulong Version = 0x4b2e17dacb0b63eb;
+    public const ulong Version = 0x9ac294cc0be55489;
 
     /// <summary>
     /// Every type here that is not laid out as the engine lays it out. The header's static_asserts
@@ -1569,6 +1591,7 @@ internal static unsafe class WireLayout
             Expect(errors, "DisplayInfo.NameLength", (byte*)&value.NameLength - start, 8);
             Expect(errors, "DisplayInfo.Width", (byte*)&value.Width - start, 12);
             Expect(errors, "DisplayInfo.Height", (byte*)&value.Height - start, 16);
+            Expect(errors, "DisplayInfo.Scale", (byte*)&value.Scale - start, 20);
         }
         {
             StarSpawn value = default;
@@ -1893,7 +1916,7 @@ internal static unsafe class WireLayout
         {
             ClientInput value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(ClientInput)", Unsafe.SizeOf<ClientInput>(), 40);
+            Expect(errors, "sizeof(ClientInput)", Unsafe.SizeOf<ClientInput>(), 48);
             Expect(errors, "ClientInput.Actions", (byte*)&value.Actions - start, 0);
             Expect(errors, "ClientInput.ActionCount", (byte*)&value.ActionCount - start, 8);
             Expect(errors, "ClientInput.Player", (byte*)&value.Player - start, 12);
@@ -1903,11 +1926,12 @@ internal static unsafe class WireLayout
             Expect(errors, "ClientInput.PointedX", (byte*)&value.PointedX - start, 28);
             Expect(errors, "ClientInput.PointedY", (byte*)&value.PointedY - start, 32);
             Expect(errors, "ClientInput.Presses", (byte*)&value.Presses - start, 36);
+            Expect(errors, "ClientInput.Scroll", (byte*)&value.Scroll - start, 40);
         }
         {
             DrawCommand value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(DrawCommand)", Unsafe.SizeOf<DrawCommand>(), 60);
+            Expect(errors, "sizeof(DrawCommand)", Unsafe.SizeOf<DrawCommand>(), 64);
             Expect(errors, "DrawCommand.Kind", (byte*)&value.Kind - start, 0);
             Expect(errors, "DrawCommand.Colour", (byte*)&value.Colour - start, 4);
             Expect(errors, "DrawCommand.X0", (byte*)&value.X0 - start, 8);
@@ -1923,6 +1947,7 @@ internal static unsafe class WireLayout
             Expect(errors, "DrawCommand.ColourTo", (byte*)&value.ColourTo - start, 48);
             Expect(errors, "DrawCommand.Radius", (byte*)&value.Radius - start, 52);
             Expect(errors, "DrawCommand.Image", (byte*)&value.Image - start, 56);
+            Expect(errors, "DrawCommand.Font", (byte*)&value.Font - start, 60);
         }
         {
             DisplayFrame value = default;
@@ -1955,7 +1980,7 @@ internal static unsafe class WireLayout
         {
             EngineApi value = default;
             byte* start = (byte*)&value;
-            Expect(errors, "sizeof(EngineApi)", Unsafe.SizeOf<EngineApi>(), 56);
+            Expect(errors, "sizeof(EngineApi)", Unsafe.SizeOf<EngineApi>(), 72);
             Expect(errors, "EngineApi.Log", (byte*)&value.Log - start, 0);
             Expect(errors, "EngineApi.Fault", (byte*)&value.Fault - start, 8);
             Expect(errors, "EngineApi.AddStar", (byte*)&value.AddStar - start, 16);
@@ -1963,6 +1988,8 @@ internal static unsafe class WireLayout
             Expect(errors, "EngineApi.AddShip", (byte*)&value.AddShip - start, 32);
             Expect(errors, "EngineApi.OnGround", (byte*)&value.OnGround - start, 40);
             Expect(errors, "EngineApi.AddImage", (byte*)&value.AddImage - start, 48);
+            Expect(errors, "EngineApi.AddFont", (byte*)&value.AddFont - start, 56);
+            Expect(errors, "EngineApi.FontStep", (byte*)&value.FontStep - start, 64);
         }
         {
             ManagedApi value = default;

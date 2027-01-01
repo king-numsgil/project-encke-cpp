@@ -21,7 +21,9 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 | add a page | a class in `mods/base/Pages`, registered in `BaseClientMod` (`docs/modding/display-pages.md`) |
 | add a value of the engine's for pages to show | `FlightData` and `gather()` in `ui/instruments/flight_data`, `ShipData` in `managed/wire.json`, `ship_data()` in `pages.cpp`, `ShipReadings` in Encke.Api |
 | add a kind of shape for pages to draw | `DrawKind` in `managed/wire.json`, `DisplayCanvas` in Encke.Api, `ui/instruments/page_painter`, and if the painter lacks it `ui/paint/painter` and `shaders/paint.slang` |
-| the font | `assets/fonts`, `Instruments::init`, and the two numbers that fit it to its line in `ui/paint/font.cpp` |
+| the displays' own font | `assets/fonts`, `Game::init`, and the two numbers that fit it to its line in `ui/paint/font.cpp` |
+| a font of the game's pages | `mods/base/fonts`, loaded with `Displays.LoadFont` |
+| how blocks are laid out, and the ready parts | `DisplayLayout` in Encke.Api: what there is in `DisplayLayout.cs`, where it goes in `DisplayLayout.Solve.cs` |
 | the tapes and arrows | `ui/instruments/dome_hud`, over the tested geometry in `dome_math` |
 | the crosshair and the heading's markers | `shaders/lib/hud.slang` |
 | the displays' resolution, and the room there is for them | `render/instrument_atlas.hpp` |
@@ -36,7 +38,7 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   with our own 2D renderer, `ui/paint`. ImGui has no part in it: that is the debug
   windows', the bindings editor's and, until there is something better to type a name
   in, the universe menu's.
-- **`ui/paint`** is three parts. `Painter` takes down shapes, `Font` has the letters, and
+- **`ui/paint`** is three parts. `Painter` takes down shapes, `Fonts` has the letters, and
   `PaintVulkan` draws both. A shape is a rectangle, one instance, and
   `shaders/paint.slang` works out what of each pixel it covers: a box, an edge, a ring, an
   arc, an arrow, a letter or a picture. So curves are smooth at any size, and a page is one
@@ -57,10 +59,26 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
 - Coverage is the part of a pixel's square that is inside, so a line thinner than a texel
   is faint and not broken, and boxes that share an edge on a texel leave no seam.
 - SDL_ttf makes the letters, unhinted, each at each height it is wanted in, in whole texels,
-  and `Font` keeps them in one image. They lie on texels, a whole number apart, so they are as
-  sharp as they can be and a line's width is the sum of its letters' steps. The font is ProggyForever,
+  and `Fonts` keeps them in one image. They lie on texels, a whole number apart, so they are as
+  sharp as they can be and a line's width is the sum of its letters' steps. Font 0 is ProggyForever,
   `assets/fonts`, which is also what ImGui has built in; a test holds the spacing to ImGui's, for
-  which the pages were laid out.
+  which the cockpit's pages were laid out.
+- **Mods add fonts** as the client halves start (`EngineApi.add_font`), and a text's command says
+  which it is in. `Game` has the fonts, not `Instruments`, since pages measure text whether or
+  not anything paints them. C# asks for a letter's step once, as a share of the line's height
+  (`EngineApi.font_step`), and rounds it to texels itself as `Fonts::make` does. The two have
+  to round alike, or text would wrap where it need not. `DisplayInfo.scale` is there for that.
+- **Layout** is C# alone (`DisplayLayout`): a page opens blocks in one another, anew every
+  frame, and where they go is worked out as the layout closes. Widths come first, then text
+  wraps, then heights. It comes out as the same commands that a page could have written, so the
+  engine knows nothing of it. Its blocks lie in arrays that stay, and make no garbage. A button is
+  drawn once its place is known, so it lights up in the same frame it is pointed at.
+- **How far a list is scrolled is part of the ship**, by decision, as the page on a display is:
+  everyone aboard sees the same, and it is saved. The wheel, the action `scroll`, and a press of
+  the list's bar become the command `encke:scroll_list`, with the place to go to. `ShipDisplay` has
+  the places by page and list, the last 32 that were scrolled, as anyone can send a name.
+  Only the client knows how long a list is, so it keeps to its ends there, and one that has
+  become shorter is shown to its end. It moves at once, without gliding.
 - The pages are C#, the game mod's: `flight`, `orbit`, `power` and `standby`. The actions
   `next_page_left`, `next_page_centre` and `next_page_right` step the pilot's
   three displays on, while the pilot is in the seat. The dome's overlay is still
@@ -105,13 +123,13 @@ ship (`ShipFlight`), so the field scene's displays keep their own glow.
   and arrows, and `held` for numbers, which follow every `kNumberSeconds`. A
   number that changed every frame could not be read, and TAA smeared it. The
   wait counts from when the ship began to change, so captures repeat.
-- **Where a letter lies in the font's image must not show.** The order letters are first
+- **Where a letter lies in the fonts' image must not show.** The order letters are first
   drawn in depends on which model loads first. With a sampler, its place changed a few
   pixels by a rounding, which auto-exposure metered and spread as one step of brightness over
   the picture: runs of `flight.json` came out one of two ways. So the shader reads the four
   texels itself and weighs them by the place in the letter alone. Pinning `ev100` is what
   showed the few pixels at fault.
-- The font's image is never packed afresh. Pages with enough large text could fill it; then
+- The fonts' image is never packed afresh. Pages with enough large text could fill it; then
   letters are left out, with a line in the log.
 - All of it goes into one image, laid out by `render/instrument_atlas`: the dome's
   overlay, and under it a region for each display of the ship the player is aboard,

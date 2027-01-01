@@ -128,7 +128,7 @@ src/
 managed/              C#: Encke.Api, what mods compile against; ModHost, which loads them;
                       wire.json and WireGen, the boundary; Tests (xUnit)
 mods/base/            the game, a mod like any other: its C#, and its data in ships/, modules/,
-                      loadouts/, scenes/ and models/
+                      loadouts/, scenes/, fonts/ and models/
 shaders/              Slang: one file per pass family; lib/ holds what several share
 tests/                Catch2, mirroring src/; game/ plays the whole game without a window
 scenarios/            scenario files, tracked; compare.ps1; out/ and reference/ gitignored

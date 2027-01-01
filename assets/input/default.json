@@ -42,6 +42,7 @@
 
         "zoom": { "description": "Lean in to read the displays, while held" },
         "press": { "description": "Press what is pointed at on a display or a panel: with the middle of the view, or with the mouse let go, its cursor" },
+        "scroll": { "type": "1d", "description": "Scroll the list that is pointed at on a display: + up, in wheel notches" },
         "next_page_left":   { "description": "The left display's next page" },
         "next_page_centre": { "description": "The centre display's next page" },
         "next_page_right":  { "description": "The right display's next page" }
@@ -147,6 +148,7 @@
                 "toggle_flight_assist": [{ "control": "key:Z", "trigger": { "type": "pressed" } }],
                 "boost": [{ "control": "key:Space" }, { "control": "joy:044f:0447:button:0" }],
                 "press": [{ "control": "mouse:left", "trigger": { "type": "pressed" } }],
+                "scroll": [{ "control": "mouse:wheel" }],
                 "next_page_left":   [{ "control": "key:7", "trigger": { "type": "pressed" } }],
                 "next_page_centre": [{ "control": "key:8", "trigger": { "type": "pressed" } }],
                 "next_page_right":  [{ "control": "key:9", "trigger": { "type": "pressed" } }],

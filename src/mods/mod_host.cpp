@@ -90,6 +90,18 @@ namespace encke::mods
             g_images->emplace_back(file, static_cast<size_t>(length));
             return static_cast<i32>(g_images->size()) - 1;
         }
+
+        Fonts* g_fonts = nullptr;
+
+        i32 add_font(char const* file, i32 length) noexcept
+        {
+            return g_fonts == nullptr ? -1 : g_fonts->add(string_view{file, static_cast<size_t>(length)});
+        }
+
+        f32 font_step(i32 font, u32 character) noexcept
+        {
+            return g_fonts == nullptr ? 0.0f : g_fonts->step(font, character);
+        }
     }
 
     ModPaths ModPaths::beside_executable()
@@ -110,6 +122,8 @@ namespace encke::mods
             .add_ship  = add_ship,
             .on_ground = on_ground,
             .add_image = add_image,
+            .add_font  = add_font,
+            .font_step = font_step,
         };
         return kApi;
     }
@@ -159,6 +173,11 @@ namespace encke::mods
         i32 const started = managed_.sim_start(scene.data(), static_cast<i32>(scene.size()));
         g_world            = nullptr;
         return started == 0;
+    }
+
+    void ModHost::set_fonts(Fonts* fonts)
+    {
+        g_fonts = fonts;
     }
 
     void ModHost::set_saves(std::filesystem::path const& directory) const
