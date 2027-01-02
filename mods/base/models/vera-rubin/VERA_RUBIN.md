@@ -5,7 +5,7 @@ materials. `README.md` is the one-page version.
 
 Made by `VeraRubin/export_manual.py` from the exported files themselves. Don't edit it here: the next run overwrites it.
 
-**In short:** 15 files, 63 props to place, 2,022 draws and 2.72 million triangles with everything placed, 16 volumes, 86 colliders.
+**In short:** 16 files, 63 props to place, 2,020 draws and 2.74 million triangles with everything placed, 16 volumes, 86 colliders.
 
 ## Contents
 
@@ -28,7 +28,8 @@ Made by `VeraRubin/export_manual.py` from the exported files themselves. Don't e
 
 ## 1. Loading her
 
-1. Load the eight ship files at the same origin. They share one space and fit together as they are.
+1. Load the nine ship files at the same origin. They share one space and fit together as they are. **`cargo_rollers` gets no collision:**
+   the rollers stand 23 mm proud of a flat floor, and walking over them jerks the camera.
 2. For every node with an `asset` extra, load `<asset>.gltf` and put it at that node's world transform. **Skip this and she has no
    engines, seats, power rings or electronics.**
 3. Take every node with a `physics` extra out of drawing. `VOL_*` is interior volume, everything else is outer hull.
@@ -74,21 +75,22 @@ Each is a `.gltf` with a `.bin`. All of them use the images in `textures/`. Draw
 | --- | --- | --- | --- | --- | --- | --- |
 | `vera_rubin_hull` | ship | 151 | 105 | 271,685 | 9.9 | Outer skin, legs, tail fins, nose flaps, thruster clusters, cargo door, spacewalk hatch, docking collar, guns and sensor (placeholders), all hull colliders |
 | `vera_rubin_hotbay` | ship | 91 | 275 | 495,014 | 14.1 | Engine room without air: gratings, ladder, thrust frame, pipes, tail doors, bulkhead. Markers for torch and candles |
-| `vera_rubin_engineering` | ship | 77 | 179 | 178,964 | 9.0 | Control station, coolant pumps, workbench, hot bay airlock. Markers for power rings 1 and 2 |
-| `vera_rubin_cargo` | ship | 39 | 89 | 119,032 | 7.0 | Empty hold: racks, nets, tie-down grid, winch, loading desk, cargo airlock with its inner doors |
-| `vera_rubin_quarters` | ship | 90 | 217 | 136,098 | 4.4 | Four cabins, washroom, storm stores. Marker for power ring 3 |
-| `vera_rubin_commons` | ship | 60 | 130 | 108,566 | 6.1 | Galley, table, books, trainer, medical, suit lockers, spacewalk airlock |
-| `vera_rubin_workshop` | ship | 71 | 170 | 118,016 | 6.3 | Benches, mill, printer, glove box, spares, repair stand, hoist. Marker for power ring 4 |
+| `vera_rubin_engineering` | ship | 73 | 168 | 96,724 | 4.1 | Control station, coolant pumps, workbench, hot bay airlock. Markers for power rings 1 and 2 |
+| `vera_rubin_cargo` | ship | 39 | 93 | 210,296 | 12.5 | Empty hold: racks, nets, tie-down grid, winch, loading desk, cargo airlock with its inner doors |
+| `vera_rubin_quarters` | ship | 89 | 216 | 135,886 | 4.4 | Four cabins, washroom, storm stores. Marker for power ring 3 |
+| `vera_rubin_commons` | ship | 61 | 131 | 108,778 | 6.1 | Galley, table, books, trainer, medical, suit lockers, spacewalk airlock |
+| `vera_rubin_workshop` | ship | 72 | 173 | 119,184 | 6.4 | Benches, mill, printer, glove box, spares, repair stand, hoist. Marker for power ring 4 |
 | `vera_rubin_cockpit` | ship | 95 | 91 | 96,270 | 5.1 | Console, status display, chart table, stores, oxygen, pressure hatch. Markers for the seats and electronics |
+| `vera_rubin_cargo_rollers` | ship | 1 | 2 | 8,432 | 0.6 | The cargo deck's floor rollers. **Draw with `cargo`, collision off** |
 | `vera_rubin_torch` | prop, x1 | 30 | 136 | 190,532 | 9.5 | The main drive, complete with lasers, mirrors, coils and bell |
 | `vera_rubin_candle` | prop, x4 | 5 | 21 | 126,412 | 8.0 | One landing engine with gimbal and nozzle |
-| `vera_rubin_power_ring` | prop, x4 | 9 | 65 | 57,632 | 1.8 | One ring of eight segments; segment 1 is the keystone |
+| `vera_rubin_power_ring` | prop, x4 | 9 | 65 | 57,632 | 1.9 | One ring of eight segments; segment 1 is the keystone |
 | `vera_rubin_seat_pilot` | prop, x2 | 26 | 68 | 78,850 | 5.2 | Seat with stick, throttle, three screens and view dome |
 | `vera_rubin_seat_rear` | prop, x2 | 18 | 50 | 49,810 | 3.3 | Same seat with one screen, no stick, throttle or dome |
 | `vera_rubin_electronics_a` | prop, x25 | 1 | 1 | 328 | 0.0 | One box, system A (orange) |
 | `vera_rubin_electronics_b` | prop, x25 | 1 | 1 | 328 | 0.0 | One box, system B (blue) |
 
-**With all props placed: 2,022 draws and 2,724,073 triangles.**
+**With all props placed: 2,020 draws and 2,742,697 triangles.**
 
 A part gets its own file only if it repeats, can be swapped out, or deserves its own textures later. Everything else stays with its deck.
 
@@ -311,7 +313,7 @@ on any other deck, and all five lose it.
   (azimuth 0, 3.0 x 2.3 m) and the spacewalk hatch (azimuth 270, 2.04 x 2.3 m) open.
 - **The doors themselves have no collider**, and neither do thruster clusters, docking collar or tail doors.
 - Plates reach at least 35 cm inward, and further in the middle, because a flat back can't follow a round hull. They stay clear of every deck.
-- Inside, use the drawn triangles, as you do now.
+- Inside, use the drawn triangles, as you do now, except for `cargo_rollers`: that file is only for show.
 
 Tested with a person 1.8 m tall and 0.6 m wide: walks out through both doors, climbs both ladders, and touches nothing.
 
@@ -670,11 +672,11 @@ repaints it. The exception is `box`: one unique layout for both kinds of electro
 | `VR_Cryo_Jacket` | metal | 0.900, 0.910, 0.940 | 0.60 | 9 |  |
 | `VR_Electronics` | box | 1.000, 1.000, 1.000 | 1.00 | 2 |  |
 | `VR_Engine` | metal | 0.520, 0.470, 0.420 | 0.95 | 9 |  |
-| `VR_Fabric_Rug` | fabric | 0.400, 0.170, 0.070 | 1.00 | 2 |  |
+| `VR_Fabric_Rug` | fabric | 0.400, 0.170, 0.070 | 1.00 | 1 |  |
 | `VR_Fabric_Seat` | fabric | 0.075, 0.185, 0.125 | 1.00 | 6 |  |
 | `VR_Fabric_Wall` | fabric | 0.920, 0.750, 0.540 | 1.00 | 2 |  |
 | `VR_Floor_Soft` | fabric | 0.095, 0.070, 0.052 | 1.00 | 3 |  |
-| `VR_Frame` | metal | 0.620, 0.620, 0.620 | 1.00 | 13 |  |
+| `VR_Frame` | metal | 0.620, 0.620, 0.620 | 1.00 | 14 |  |
 | `VR_Grating` | grate | 0.500, 0.510, 0.530 | 1.00 | 1 | `MASK`, double-sided |
 | `VR_Lamp_Go` | ceramic | 0.030, 0.300, 0.100 | 0.60 | 1 | lit, strength 3 |
 | `VR_Lamp_Stop` | ceramic | 0.350, 0.030, 0.020 | 0.60 | 1 | lit, strength 3 |
@@ -683,19 +685,19 @@ repaints it. The exception is `box`: one unique layout for both kinds of electro
 | `VR_Mark_A` | ceramic | 0.850, 0.300, 0.030 | 0.80 | 10 |  |
 | `VR_Mark_B` | ceramic | 0.040, 0.220, 0.620 | 0.80 | 7 |  |
 | `VR_Mark_Release` | ceramic | 0.620, 0.030, 0.020 | 0.80 | 9 |  |
-| `VR_Moving` | metal | 0.400, 0.410, 0.430 | 1.00 | 13 |  |
+| `VR_Moving` | metal | 0.400, 0.410, 0.430 | 1.00 | 14 |  |
 | `VR_Nozzle` | cc | 0.070, 0.066, 0.062 | 1.00 | 1 | glows when hot, see section 13 |
 | `VR_Optics` | ceramic | 0.030, 0.050, 0.090 | 0.15 | 6 |  |
 | `VR_Paint_Dark` | ceramic | 0.040, 0.046, 0.054 | 1.00 | 1 |  |
 | `VR_Paint_Warm` | ceramic | 0.740, 0.600, 0.420 | 1.00 | 3 |  |
-| `VR_Planks` | plank | 0.440, 0.235, 0.115 | 1.00 | 2 |  |
+| `VR_Planks` | plank | 0.440, 0.235, 0.115 | 1.00 | 1 |  |
 | `VR_Registry` | ceramic | 1.000, 0.985, 0.950 | 1.00 | 12 |  |
 | `VR_Screen` | ceramic | 0.000, 0.000, 0.000 | 0.30 | 9 | no normal map |
 | `VR_Sensor_Dome` | ceramic | 0.022, 0.024, 0.030 | 0.45 | 1 |  |
 | `VR_Skin_Hot` | cc | 0.085, 0.086, 0.090 | 1.00 | 1 | glows when hot, see section 13 |
 | `VR_Structure` | cc | 0.050, 0.050, 0.050 | 1.00 | 10 |  |
 | `VR_Tail_Shield` | cc | 0.055, 0.054, 0.053 | 1.00 | 3 |  |
-| `VR_Tread` | tread | 0.420, 0.430, 0.450 | 1.00 | 5 |  |
+| `VR_Tread` | tread | 0.420, 0.430, 0.450 | 1.00 | 6 |  |
 | `VR_Wood` | wood | 0.500, 0.265, 0.125 | 1.00 | 5 |  |
 
 | Set | Pixels | One tile covers | Images |
@@ -740,14 +742,15 @@ pumps in the model. The hull is one mesh, so a quarter has to be picked by azimu
 
 | Where you are | Draw |
 | --- | --- |
-| Cockpit, hatch shut | `cockpit` and its props: 377 draws of 2,022 |
+| Cockpit, hatch shut | `cockpit` and its props: 377 draws of 2,020 |
 | Any other deck, or the hatch open | Your deck, the ones above and below, and more when looking along the ladder |
 | Hot bay | `hotbay`, `torch`, `candle`, and `hull` for the inside of the skin |
 | Outside | `hull`, `hotbay`, `torch`, `candle` |
-| Outside, cargo door open | The above and `cargo` |
+| Outside, cargo door open | The above, `cargo` and `cargo_rollers` |
 | Outside, spacewalk hatch open | The above and `commons` |
 
 - **A deck's ceiling is the floor of the deck above**, so it is in that deck's file. Only the cockpit has its own.
+- Wherever you draw `cargo`, draw `cargo_rollers` too.
 - What the view dome shows is a camera outside the ship, so it follows the "Outside" row.
 
 ## 15. Not in there yet
@@ -959,9 +962,6 @@ Controls_Engineering_Hotbay   [screen engineering_hotbay_controls]
 Controls_Engineering_Power   [screen engineering_power_controls]
 Controls_Engineering_Torch   [screen engineering_torch_controls]
 Deck_Engineering
-Floor_Panel_Cargo
-  Floor_Panel_Cargo_Grid
-Grid_Cargo
 Ladder_Main_Engineering
 Lamp_Console_Engineering_Alarm
 Lights_Engineering
@@ -985,7 +985,6 @@ Pump_Coolant_3
 Pump_Coolant_4
   Pump_Coolant_4_Panel   [hinge +Y 0 to 100°]
   Pump_Coolant_4_Unit
-Rollers_Cargo
 Screen_Airlock_HotBay_In   [screen airlock_hotbay_in]
 Screen_Airlock_HotBay_Out   [screen airlock_hotbay_out]
 Screen_Engineering_Coolant   [screen engineering_coolant]
@@ -1021,7 +1020,7 @@ Deck_Cargo
 Desk_Cargo
   Desk_Cargo_Door_1   [hinge +Y 0 to 100°]
   Desk_Cargo_Door_2   [hinge +Y 0 to 100°]
-Floor_Panel_Quarters
+Floor_Panel_Cargo
 Ladder_Main_Cargo
 Lights_Cargo
 Lining_Cargo
@@ -1105,7 +1104,7 @@ Controls_Cabin_2   [screen cabin_2_controls]
 Controls_Cabin_3   [screen cabin_3_controls]
 Controls_Cabin_4   [screen cabin_4_controls]
 Deck_Quarters
-Floor_Panel_Commons
+Floor_Panel_Quarters
 Ladder_Main_Quarters
 Lights_Quarters
 Lining_Quarters
@@ -1118,7 +1117,6 @@ Partition_Quarters_4
 Partition_Quarters_5
 Partition_Quarters_6
 Rail_Ladder_Quarters
-Rug_Commons
 Screen_Cabin_1   [screen cabin_1]
 Screen_Cabin_2   [screen cabin_2]
 Screen_Cabin_3   [screen cabin_3]
@@ -1158,7 +1156,7 @@ Cladding_Shaft_Commons
 Controls_Airlock_EVA_In   [screen airlock_eva_in_controls]
 Controls_Airlock_EVA_Out   [screen airlock_eva_out_controls]
 Deck_Commons
-Floor_Panel_Workshop
+Floor_Panel_Commons
 Galley_Commons
   Galley_Commons_Base_Door_1   [hinge +Y 0 to 100°]
   Galley_Commons_Base_Door_2   [hinge +Y 0 to 100°]
@@ -1188,6 +1186,7 @@ Locker_Suits_EVA
 Medical_Commons
   Medical_Commons_Door   [hinge +Y 0 to 100°]
 Rail_Ladder_Commons
+Rug_Commons
 Screen_Airlock_EVA_In   [screen airlock_eva_in]
 Screen_Airlock_EVA_Out   [screen airlock_eva_out]
 Screen_Commons_Wall   [screen commons_wall]
@@ -1215,6 +1214,7 @@ Controls_Mill_Workshop   [screen mill_workshop_controls]
 Controls_Printer_Workshop   [screen printer_workshop_controls]
 Controls_Workshop   [screen workshop_controls]
 Deck_Workshop
+Floor_Panel_Workshop
 Hoist_Workshop
   Hoist_Workshop_Trolley   [slide -X 0 to 4 m]
     Hoist_Workshop_Trolley_Hook   [slide -Y 0 to 13.36 m]
@@ -1336,6 +1336,12 @@ Stores_Cockpit_O2
   Stores_Cockpit_O2_Door_1   [hinge +Y 0 to 100°]
   Stores_Cockpit_O2_Door_2   [hinge +Y 0 to 100°]
   Stores_Cockpit_O2_Door_3   [hinge +Y 0 to 100°]
+```
+
+### `vera_rubin_cargo_rollers`
+
+```text
+Rollers_Cargo
 ```
 
 ### `vera_rubin_torch`

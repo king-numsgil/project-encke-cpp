@@ -1,0 +1,14 @@
+// The Vera Rubin's cargo deck floor, from eye height and from low down: the
+// tie-down grid level with the floor, and the rollers, which stand proud of it
+// and come from a file of their own with no collider.
+{
+    "settings": { "scene": "space", "stats": false, "frame_limit": false, "ev100": 10 },
+    "steps": [
+        { "op": "camera", "position": [0, 16.8, -1.3], "target": [0, 15.1, 2.5] },
+        { "op": "settle" },
+        { "op": "capture", "file": "floor.png" },
+        { "op": "camera", "position": [1.5, 15.5, 0], "target": [3.5, 15.08, 0.6] },
+        { "op": "settle" },
+        { "op": "capture", "file": "low.png" }
+    ]
+}

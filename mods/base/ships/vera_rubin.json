@@ -22,18 +22,19 @@
     // electronics are not listed: nodes in these files say which model goes there,
     // and the engine puts it there.
     "models": {
-        "hull":        { "file": "models/vera-rubin/vera_rubin_hull.gltf", "indoors": false, "collider": "none" },
+        "hull":          { "file": "models/vera-rubin/vera_rubin_hull.gltf", "indoors": false, "collider": "none" },
 
         // Not "indoors", as it is seen from outside, through the tail, with the
         // Sun on the engines.
-        "hotbay":      { "file": "models/vera-rubin/vera_rubin_hotbay.gltf", "indoors": false, "collider": "triangles" },
+        "hotbay":        { "file": "models/vera-rubin/vera_rubin_hotbay.gltf", "indoors": false, "collider": "triangles" },
 
-        "engineering": { "file": "models/vera-rubin/vera_rubin_engineering.gltf", "indoors": true, "collider": "triangles" },
-        "cargo":       { "file": "models/vera-rubin/vera_rubin_cargo.gltf", "indoors": true, "collider": "triangles" },
-        "quarters":    { "file": "models/vera-rubin/vera_rubin_quarters.gltf", "indoors": true, "collider": "triangles" },
-        "commons":     { "file": "models/vera-rubin/vera_rubin_commons.gltf", "indoors": true, "collider": "triangles" },
-        "workshop":    { "file": "models/vera-rubin/vera_rubin_workshop.gltf", "indoors": true, "collider": "triangles" },
-        "cockpit":     { "file": "models/vera-rubin/vera_rubin_cockpit.gltf", "indoors": true, "collider": "triangles" },
+        "engineering":   { "file": "models/vera-rubin/vera_rubin_engineering.gltf", "indoors": true, "collider": "triangles" },
+        "cargo":         { "file": "models/vera-rubin/vera_rubin_cargo.gltf", "indoors": true, "collider": "triangles" },
+        "cargo_rollers": { "file": "models/vera-rubin/vera_rubin_cargo_rollers.gltf", "indoors": true, "collider": "none" },
+        "quarters":      { "file": "models/vera-rubin/vera_rubin_quarters.gltf", "indoors": true, "collider": "triangles" },
+        "commons":       { "file": "models/vera-rubin/vera_rubin_commons.gltf", "indoors": true, "collider": "triangles" },
+        "workshop":      { "file": "models/vera-rubin/vera_rubin_workshop.gltf", "indoors": true, "collider": "triangles" },
+        "cockpit":       { "file": "models/vera-rubin/vera_rubin_cockpit.gltf", "indoors": true, "collider": "triangles" },
 
         // The cockpit's own nodes ask for these seats too. They are listed for
         // their colliders: nearly all of a seat moves, and as "triangles" what

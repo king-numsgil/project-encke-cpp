@@ -5,10 +5,12 @@ Written by `VeraRubin/export_engine.py`. Everything except this file is overwrit
 
 ## Files
 
-15 glTF files, each with its own `.bin`, sharing the 28 images in `textures/`. All names start with `vera_rubin_`.
+16 glTF files, each with its own `.bin`, sharing the 28 images in `textures/`. All names start with `vera_rubin_`.
 
 - **Ship files**, all in ship space, so they fit together at the same origin: `hull`, `hotbay`, `engineering`, `cargo`,
-  `quarters`, `commons`, `workshop`, `cockpit`.
+  `quarters`, `commons`, `workshop`, `cockpit`, `cargo_rollers`.
+- **`cargo_rollers` is for show only: collision off.** Draw it wherever you draw `cargo`. The rollers stand 23 mm proud of a flat
+  floor, and walking over them jerks the camera. The tie-down grid is now part of the floor itself, level with it, and does collide.
 - **Props**, each around its own origin: `torch`, `candle`, `power_ring`, `seat_pilot`, `seat_rear`, `electronics_a`,
   `electronics_b`.
 
@@ -41,7 +43,7 @@ All `physics: "convex_hull"`, never more than 255 points, and without a material
 - The other decks are open to each other through the ladder holes: draw your own, the ones above and below, and further ones
   when looking along the ladder. A deck's ceiling is the floor of the deck above, so it is in that deck's file.
 - From the hot bay, the inside of the skin shows: draw `hull` too. From outside, draw `hull`, `hotbay`, `torch` and `candle`;
-  with the cargo door open also `cargo`, with the EVA hatch open also `commons`.
+  with the cargo door open also `cargo` and `cargo_rollers`, with the EVA hatch open also `commons`.
 
 ## Good to know
 

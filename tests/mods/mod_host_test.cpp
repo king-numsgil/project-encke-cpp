@@ -804,7 +804,7 @@ namespace encke::mods
             CHECK(ship.flown);
             CHECK(ship.seat);
             CHECK(ship.mass == 700'000.0);
-            CHECK(ship.nodes == vector<string>{"", "", "", "", "", "", "", "", "Seat_Pilot", "Seat_Copilot",
+            CHECK(ship.nodes == vector<string>{"", "", "", "", "", "", "", "", "", "Seat_Pilot", "Seat_Copilot",
                                                "Seat_Rear_L", "Seat_Rear_R"});
             for (string const& file : ship.files)
             {
