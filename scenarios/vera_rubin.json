@@ -1,4 +1,4 @@
-// The Vera Rubin, the player's ship in space, to look at: her eight files at one
+// The Vera Rubin, the player's ship in space, to look at: her nine files at one
 // origin, and what their nodes ask for in its place, engines, seats, power rings
 // and electronics. Positions are in her frame, +Y the bow, the tail at 0.
 {

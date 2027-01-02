@@ -18,7 +18,7 @@
     // cd/m^2 of a glow of strength 1. Her lamps are exported at 4 and 6.
     "luminance": 500.0,
 
-    // Eight files that fit together at one origin. The engines, power rings and
+    // Nine files that fit together at one origin. The engines, power rings and
     // electronics are not listed: nodes in these files say which model goes there,
     // and the engine puts it there.
     "models": {
